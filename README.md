@@ -21,6 +21,37 @@ model against seven E-23 evidence dimensions, and shows the result in an app and
 Nothing is imposed back onto model development, and the registry never writes to the source
 assets.
 
+## How the pieces fit: the E-23 engagement
+
+This repository is the **backbone** of a complete OSFI E-23 engagement. The accelerator — its seven
+evidence dimensions, the registry schema, and the gap scorecard — is the single source of truth, and
+every other piece of material derives its claims from it, so the story stays consistent from the
+boardroom to the notebook. A Databricks account team can help deliver each of the following, in the
+sequence that moves an institution from awareness to a working deployment:
+
+1. **Blog — awareness, for everyone.** A short, public explainer of how Databricks helps federally
+   regulated institutions govern model risk under E-23. It sets the context for a broad audience and
+   opens the conversation.
+2. **L100 executive presentation — the "why," for the C-suite** (CRO, CDO, CIO, CFO). Frames E-23 as
+   a board-level, enterprise mandate and makes the case for governing every model — classic ML,
+   generative, and vendor — on one platform. It secures executive sponsorship.
+3. **L200 technical walkthrough — the "how," for practitioners** (model risk, ML platform, data
+   governance). Goes requirement by requirement through E-23 and shows how Databricks evidences each
+   one. It builds technical confidence and a shared vocabulary with the model risk function.
+4. **Implementation guide — the "do," for delivery teams.** The step-by-step plan to stand the
+   accelerator up, point it at the institution's own estate, read the gap scorecard, and close the
+   highest-severity gaps first.
+5. **Accelerator application — the proof, hands-on.** This repository and the MRM Registry app:
+   deploy it, discover and harvest the real estate, and show the live model inventory and E-23
+   coverage. It is the tangible artifact that every other piece describes.
+
+The flow runs top to bottom — the blog or an executive briefing opens the door, the technical
+walkthrough earns confidence, the implementation guide plans the work, and the accelerator proves it
+on the customer's own models — but each piece also stands on its own. The E-23 mapping in
+[docs/e23-mapping.md](docs/e23-mapping.md) and the app's E-23 coverage tab are the authoritative
+mapping; keep this README and that mapping current, and the presentations, guide, and blog stay
+aligned to them.
+
 ## What's included
 
 | Component | What it provides |
