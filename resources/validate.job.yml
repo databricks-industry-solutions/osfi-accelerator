@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    mrm_validate:
+      name: "OSFI MRM - validate"
+      parameters: ${var.job_parameters}
+      tasks:
+        - task_key: validate
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/08_validate.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}

@@ -1,0 +1,25 @@
+resources:
+  apps:
+    mrm_registry:
+      name: mrm-registry-${bundle.target}
+      description: "OSFI E-23 MRM registry: inventory, evidence, gaps, and Genie Q&A"
+      source_code_path: ../apps/mrm-registry
+      lifecycle:
+        started: true
+      # The Ask tab runs Genie on behalf of the signed-in user.
+      user_api_scopes:
+        - dashboards.genie
+      config:
+        command: ["npm", "run", "start"]
+        env:
+          - name: DATABRICKS_WAREHOUSE_ID
+            value_from: sql-warehouse
+          - name: MRM_CATALOG
+            value: ${var.catalog}
+          - name: MRM_REGISTRY_SCHEMA
+            value: ${var.registry_schema}
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE

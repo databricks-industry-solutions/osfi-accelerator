@@ -1,0 +1,23 @@
+resources:
+  jobs:
+    osfi_mrm_install:
+      name: "OSFI MRM - install"
+      tasks:
+        - task_key: setup
+          run_job_task:
+            job_id: ${resources.jobs.mrm_setup.id}
+        - task_key: sample_models
+          depends_on:
+            - task_key: setup
+          run_job_task:
+            job_id: ${resources.jobs.sample_models.id}
+        - task_key: refresh
+          depends_on:
+            - task_key: sample_models
+          run_job_task:
+            job_id: ${resources.jobs.mrm_refresh.id}
+        - task_key: validate
+          depends_on:
+            - task_key: refresh
+          run_job_task:
+            job_id: ${resources.jobs.mrm_validate.id}

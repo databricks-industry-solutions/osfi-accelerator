@@ -1,0 +1,86 @@
+"""Idempotent foundation: schemas, registry tables, view, assistant functions, comments, grants."""
+
+from __future__ import annotations
+
+import re
+
+from osfi_mrm.config import Settings
+from osfi_mrm.registry.comments import comment_statements
+from osfi_mrm.registry.functions import assistant_function_ddl
+from osfi_mrm.registry.genie import upsert_space
+from osfi_mrm.registry.ops import scorecard_view_ddl
+from osfi_mrm.registry.ownership import (
+    GENIE_SPACE_ID,
+    GENIE_SPACE_PROPERTY,
+    MANAGED_PROPERTY,
+    MANAGED_VALUE,
+    recorded_genie_space_id,
+    schema_properties,
+)
+from osfi_mrm.registry.schema import registry_ddl
+
+
+def setup_statements(settings: Settings, app_principal: str | None) -> list[str]:
+    c, r = settings.catalog, settings.registry_schema
+    # The ownership marker is part of CREATE, so a schema this run creates is never left
+    # unmarked; an existing schema is not re-stamped (IF NOT EXISTS), and run_setup has
+    # already refused one that exists without the marker.
+    marker = f"WITH DBPROPERTIES ('{MANAGED_PROPERTY}' = '{MANAGED_VALUE}')"
+    stmts = [
+        f"CREATE SCHEMA IF NOT EXISTS {settings.registry} {marker}",
+        f"CREATE SCHEMA IF NOT EXISTS {settings.samples} {marker}",
+        *registry_ddl(c, r),
+        scorecard_view_ddl(c, r),
+        *assistant_function_ddl(c, r),
+        *comment_statements(c, r),
+    ]
+    if app_principal:
+        # The app service principal's client id is injected by the bundle, never user-typed;
+        # it is a UUID (so not an `identifier`), validated before interpolation.
+        if not re.fullmatch(r"[0-9a-fA-F-]{36}", app_principal):
+            raise ValueError(f"app_principal must be a service principal UUID: {app_principal!r}")
+        stmts += [
+            f"GRANT USE CATALOG ON CATALOG {c} TO `{app_principal}`",
+            f"GRANT USE SCHEMA ON SCHEMA {settings.registry} TO `{app_principal}`",
+            f"GRANT SELECT ON SCHEMA {settings.registry} TO `{app_principal}`",
+        ]
+    return stmts
+
+
+def _require_ownable(w, flag: str, full_name: str) -> None:
+    """Refuse to stamp ownership on a schema this accelerator did not create."""
+    props = schema_properties(w, full_name)  # one read per schema
+    if props is not None and props.get(MANAGED_PROPERTY) != MANAGED_VALUE:
+        raise ValueError(
+            f"schema {full_name} already exists and was not created by this accelerator; "
+            f"choose another schema with --var {flag}=<name>"
+        )
+
+
+def run_setup(
+    spark,
+    w,
+    settings: Settings,
+    app_principal: str | None,
+    warehouse_id: str | None = None,
+) -> str | None:
+    """Run the setup DDL; when *warehouse_id* is set also create/update the Genie space.
+
+    Returns the Genie space id, or ``None`` when no warehouse was given.
+    """
+    _require_ownable(w, "registry_schema", settings.registry)
+    _require_ownable(w, "samples_schema", settings.samples)
+    for stmt in setup_statements(settings, app_principal):
+        spark.sql(stmt)
+    if not warehouse_id:
+        return None
+    recorded = recorded_genie_space_id(w, settings.registry)
+    space_id = upsert_space(w, settings, warehouse_id, app_principal, recorded)
+    if space_id != recorded:
+        if not GENIE_SPACE_ID.fullmatch(space_id):
+            raise ValueError(f"unexpected Genie space id: {space_id!r}")
+        spark.sql(
+            f"ALTER SCHEMA {settings.registry} SET DBPROPERTIES "
+            f"('{GENIE_SPACE_PROPERTY}' = '{space_id}')"
+        )
+    return space_id
