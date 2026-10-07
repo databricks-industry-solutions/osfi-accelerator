@@ -1,38 +1,215 @@
-# Databricks Solution Accelerator Template - MODIFY THIS README.md
+# OSFI E-23 Model Risk Management Accelerator
 
 [![Databricks](https://img.shields.io/badge/Databricks-Solution_Accelerator-FF3621?style=for-the-badge&logo=databricks)](https://databricks.com)
 [![Unity Catalog](https://img.shields.io/badge/Unity_Catalog-Enabled-00A1C9?style=for-the-badge)](https://docs.databricks.com/en/data-governance/unity-catalog/index.html)
 [![Serverless](https://img.shields.io/badge/Serverless-Compute-00C851?style=for-the-badge)](https://docs.databricks.com/en/compute/serverless.html)
 
-## Installation Guidelines
+## The problem
 
-1. Clone the project you'd like to run into your Databricks Workspace
+OSFI Guideline E-23 (effective May 2027) expects federally regulated financial institutions to keep a
+complete model inventory, govern models in proportion to their risk across the whole lifecycle, and
+show evidence of validation and ongoing monitoring for every model, including AI/ML models and
+models that depend on other models. In practice that evidence is scattered: training runs sit in one
+team's experiments, serving and monitoring in another's, and the inventory is a spreadsheet.
 
-<img width="1726" height="677" alt="Screenshot 2025-07-23 at 11 05 25 AM" src="https://github.com/user-attachments/assets/55b1729f-ad07-420e-a271-843266abfb71" />
+## The approach
 
-2. Open the Asset Bundle Editor in the Databricks UI
+Teams keep following Databricks best practice: MLflow 3 tracking, the Unity Catalog model registry,
+Model Serving with AI Gateway inference tables, data-quality monitoring, and MLflow GenAI
+evaluation. This accelerator **reads** those native assets into one governed registry, scores each
+model against seven E-23 evidence dimensions, and shows the result in an app and a Genie space.
+Nothing is imposed back onto model development, and the registry never writes to the source
+assets.
 
-<img width="1120" height="665" alt="Screenshot 2025-07-23 at 11 06 12 AM" src="https://github.com/user-attachments/assets/d1f91256-eb8f-4456-8d88-c0a37b1bd4c5" />
+## What's included
 
-3. Click on "Deploy"
+| Component | What it provides |
+|---|---|
+| Sample workloads (4 archetypes) | A served and monitored credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent. All data is synthetic. |
+| Registry tables | `model_inventory`, `lineage_edges`, `monitoring_snapshots`, `gap_findings`, `harvest_scopes`, plus the `mrm_scorecard` view, with Unity Catalog comments |
+| Refresh job | Discovers models in scope, harvests their evidence, and prunes models that left scope |
+| E-23 gap analysis | Seven evidence dimensions per model with info / warn / high severity |
+| MRM Registry app | Databricks App with Overview, Model detail, E-23 coverage and Ask MRM tabs |
+| Genie space | Natural-language questions over the registry tables (created by the setup job) |
+| MRM assistant (optional) | A governance Q&A agent over Unity Catalog functions, evaluated with MLflow GenAI scorers |
 
-<img width="1523" height="902" alt="Screenshot 2025-07-23 at 11 09 37 AM" src="https://github.com/user-attachments/assets/9564cbdd-c5c5-4210-bf27-2b19e6efc85b" />
+## Architecture
 
-4. Navigate to the Deployments tab in the Asset Bundle UI (🚀 icon) and click "Run" on the job available. This will run the notebooks from this project sequentially.
+![Architecture](docs/images/architecture.png)
 
-<img width="1527" height="880" alt="Screenshot 2025-07-23 at 11 10 13 AM" src="https://github.com/user-attachments/assets/0f612882-7123-449b-8349-1835bc59523c" />
+Discovery scopes (catalogs or schemas) are resolved by the refresh job. It lists Unity Catalog
+models and MLflow experiments opted in with tags, then harvests registry metadata, lineage, serving
+endpoints, monitors and evaluation runs through the MLflow and Databricks SDK APIs. Records are
+written to the registry schema; the gap rules then derive findings. The app and the Genie space
+read the registry tables and the `mrm_scorecard` view. See [docs/architecture.md](docs/architecture.md).
 
-## Contributing
+## Screenshots
 
-1. **git clone** this project locally
-2. Utilize the Databricks CLI to test your changes against a Databricks workspace of your choice
-3. Contribute to repositories with pull requests (PRs), ensuring that you always have a second-party review from a capable teammate
+| Overview | E-23 coverage |
+|---|---|
+| ![Overview](docs/images/app-overview.png) | ![E-23 coverage](docs/images/app-e23-coverage.png) |
+| **Ask MRM (Genie)** | |
+| ![Ask MRM](docs/images/app-ask-mrm.png) | |
 
+## Prerequisites
 
-## 📄 Third-Party Package Licenses - FILL IN WITH YOUR PROJECT'S OPEN SOURCE PACKAGES + LICENSING
+- A Unity Catalog workspace with serverless compute.
+- A catalog in which you can create schemas.
+- A serverless or Pro SQL warehouse (required by Genie). By default the bundle looks up a warehouse
+  named "Shared Unity Catalog Serverless"; if your workspace has none with that name, pass
+  `--var warehouse_id=<id>` on every bundle command (deploy, run, destroy, validate).
+- Databricks CLI >= 1.14.0.
+- Access to a Databricks-hosted foundation model endpoint (default `databricks-claude-sonnet-4-6`).
 
-&copy; 2025 Databricks, Inc. All rights reserved. The source in this project is provided subject to the Databricks License [https://databricks.com/db-license-source]. All included or referenced third party libraries are subject to the licenses set forth below.
+## Install
+
+```bash
+databricks bundle deploy --var catalog=<your_catalog>
+databricks bundle run osfi_mrm_install --var catalog=<your_catalog>
+databricks bundle run mrm_registry --var catalog=<your_catalog>   # restart the app (see below)
+```
+
+Add `-p <profile>` to select a CLI profile, and `--var warehouse_id=<id>` if needed (see above).
+
+Alternatively, in the workspace: clone this repository into a Git folder, open the Asset Bundle
+editor, click **Deploy**, then run the job **OSFI MRM - install** from the Deployments tab.
+
+The install job runs four stages in order: `setup` (schemas, tables, Genie space, app grants),
+`sample_models` (the four workloads), `mrm_refresh` (discover, harvest, gap analysis) and
+`mrm_validate` (registry invariants). The first run took about 25 minutes in testing, most of it
+waiting for the credit-risk serving endpoint; the agent endpoint keeps provisioning for a few
+minutes after the job finishes. The app is deployed as `mrm-registry-<target>`; its URL is shown by
+`databricks bundle summary --var catalog=<your_catalog>`.
+
+The app reads the Genie space id when it starts, and the space only exists once `setup` has run,
+so restart the app after the first install (`databricks bundle run mrm_registry ...`, as above).
+Do the same if a later `setup` run had to recreate a deleted space. Until then the Ask MRM tab
+reports that the space is not set up.
+
+If the workspace has reached its data-quality monitor quota, the samples log a warning and continue
+without their monitors; the registry then reports the corresponding monitoring gaps.
+
+The setup job creates the registry and samples schemas and marks them as accelerator-managed. It
+refuses to run if either schema already exists without that marker; choose other names with
+`--var registry_schema=<name>` / `--var samples_schema=<name>`.
+
+**Access to the app.** The app's service principal reads the registry through grants made by the
+setup job. The Ask MRM tab runs Genie on behalf of the signed-in user, so viewers need `CAN_RUN`
+on the "MRM Registry" Genie space (the space owner shares it) and `SELECT` on the registry tables.
+
+## Bring your own models
+
+By default only the sample schema is in scope. To inventory your own estate:
+
+- Widen `--var discovery_scopes=<catalog>[,<catalog.schema>...]` (a bare catalog covers all its
+  schemas). Every Unity Catalog model in scope is picked up; no tags are needed.
+- Tag experiment-only models with `mrm_in_scope=true` so they appear even though unregistered.
+- Tag anything to leave out with `mrm_exclude=true`.
+- Add or remove scopes at runtime, without redeploying, with `notebooks/manage_scope.py`.
+- Schedule `mrm_refresh`: it is deployed paused; unpause it in the Jobs UI.
+
+Details and the full tag contract: [docs/bring-your-own-models.md](docs/bring-your-own-models.md).
+
+## Optional: MRM assistant
+
+```bash
+databricks bundle run mrm_assistant --var catalog=<your_catalog>
+```
+
+This registers, evaluates and deploys a tool-calling agent that answers governance questions using
+the registry's Unity Catalog functions only.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `catalog` | none (required) | Catalog for the registry and sample schemas |
+| `registry_schema` | `mrm_registry` | Schema holding the registry tables |
+| `samples_schema` | `mrm_samples` | Schema holding the sample workloads |
+| `discovery_scopes` | `<catalog>.<samples_schema>` | Comma-separated catalogs or `catalog.schema` entries to govern |
+| `warehouse_id` | lookup of "Shared Unity Catalog Serverless" | Serverless or Pro SQL warehouse for the app and Genie |
+| `llm_endpoint` | `databricks-claude-sonnet-4-6` | Foundation model endpoint used by the agents |
+| `refresh_schedule` | `0 0 6 * * ?` | Quartz cron for the refresh job (deployed paused) |
+
+See [docs/configuration.md](docs/configuration.md).
+
+## Clean up
+
+```bash
+./scripts/cleanup.sh [--force] --var catalog=<your_catalog> [--var warehouse_id=<id>] -p <profile>
+```
+
+The script asks for confirmation, runs the `mrm_teardown` job and then
+`databricks bundle destroy --auto-approve`. Teardown deletes the serving endpoints for models in the
+managed schemas, their data-quality monitors, the recorded Genie space, the experiment and
+monitoring folders under the bundle workspace directory, and drops both managed schemas. It only
+touches schemas carrying the accelerator's ownership marker and is safe to re-run.
+
+If teardown fails, the script stops before `bundle destroy` (teardown may have partly run and is safe
+to re-run), because destroy also removes the teardown job. Fix the error and re-run, or add `--force` to destroy the bundle anyway (runtime
+resources such as endpoints and schemas may then be left behind).
+
+## Repository layout
+
+```
+databricks.yml        Bundle: variables and targets
+resources/            Jobs (install, setup, sample models, refresh, validate, assistant, teardown) and the app
+notebooks/            Job entry points and manage_scope.py
+src/osfi_mrm/         Discovery, harvest, registry, gap rules, refresh, teardown
+samples/              Four synthetic sample workloads
+apps/mrm-registry/    Databricks App (AppKit, TypeScript/React)
+docs/                 Architecture, E-23 mapping, bring-your-own-models, configuration
+tests/                Unit and bundle-contract tests
+```
+
+## Development
+
+```bash
+uv sync
+uv run pytest
+cd apps/mrm-registry && npm ci && npm test
+```
+
+## Disclaimer
+
+This accelerator is evidence tooling. It is not a compliance determination and does not certify
+conformance with OSFI Guideline E-23. The gap analysis supports, and does not replace, an
+institution's model risk management function and independent model validation. Several E-23
+expectations (independent validation sign-off, risk appetite, design documentation, re-validation
+scheduling, remediation tracking) are policy and process matters that are not automated; see
+[docs/e23-mapping.md](docs/e23-mapping.md).
+
+## Third-party package licenses
+
+&copy; 2026 Databricks, Inc. All rights reserved. The source in this project is provided subject to the Databricks License [https://databricks.com/db-license-source]. All included or referenced third party libraries are subject to the licenses set forth below.
+
+License identifiers below come from each package's published metadata.
 
 | Package | License | Copyright |
 |---------|---------|-----------|
-| | | |
+| mlflow | Apache-2.0 | Databricks, Inc. |
+| databricks-sdk | Apache-2.0 | Databricks, Inc. |
+| databricks-langchain | Apache-2.0 | Databricks, Inc. |
+| databricks-agents | Databricks Proprietary License | Databricks, Inc. |
+| langgraph | MIT | LangChain, Inc. |
+| pydantic | MIT | Pydantic Services Inc. and contributors |
+| PyYAML | MIT | Ingy döt Net; Kirill Simonov |
+| pandas | BSD-3-Clause | AQR Capital Management, Lambda Foundry, PyData Development Team and contributors |
+| numpy | BSD-3-Clause (bundled components: 0BSD, MIT, Zlib, CC0-1.0) | NumPy Developers |
+| scikit-learn | BSD-3-Clause | The scikit-learn developers |
+| xgboost | Apache-2.0 | XGBoost contributors |
+| statsmodels | BSD-3-Clause | Jonathan E. Taylor, Skipper Seabold, Josef Perktold, statsmodels developers |
+| Faker | MIT | Daniele Faraglia |
+| @databricks/appkit | Apache-2.0 | Databricks, Inc. |
+| @databricks/appkit-ui | Apache-2.0 | Databricks, Inc. |
+| @databricks/sdk-experimental | Apache-2.0 | Databricks, Inc. |
+| react, react-dom | MIT | Meta Platforms, Inc. and affiliates |
+| next-themes | MIT | next-themes contributors |
+| clsx | MIT | Luke Edwards |
+| embla-carousel-react | MIT | David Jerleke |
+| lucide-react | ISC | Lucide Contributors; Cole Bemis (Feather portions) |
+| react-resizable-panels | MIT | Brian Vaughn |
+| tailwind-merge | MIT | Dany Castillo |
+| tailwindcss-animate | MIT | Jamie Kyle |
+| tw-animate-css | MIT | Wombosvideo |
+| zod | MIT | Colin McDonnell |

@@ -1,0 +1,56 @@
+flowchart LR
+  subgraph SRC["Model assets (read-only)"]
+    direction TB
+    S1["Sample workloads<br/>credit PD, claims GLM,<br/>capital sim, UW agent"]
+    S2["Your models (BYO)<br/>UC models + MLflow experiments"]
+    S3["Serving endpoints +<br/>AI Gateway inference tables"]
+    S4["Data-quality monitors"]
+    S5["MLflow GenAI eval runs"]
+  end
+
+  subgraph CFG["Discovery configuration"]
+    direction TB
+    C1["discovery_scopes variable<br/>+ harvest_scopes table"]
+    C2["mrm_* tags<br/>in_scope / exclude / monitored_tables"]
+  end
+
+  subgraph REF["mrm_refresh job"]
+    direction TB
+    R1["Discover<br/>(registered wins dedupe)"]
+    R2["Harvest<br/>metadata, lineage, endpoints,<br/>monitors, evals"]
+    R3["Prune<br/>out-of-scope models"]
+    R4["E-23 gap analysis<br/>7 evidence dimensions"]
+    R1 --> R2 --> R3 --> R4
+  end
+
+  subgraph REG["Registry schema (Unity Catalog)"]
+    direction TB
+    T1["model_inventory<br/>lineage_edges<br/>monitoring_snapshots<br/>harvest_scopes"]
+    T2["gap_findings"]
+    T3["mrm_scorecard view<br/>+ UC functions"]
+    T1 --> T3
+    T2 --> T3
+  end
+
+  subgraph OUT["Consumption"]
+    direction TB
+    O1["MRM Registry app<br/>Overview / Model detail /<br/>E-23 coverage / Ask MRM"]
+    O2["Genie space"]
+    O3["MRM assistant agent<br/>(optional)"]
+  end
+
+  SRC --> R1
+  CFG --> R1
+  R2 --> T1
+  R4 --> T2
+  T3 --> O1
+  T3 --> O2
+  O2 -. embedded .-> O1
+  T3 --> O3
+
+  subgraph JOBS["Job lifecycle"]
+    direction LR
+    J1["install"] --> J2["setup"] --> J3["sample models"] --> J4["refresh"] --> J5["validate"]
+    J5 -.-> J6["assistant (optional)"]
+    J6 -.-> J7["teardown"]
+  end
