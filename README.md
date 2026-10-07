@@ -74,6 +74,30 @@ endpoints, monitors and evaluation runs through the MLflow and Databricks SDK AP
 written to the registry schema; the gap rules then derive findings. The app and the Genie space
 read the registry tables and the `mrm_scorecard` view. See [docs/architecture.md](docs/architecture.md).
 
+## E-23 mapping
+
+The accelerator meets E-23 through four platform pillars — **Unity Catalog** (inventory, ownership,
+lineage, governed tags), **Unity Gateway** (GenAI/vendor endpoints, usage and inference logging),
+**MLflow** (experiments, versions, aliases, evaluation) and **Lakehouse Monitoring** (drift,
+accuracy, data quality) — plus platform jobs and bundles that automate the harvest. Every model's
+evidence is read into the registry and scored against seven gap dimensions.
+
+E-23 has three outcomes and twelve principles, each mapped to one or more pillars:
+
+- **Enterprise-wide understanding** — 1.1 organizational enablement, 1.2 MRM framework,
+  1.3 appropriate model use.
+- **Risk-based approach** — 2.1 identification & inventory, 2.2 model risk rating,
+  2.3 risk management intensity.
+- **Full lifecycle governance** — 3.1 policies/controls & rationale, 3.2 model data,
+  3.3 model development, 3.4 review & approval, 3.5 deployment, 3.6 monitoring & decommission.
+- **Appendix 1** — the model-inventory fields.
+
+The full requirement-by-requirement detail — for each principle, the Databricks feature and metadata
+to fetch, how the accelerator harvests and automates it, and how it surfaces in the app — is in
+**[docs/implementation-guide.md](docs/implementation-guide.md)** (with a static
+`docs/implementation-guide.html` to present from). The principle → evidence → gap-rule table is in
+[docs/e23-mapping.md](docs/e23-mapping.md).
+
 ## Screenshots
 
 | Overview | E-23 coverage |
