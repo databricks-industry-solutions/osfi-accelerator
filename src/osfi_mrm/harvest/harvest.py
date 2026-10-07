@@ -1,0 +1,145 @@
+"""Harvest orchestration: reader fan-out per target, pure assembly, batched lookups.
+
+Serving endpoints are listed once per run. Monitors are looked up directly on each
+model's candidate tables (its inference table and the fully qualified tables it
+declares in ``mrm_monitored_tables``, in any schema), cached per table across the run.
+UC functions come from the model's own MLmodel ``resources`` block, never from a
+schema listing.
+"""
+
+from __future__ import annotations
+
+from osfi_mrm import tags
+from osfi_mrm.harvest import assemble, readers
+from osfi_mrm.harvest.attribution import declared_monitored_tables
+
+
+def _find_eval_metrics(client, experiment_id: str) -> dict[str, float] | None:
+    """Search for a GenAI eval run in *experiment_id* and return its metrics.
+
+    Detection: the first run (most recent start time) whose metric names
+    contain ``"/mean"`` (e.g. ``stays_advisory/mean``) is treated as the
+    eval run.  Returns the full ``{metric_name: float}`` dict for that run,
+    or ``None`` if no such run exists.
+    """
+    runs = client.search_runs(
+        experiment_ids=[experiment_id],
+        order_by=["attributes.start_time DESC"],
+        max_results=50,
+    )
+    for run in runs:
+        metrics: dict[str, float] = dict(run.data.metrics)
+        if any("/mean" in k for k in metrics):
+            return metrics
+    return None
+
+
+def _liveness(spark, monitors: list[dict]) -> list[dict] | None:
+    if not monitors or spark is None:
+        return None
+    snaps: list[dict] = []
+    for m in monitors:
+        if m.get("profile_metrics_table"):
+            snaps.append({"source": "monitor_profile", "metrics": {
+                "profile_metrics_rows": spark.table(m["profile_metrics_table"]).count()}})
+        if m.get("drift_metrics_table"):
+            snaps.append({"source": "monitor_drift", "metrics": {
+                "drift_metrics_rows": spark.table(m["drift_metrics_table"]).count()}})
+    return snaps
+
+
+def monitors_for(w, candidates: list[str], cache: dict[str, dict | None]) -> list[dict]:
+    """Monitors on *candidates* (in order, de-duplicated), looked up once per table."""
+    owned = []
+    for table in dict.fromkeys(candidates):
+        if table not in cache:
+            cache[table] = readers.read_monitor(w, table)
+        if cache[table] is not None:
+            owned.append(cache[table])
+    return owned
+
+
+def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
+                   monitor_cache: dict[str, dict | None],
+                   endpoints: dict[str, str]) -> dict:
+    """Harvest one discovered target into ``{"inventory", "edges", "snapshots"}``."""
+    catalog, schema = target["catalog"], target["schema"]
+    mk = target_key(target)
+
+    registry = resources = serving = None
+    if target.get("registered_model_name"):
+        name = target["registered_model_name"]
+        registry = readers.read_registry(client, name, w=w)
+        run_id = registry.get("run_id") or target.get("run_id")
+        run = readers.read_run(client, run_id) if run_id else None
+        if registry.get("model_id"):
+            resources = readers.read_resources(client, registry["model_id"])
+        serving = readers.read_serving(w, endpoints.get(name))
+    else:
+        run = readers.read_run(client, target["run_id"])
+
+    reg_tags = (registry or {}).get("tags")
+    ver_tags = (registry or {}).get("version_tags")
+    run_tags = (run or {}).get("tags")
+
+    inference_table = (serving or {}).get("inference_table")
+    owned = monitors_for(
+        w,
+        ([inference_table] if inference_table else [])
+        + declared_monitored_tables(ver_tags, reg_tags, run_tags),
+        monitor_cache,
+    )
+
+    model_type = tags.first("model_type", ver_tags, reg_tags, run_tags)
+    eval_metrics = None
+    experiment_id = (run or {}).get("experiment_id")
+    if model_type == "agent" and experiment_id:
+        eval_metrics = _find_eval_metrics(client, experiment_id)
+
+    inventory = assemble.build_inventory_record(
+        catalog=catalog, schema=schema, use_case=target["use_case"],
+        registry=registry, run=run, serving=serving, monitors=owned or None,
+        functions=None, resources=resources, experiment_name=target.get("experiment_name"),
+        model_key_override=mk, harvested_at=harvested_at,
+        risk_tier=tags.first("risk_tier", ver_tags, reg_tags, run_tags),
+    )
+    edges = assemble.build_lineage_edges(model_key=mk, run=run, resources=resources,
+                                         registry_tags=reg_tags, harvested_at=harvested_at)
+    snapshots = assemble.build_monitoring_snapshots(
+        model_key=mk, monitors=_liveness(spark, owned), eval_metrics=eval_metrics,
+        harvested_at=harvested_at)
+    return {"inventory": inventory, "edges": edges, "snapshots": snapshots}
+
+
+def target_key(target: dict) -> str:
+    return target.get("model_key") or assemble.model_key(
+        target["catalog"], target["schema"],
+        registered_model_name=target.get("registered_model_name"),
+        experiment_name=target.get("experiment_name"), experiment_id=target.get("experiment_id"))
+
+
+def harvest_targets(client, w, targets: list[dict], harvested_at: str, spark=None,
+                    failures: list | None = None) -> list[dict]:
+    """Harvest all targets, listing endpoints once and looking each monitor up once.
+
+    A target that fails is skipped with a warning and appended to *failures* as
+    ``(model_key, error)``; the other targets are still harvested.
+    """
+    failures = failures if failures is not None else []
+    if not targets:
+        return []
+    endpoints = readers.endpoint_index(w)
+    monitor_cache: dict[str, dict | None] = {}
+    records = []
+    for t in targets:
+        try:
+            records.append(harvest_target(client, w, t, harvested_at, spark=spark,
+                                          monitor_cache=monitor_cache, endpoints=endpoints))
+        except Exception as e:  # noqa: BLE001 # one bad model must not abort the refresh
+            mk = target_key(t)
+            print(f"WARNING: harvest skipped {mk}: {type(e).__name__}: {e}")
+            failures.append((mk, e))
+            if not t.get("registered_model_name") and t.get("experiment_id"):
+                # also protect the experiment's existing row(s) whatever key they carry
+                failures.append((f"experiment:{t['experiment_id']}", e))
+    return records

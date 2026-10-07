@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    mrm_teardown:
+      name: "OSFI MRM - teardown"
+      parameters: ${var.job_parameters}
+      tasks:
+        - task_key: teardown
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/teardown.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}

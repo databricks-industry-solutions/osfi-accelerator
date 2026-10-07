@@ -1,0 +1,18 @@
+resources:
+  jobs:
+    mrm_setup:
+      name: "OSFI MRM - setup"
+      parameters: ${var.job_parameters}
+      tasks:
+        - task_key: setup
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/00_setup.py
+            base_parameters:
+              app_principal: ${resources.apps.mrm_registry.service_principal_client_id}
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}

@@ -1,0 +1,41 @@
+resources:
+  jobs:
+    sample_models:
+      name: "OSFI MRM - sample models"
+      parameters: ${var.job_parameters}
+      tasks:
+        - task_key: credit_pd
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/01_sample_credit_pd.py
+        - task_key: claims_glm
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/02_sample_claims_glm.py
+        - task_key: capital_sim
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/03_sample_capital_sim.py
+        - task_key: uw_agent
+          environment_key: agent
+          notebook_task:
+            notebook_path: ../notebooks/04_sample_uw_agent.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}
+        - environment_key: agent
+          spec:
+            client: "4"
+            # Exact pins: left loose, the langchain/langgraph stack makes serverless
+            # pip's resolver give up (ResolutionTooDeep).
+            dependencies:
+              - mlflow==3.16.0
+              - databricks-langchain
+              - langgraph==1.1.6
+              - databricks-agents==1.11.0
+              - databricks-sdk==0.138.0
+              - pydantic==2.13.5
+              - ${workspace.file_path}

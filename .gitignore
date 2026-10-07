@@ -25,3 +25,79 @@ build/
 # Environment files
 .env
 .env.local 
+
+# Python ---------------------------------------------------------------
+*.so
+.Python
+/build/
+/develop-eggs/
+/downloads/
+/eggs/
+.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
+/wheels/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Node -----------------------------------------------------------------
+node_modules/
+.pnpm-store/
+
+# Build / dist ---------------------------------------------------------
+out/
+.next/
+
+# IDE / editor ---------------------------------------------------------
+*~
+*.code-workspace
+
+# Secrets --------------------------------------------------------------
+.env.*.local
+*.pem
+*.key
+credentials.json
+*.secret
+
+# Databricks -----------------------------------------------------------
+databricks.local.yml
+databricks.yml.local
+*.databricks.local.*
+
+# direnv ---------------------------------------------------------------
+.direnv/
+.envrc.local
+
+# Logs / coverage ------------------------------------------------------
+*.log
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local agent scratch space (never committed)
+.superpowers/
+
+# Local MLflow tracking scratch (created by local runs; never commit)
+mlflow.db
+mlruns/
+.isaac/
+
+# Accelerator build and test outputs ----------------------------------
+.envrc
+**/node_modules/
+apps/mrm-registry/dist/
+apps/mrm-registry/client/dist/
+apps/mrm-registry/test-results/
+mrm-registry/dist/
+mrm-registry/test-results/
