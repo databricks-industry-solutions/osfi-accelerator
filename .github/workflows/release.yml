@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags: [ "v*" ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish tagged release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version-file: ".python-version"
+          enable-cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/mrm-registry/package-lock.json
+
+      - name: Tests (gate the release)
+        run: |
+          uv sync
+          uv run pytest tests/ -q
+
+      - name: Build Python package
+        run: uv build
+
+      - name: Build app client
+        working-directory: apps/mrm-registry
+        run: |
+          npm ci
+          npm run build:client
+
+      - name: Package app client bundle
+        run: tar -czf "dist/mrm-registry-client-${GITHUB_REF_NAME}.tar.gz" -C apps/mrm-registry/client/dist .
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" --generate-notes --verify-tag dist/*
