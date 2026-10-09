@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSFI E-23 → Databricks: Principle-by-Principle Implementation Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1B3139;--ink-deep:#0B2026;--lava:#FF3621;--coral:#FF5F46;
+    --oat:#F9F7F4;--oat-medium:#EEEDE9;--white:#FFFFFF;
+    --ink:#3A3838;--ink-soft:#5A5755;--ink-muted:#8A8580;--line:#E4E2DD;
+    --green:#00875C;--slate:#618794;
+    --uc:#1B3139;--gw:#FF3621;--ml:#618794;--mon:#00875C;--plat:#8A8580;--inst:#B06A00;
+    --sans:'DM Sans',system-ui,-apple-system,sans-serif;--mono:'DM Mono',ui-monospace,Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--white);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;}
+  code{font-family:var(--mono);font-size:0.86em;background:var(--oat-medium);padding:1px 5px;border-radius:4px;color:var(--navy);}
+  a{color:var(--lava);text-decoration:none;} a:hover{text-decoration:underline;}
+  .topbar{border-bottom:1px solid var(--line);background:var(--white);}
+  .topbar .inner{max-width:1120px;margin:0 auto;padding:16px 32px;display:flex;align-items:center;justify-content:space-between;}
+  .topbar .wordmark{font-weight:700;font-size:18px;color:var(--lava);letter-spacing:-0.01em;}
+  .topbar span{font-size:14px;color:var(--ink-soft);font-weight:500;}
+  header.hero{background:var(--oat);border-bottom:1px solid var(--line);}
+  header.hero .inner{max-width:980px;margin:0 auto;padding:56px 32px 40px;}
+  .eyebrow{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--lava);margin:0 0 14px;}
+  h1{font-size:40px;line-height:1.1;letter-spacing:-0.02em;color:var(--navy);font-weight:700;margin:0 0 18px;}
+  .dek{font-size:20px;line-height:1.45;color:var(--ink-soft);margin:0 0 10px;}
+  main{max-width:980px;margin:0 auto;padding:8px 32px 72px;}
+  h2{font-size:28px;line-height:1.2;color:var(--navy);font-weight:700;letter-spacing:-0.01em;margin:48px 0 6px;padding-top:12px;border-top:1px solid var(--line);}
+  h2 .sec{color:var(--lava);font-family:var(--mono);font-size:0.7em;}
+  h3{font-size:19px;color:var(--navy);font-weight:700;margin:28px 0 6px;}
+  p{margin:0 0 16px;} .sub{color:var(--ink-soft);font-size:15px;margin:0 0 14px;}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 20px;}
+  th{text-align:left;font-weight:700;color:var(--navy);border-bottom:2px solid var(--navy);padding:9px 8px;vertical-align:bottom;}
+  td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top;}
+  .matrix{overflow-x:auto;} .matrix td,.matrix th{font-size:13px;}
+  .acc{background:var(--oat);border-left:3px solid var(--lava);padding:12px 16px;border-radius:0 8px 8px 0;font-size:14px;margin:8px 0 4px;}
+  .acc strong{color:var(--navy);}
+  .chip{display:inline-block;font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.04em;color:#fff;border-radius:4px;padding:1px 5px;vertical-align:middle;}
+  .uc{background:var(--uc);} .gw{background:var(--gw);} .ml{background:var(--ml);} .mon{background:var(--mon);} .plat{background:var(--plat);} .inst{background:var(--inst);}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--ink-soft);margin:4px 0 18px;align-items:center;}
+  .note{border-left:3px solid var(--slate);background:var(--oat);padding:14px 18px;border-radius:0 8px 8px 0;font-size:14px;margin:18px 0;}
+  .note strong{color:var(--navy);}
+  .cta{background:var(--navy);color:var(--white);border-radius:12px;padding:28px 32px;margin:44px 0 0;}
+  .cta h2{color:#fff;border:0;margin:0 0 10px;padding:0;}
+  .cta ul{color:#D5DCDF;margin:0;padding-left:20px;} .cta li{margin-bottom:8px;}
+  footer{border-top:1px solid var(--line);background:var(--oat);}
+  footer .inner{max-width:980px;margin:0 auto;padding:28px 32px;font-size:13px;color:var(--ink-soft);line-height:1.6;}
+  .dag{color:var(--lava);font-weight:700;}
+  @media(max-width:820px){h1{font-size:30px;}}
+  @media print{.topbar{display:none;} table,.acc,.note,.cta{break-inside:avoid;}}
+</style>
+</head>
+<body>
+<div class="topbar"><div class="inner"><span class="wordmark">databricks</span><span>OSFI E-23 · Implementation Guide (L200)</span></div></div>
+
+<header class="hero"><div class="inner">
+  <p class="eyebrow">OSFI Guideline E-23 · Model Risk Management</p>
+  <h1>Principle by principle: how Databricks meets each E-23 requirement</h1>
+  <p class="dek">After the L100 executive presentation sets the "why," this is the detail: for every E-23 requirement, the Databricks feature and metadata to fetch, how the accelerator harvests it, and how it surfaces in the MRM Registry app.</p>
+  <p class="sub">Companion to the repository. Effective May 1, 2027 · classic ML, generative, and vendor models alike.</p>
+</div></header>
+
+<main>
+
+<div class="legend">
+  <span><span class="chip uc">UC</span> Unity Catalog</span>
+  <span><span class="chip gw">GW</span> Unity Gateway</span>
+  <span><span class="chip ml">ML</span> MLflow</span>
+  <span><span class="chip mon">MON</span> Lakehouse Monitoring</span>
+  <span><span class="chip plat">PLAT</span> Platform</span>
+  <span><span class="chip inst">INST</span> Institution</span>
+  <span><span class="dag">&dagger;</span> Beta / Public Preview (as of 2026-10-06)</span>
+</div>
+
+<p>Each principle below shows the deck's three-column mapping — <strong>what E-23 requires → how Databricks delivers → evidence for the examiner</strong> — followed by an <em>In this accelerator</em> note coupling it to the harvest code (<code>src/osfi_mrm/harvest/readers.py</code>), the registry tables, the gap rules (<code>src/osfi_mrm/gaps/rules.py</code>), and the app view. We distinguish what the accelerator <strong>harvests automatically</strong> from <strong>platform</strong>, <strong>convention</strong>, or <strong>institution-owned</strong> work.</p>
+
+<h2>At a glance: every section by pillar</h2>
+<p class="sub">A blank cell means the pillar is not used for that section.</p>
+<div class="matrix">
+<table>
+<thead><tr><th>E-23 section</th><th>Unity Catalog</th><th>Unity Gateway</th><th>MLflow</th><th>Lakehouse Monitoring</th></tr></thead>
+<tbody>
+<tr><td>1.1 Organizational enablement</td><td>Ownership &amp; privileges · ABAC GRANT policies <span class="dag">&dagger;</span></td><td>Model services (permissions)</td><td></td><td></td></tr>
+<tr><td>1.2 MRM framework</td><td>Models in UC · Audit log system table <span class="dag">&dagger;</span></td><td>Usage tracking</td><td>MLflow system tables <span class="dag">&dagger;</span></td><td>Data profiling · SQL alerts</td></tr>
+<tr><td>1.3 Appropriate model use</td><td>Certified / deprecated flags · Column-level lineage</td><td>Usage tracking</td><td>Aliases &amp; version tags</td><td></td></tr>
+<tr><td>2.1 Identification &amp; inventory</td><td>Models in UC · Catalog Explorer</td><td>Model provider · MCP services</td><td>Experiment tracking · system tables <span class="dag">&dagger;</span></td><td></td></tr>
+<tr><td>2.2 Model risk rating</td><td>Governed tags · Data Classification</td><td>Usage tracking</td><td></td><td>Anomaly detection <span class="dag">&dagger;</span> · Data profiling</td></tr>
+<tr><td>2.3 Risk management intensity</td><td>ABAC policies on tags</td><td>Rate limits · Budgets <span class="dag">&dagger;</span> · Guardrails <span class="dag">&dagger;</span></td><td>Deployment jobs + approval <span class="dag">&dagger;</span></td><td>Data profiling</td></tr>
+<tr><td>3.1 Policies, controls &amp; rationale</td><td>Ownership &amp; privileges · Data Classification</td><td>Guardrails <span class="dag">&dagger;</span></td><td>Model evaluation (SHAP)</td><td>Fairness &amp; bias metrics</td></tr>
+<tr><td>3.2 Model data</td><td>Column-level lineage · Data Classification</td><td></td><td>Dataset tracking</td><td>Data profiling · Anomaly detection <span class="dag">&dagger;</span> · Pipeline expectations</td></tr>
+<tr><td>3.3 Model development</td><td>Feature tables &amp; lineage</td><td></td><td>Experiment tracking · LLM judges &amp; scorers · Prompt Registry <span class="dag">&dagger;</span></td><td></td></tr>
+<tr><td>3.4 Model review &amp; approval</td><td>Ownership &amp; privileges</td><td>Model provider services</td><td>Run comparison · Deployment jobs + approval <span class="dag">&dagger;</span> · Expert labeling</td><td>SQL alerts</td></tr>
+<tr><td>3.5 Model deployment</td><td>Workspace-catalog binding</td><td>Traffic splitting &amp; fallbacks · Rate limits</td><td>Deployment jobs + approval <span class="dag">&dagger;</span> · Model signatures · Model Serving</td><td></td></tr>
+<tr><td>3.6 Monitoring &amp; decommission</td><td>Model-service lineage · Certified / deprecated flags</td><td>Inference tables · Traffic splitting &amp; fallbacks</td><td>MLflow Tracing · Production monitoring <span class="dag">&dagger;</span></td><td>Drift &amp; accuracy metrics · SQL alerts</td></tr>
+<tr><td>App. 1 Inventory fields</td><td>Models in UC · Column-level lineage</td><td>Model provider services</td><td>LoggedModel · Dataset tracking</td><td>Anomaly detection <span class="dag">&dagger;</span></td></tr>
+</tbody>
+</table>
+</div>
+<p class="sub">The refresh job harvests the readable subset of this matrix into the registry schema; the gap rules then score it. The rest is platform the institution configures.</p>
+
+<h2><span class="sec">1.1</span> Organizational enablement</h2>
+<p class="sub">Defined roles, accountabilities and skills for MRM, with resources directed at identified risks.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence for the examiner</th></tr></thead><tbody>
+<tr><td>Roles: owner, developer, reviewer, approver, user</td><td>SCIM-synced account groups, one per role, each granted UC privileges <span class="chip uc">UC</span></td><td><code>information_schema</code> privilege views</td></tr>
+<tr><td>Accountability per model is explicit</td><td>Registered-model OWNER = group; tags <code>model_owner</code>/<code>model_developer</code> <span class="chip uc">UC</span></td><td>Ownership in Catalog Explorer; changes in <code>system.access.audit</code></td></tr>
+<tr><td>Separation of build / challenge / approve</td><td>Dev-only write; reviewers read-only; only approvers set prod aliases <span class="chip uc">UC</span></td><td>Reviewable privilege model; alias/tag changes attributed</td></tr>
+<tr><td>Skills for novel technologies (AI)</td><td>Databricks Academy ML &amp; GenAI tracks; enablement <span class="chip inst">INST</span></td><td>Training completions tracked by the institution</td></tr>
+<tr><td>Resources allocated to identified risks</td><td>Billing system tables tagged <code>model</code>/<code>risk_tier</code>/<code>LOB</code> <span class="chip plat">PLAT</span></td><td>Spend per risk tier from <code>system.billing.usage</code></td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Harvests the registered-model <strong>owner</strong> (<code>read_registry</code> via the UC Models SDK) into <code>model_inventory.owner</code>; the <code>ownership</code> rule raises <code>info</code> when null. Shown on <strong>Overview</strong> / <strong>Model detail</strong>. Role groups, ABAC, training and billing tags are platform/institution config, not harvested.</div>
+
+<h2><span class="sec">1.2</span> MRM framework</h2>
+<p class="sub">A framework to identify, assess, manage, monitor and report on model risk, consistently.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Identify models across the enterprise</td><td>One registry for ML, GenAI, agents, vendor endpoints as UC securables <span class="chip uc">UC</span></td><td>Single enterprise inventory, searchable</td></tr>
+<tr><td>Assess model risk</td><td>Governed tag <code>risk_tier</code>, controlled values, risk-function only <span class="chip uc">UC</span></td><td>A rating on every model, audited history</td></tr>
+<tr><td>Manage with controls</td><td>ABAC on governed tags; workspace bindings keep tier-1 in prod <span class="chip uc">UC</span></td><td>Declarative, inspectable policies</td></tr>
+<tr><td>Monitor model risk</td><td>Lakehouse Monitoring on inference tables + input DQ monitors <span class="chip mon">MON</span></td><td>Metric tables and alert history</td></tr>
+<tr><td>Transparent, consistent reporting</td><td>AI/BI dashboards + Genie over system tables, row-scoped <span class="chip plat">PLAT</span></td><td>Board / committee / LOB views from one dataset</td></tr>
+<tr><td>External models per B-10</td><td>External &amp; foundation models via Unity Gateway; export to GRC <span class="chip gw">GW</span></td><td>Vendor models in the same inventory and logs</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> The accelerator <strong>is</strong> the single inventory (registered + experiment-only + served → <code>model_inventory</code>), and <strong>Ask MRM</strong> runs the Genie space over the registry and <code>mrm_scorecard</code>. Monitoring → <code>monitoring_snapshots</code>. <code>risk_tier</code> is read when tagged (convention); ABAC, bindings, GRC export are platform.</div>
+
+<h2><span class="sec">1.3</span> Appropriate model use</h2>
+<p class="sub">Models used only where they contribute; modified, replaced or retired when no longer fit.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Use limited to approved purposes</td><td>EXECUTE / CAN QUERY granted only to approved groups/SPs <span class="chip uc">UC</span></td><td>Grant list = approved-use list</td></tr>
+<tr><td>Approved uses documented</td><td>Description + <code>approved_use</code> tag; model card artifact <span class="chip uc">UC</span></td><td>Approved use held with the model</td></tr>
+<tr><td>Detect actual / off-label use</td><td>Unity Gateway usage table <span class="dag">&dagger;</span> + inference tables (caller, volume, payload) <span class="chip gw">GW</span></td><td>Who called which model, and when</td></tr>
+<tr><td>Know dependents before change</td><td>Downstream lineage to tables, jobs, dashboards, apps <span class="chip uc">UC</span></td><td>Impact analysis before change/retirement</td></tr>
+<tr><td>Retire models no longer fit</td><td>Remove champion alias, <code>retired</code> tag, revoke EXECUTE; versions kept <span class="chip ml">ML</span></td><td>Recorded, reversible retirement</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Records dependencies as <code>lineage_edges</code> (<code>model</code> edges, from the <code>MLmodel</code> resources via <code>read_resources</code>), shown on <strong>Model detail</strong>. <code>approved_use</code>, Gateway usage detection and the retire workflow are convention/platform; refresh prunes out-of-scope models but does not drive retirement.</div>
+
+<h2><span class="sec">2.1</span> Model identification and inventory</h2>
+<p class="sub">Periodic surveys, triage, provisional rating and an accurate, evergreen inventory.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Periodically survey for models</td><td>MLflow registry/experiment APIs (+ system tables <span class="dag">&dagger;</span>) list all experiments, runs, models <span class="chip ml">ML</span></td><td>Scheduled survey finds shadow models</td></tr>
+<tr><td>Surface GenAI and vendor use</td><td>Unity Gateway usage tables reveal every LLM/provider by principal <span class="chip gw">GW</span></td><td>GenAI use cannot sit outside the inventory</td></tr>
+<tr><td>Triage + provisional rating</td><td><code>risk_tier</code> required at registration (CI check) <span class="chip uc">UC</span></td><td>No unrated model promoted</td></tr>
+<tr><td>Accurate, evergreen, controlled</td><td>Inventory is the registry; new versions auto-appear; prod writes via CI SP <span class="chip uc">UC</span></td><td>No drifting manual sync; every write audited</td></tr>
+<tr><td>Updated promptly on change</td><td>Immutable versions; aliases + lifecycle tags record status <span class="chip ml">ML</span></td><td>Version and status history</td></tr>
+<tr><td>Retain decommissioned models</td><td>Retired versions, artifacts, lineage kept; Delta time travel <span class="chip ml">ML</span></td><td>Fallback/benchmark models reproducible</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator — the core.</strong> Discovery lists UC registered models in scope + experiments tagged <code>mrm_in_scope=true</code> and writes <code>model_inventory</code> (name, version, <code>champion_version</code>, <code>experiment_id</code>, <code>run_id</code>, <code>registration_status</code>). The <code>registration</code> rule raises <code>warn</code> (no registered name) / <code>info</code> (experiment-only). Evergreen by construction; shown on <strong>Overview</strong>. Gateway usage discovery is platform.</div>
+
+<h2><span class="sec">2.2</span> Model risk rating</h2>
+<p class="sub">Rating from quantitative and qualitative factors, reviewed regularly and on triggers.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Quantitative: size, growth, financial impact</td><td>Rating job computes exposure from portfolio tables, serving volume, lineage breadth <span class="chip plat">PLAT</span></td><td>Reproducible SQL inputs</td></tr>
+<tr><td>Qualitative: complexity, data reliability, impact</td><td>Data Classification flags PII via lineage; model flavor from MLflow; DQ scores <span class="chip uc">UC</span></td><td>Customer-data exposure detected</td></tr>
+<tr><td>Rating history auditable</td><td>Ratings in a Delta table (time travel), mirrored to <code>risk_tier</code> <span class="chip uc">UC</span></td><td>Point-in-time rating for any date</td></tr>
+<tr><td>Re-assess on triggers</td><td>Lakeflow Jobs on new versions / table updates / monitor alerts re-run rating <span class="chip plat">PLAT</span></td><td>Event-driven re-rating with a run log</td></tr>
+<tr><td>Negligible-risk exemption</td><td>Exemption tag only the MRM group may assign <span class="chip inst">INST</span></td><td>Exemptions and approvers queryable</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Captures <code>model_type</code> → <code>model_inventory.model_type</code> (<code>model_type</code> rule, <code>info</code> if null) and reads <code>details.risk_tier</code> when tagged. The rating methodology and rating job are <strong>institution-owned</strong>.</div>
+
+<h2><span class="sec">2.3</span> Risk management intensity</h2>
+<p class="sub">Rigour scales with the rating: review, documentation, approval, monitoring, usage limits.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Review frequency / scope by tier</td><td>Review jobs whose cadence reads <code>risk_tier</code>; <code>next_review_date</code> written back <span class="chip plat">PLAT</span></td><td>Overdue reviews on the MRM dashboard</td></tr>
+<tr><td>Documentation requirements by tier</td><td>Deployment job <span class="dag">&dagger;</span> blocks promotion until tier artifacts logged <span class="chip ml">ML</span></td><td>Docs exist for every promoted version</td></tr>
+<tr><td>Approval authority by tier</td><td>Deployment-job approval task <span class="dag">&dagger;</span>; tier-1 needs MRM-committee approval <span class="chip ml">ML</span></td><td>Approver identity on the version + audit log</td></tr>
+<tr><td>Monitoring intensity by tier</td><td>Monitor schedule + thresholds per tier in bundle config <span class="chip mon">MON</span></td><td>Monitoring config is code, reviewable</td></tr>
+<tr><td>Usage limits / residual-risk controls</td><td>Per-tier rate limits, guardrails, endpoint permissions; ABAC on tier tags <span class="chip gw">GW</span></td><td>Constraints enforced at runtime</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Evidences the <strong>presence</strong> of monitoring (<code>monitoring</code> dimension, see 3.6), one input to proportional rigour. Per-tier gates, cadences, approvals and limits are platform (deployment jobs <span class="dag">&dagger;</span>) and institution config.</div>
+
+<h2><span class="sec">3.1</span> Lifecycle policies, controls and model rationale</h2>
+<p class="sub">Consistent, risk-commensurate controls; documented rationale including AI/ML risks.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Controls apply to all model types</td><td>One governance model for ML, GenAI, agents (UC functions as tools), vendor <span class="chip uc">UC</span></td><td>No ungoverned path to production</td></tr>
+<tr><td>Independence and objectivity</td><td>Environment catalogs + role groups; developers cannot approve/alter versions <span class="chip uc">UC</span></td><td>Separation of duties by grants + audit</td></tr>
+<tr><td>Controls flexible for evolving tech</td><td>Controls as code in asset bundles (jobs, monitors, endpoints, policies) <span class="chip plat">PLAT</span></td><td>Every control change is a reviewed PR</td></tr>
+<tr><td>Model rationale: purpose, scope, risk</td><td>Rationale in description, tags, model-card artifact at registration <span class="chip ml">ML</span></td><td>Rationale travels with each version</td></tr>
+<tr><td>AI/ML: explainability, bias, privacy</td><td>Fairness/bias metrics in monitors; SHAP via MLflow; PII classification <span class="chip mon">MON</span></td><td>Bias and privacy measured, not asserted</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Harvests <code>model_type</code> and <code>owner</code>; surfaces lineage and the gap scorecard uniformly on the <strong>E-23 coverage</strong> tab. Rationale text, bias/SHAP and separation are convention/platform; artifact text is not ingested.</div>
+
+<h2><span class="sec">3.2</span> Model data</h2>
+<p class="sub">Data that is accurate, representative, compliant, traceable and timely.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Accurate / fit; outlier &amp; missing checks</td><td>Lakeflow expectations (warn/drop/fail) + DQX; Monitoring profiles <span class="chip plat">PLAT</span></td><td>Per-row quality metrics in the event log</td></tr>
+<tr><td>Relevant and representative</td><td>Profile/drift comparison (KS, PSI, chi-squared) training vs baseline/prod <span class="chip mon">MON</span></td><td>Representativeness quantified per feature</td></tr>
+<tr><td>Compliant</td><td>Data Classification auto-tags PII → ABAC masks; retention via table props <span class="chip uc">UC</span></td><td>PII in training data visible and controlled</td></tr>
+<tr><td>Traceable: lineage &amp; provenance</td><td>Column-level lineage source→features→model; MLflow logs dataset + Delta version <span class="chip uc">UC</span></td><td>"What data fed this model?" for any version</td></tr>
+<tr><td>Timely</td><td>Freshness/completeness checks with alerts <span class="dag">&dagger;</span> <span class="chip mon">MON</span></td><td>Staleness incidents logged</td></tr>
+<tr><td>Synthetic/proxy controls; cleansing</td><td>Tag <code>data_provenance</code>; cleansing only in versioned pipelines <span class="chip uc">UC</span></td><td>Provenance tag + lineage show every transform</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Reads the training run's <code>mlflow.log_input</code> datasets (<code>read_run</code> → <code>dataset_inputs</code>) into <code>lineage_edges</code> (<code>edge_type='data'</code>, <code>provenance='native'</code>); the <code>data_lineage</code> rule raises <code>warn</code> with no data edge. Monitor liveness → <code>monitoring_snapshots</code>. Data Classification, expectations/DQX and the provenance tag are platform/convention.</div>
+
+<h2><span class="sec">3.3</span> Model development</h2>
+<p class="sub">Clear, repeatable development with documentation, testing, explainability and performance criteria.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Documentation: setup, assumptions, methodology</td><td>MLflow logs params, git version, environment, datasets; model card <span class="chip ml">ML</span></td><td>Each version reproducible from its run</td></tr>
+<tr><td>Expert judgment and its effect</td><td>Overrides as params/tags; human feedback as MLflow assessments <span class="chip ml">ML</span></td><td>Judgment calls recorded</td></tr>
+<tr><td>Performance testing</td><td><code>mlflow.evaluate</code> thresholds vs baseline; GenAI eval with LLM judges/scorers <span class="chip ml">ML</span></td><td>Test results attached to the version</td></tr>
+<tr><td>Explainability fit to autonomy</td><td>SHAP/feature importance for classic ML; MLflow Tracing for GenAI/agents <span class="chip ml">ML</span></td><td>Explanation artifacts; full trace per decision</td></tr>
+<tr><td>Repeatable practice</td><td>MLOps Stacks / bundle templates; Feature Engineering in UC <span class="chip plat">PLAT</span></td><td>Same pipeline shape for every model</td></tr>
+<tr><td>GenAI prompts versioned</td><td>MLflow Prompt Registry in UC <span class="dag">&dagger;</span>; LoggedModel versions each LLM app <span class="chip ml">ML</span></td><td>Prompt version linked to eval and trace</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Reads run <code>params</code>/<code>metrics</code>/<code>tags</code>/<code>dataset_inputs</code> (<code>read_run</code>) and, for agents, the latest GenAI evaluation into <code>monitoring_snapshots</code> (<code>source='genai_eval'</code>); the <code>eval_evidence</code> rule raises <code>high</code> for an <code>agent</code> with no such snapshot. SHAP, model cards, prompt registry and MLOps Stacks are platform/convention.</div>
+
+<h2><span class="sec">3.4</span> Model review and approval</h2>
+<p class="sub">Independent review that a model is properly specified and fit; documented approval.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Review independent from development</td><td>Validators in their own group/catalog: read-only, cannot modify versions <span class="chip uc">UC</span></td><td>Independence by grants; versions immutable</td></tr>
+<tr><td>Reproduce and challenge</td><td>Time travel + logged env reproduce training; challenger runs compared in MLflow <span class="chip ml">ML</span></td><td>Challenger vs champion comparison retained</td></tr>
+<tr><td>Review triggers</td><td>New version starts the deploy job; monitor alert opens a ticket; cron by tier <span class="chip plat">PLAT</span></td><td>Each review traces to its trigger</td></tr>
+<tr><td>Review DQ + third-party models</td><td>Lineage + quality reports; vendor LLMs on the same MLflow harness behind the Gateway <span class="chip gw">GW</span></td><td>Vendor models challenged like internal ones</td></tr>
+<tr><td>Approval with rationale</td><td>Deployment-job approval task <span class="dag">&dagger;</span> gated on an approver-only tag; rationale logged <span class="chip ml">ML</span></td><td>Who approved, when, why — in the audit log</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> The <code>champion</code> alias (<code>model_inventory.champion_version</code> via <code>read_registry</code>) is the promotion signal; the <code>champion_alias</code> rule raises <code>warn</code> for a registered model without one. The approval workflow, reviewer records and triggers are platform/institution; validation sign-off is not captured.</div>
+
+<h2><span class="sec">3.5</span> Model deployment</h2>
+<p class="sub">Controlled deployment: dev/prod consistency, production testing, change control, operational risk.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Dev/prod data consistency</td><td>Feature Engineering in UC + online serving; model signature enforced <span class="chip plat">PLAT</span></td><td>Train-serve skew prevented by design</td></tr>
+<tr><td>Production testing</td><td>Deployment-job eval task <span class="dag">&dagger;</span> on prod data; shadow/canary via traffic splitting <span class="chip ml">ML</span></td><td>Pre-promotion test results per version</td></tr>
+<tr><td>Change control</td><td>Deploy-code CI/CD with bundles; promotion is an audited alias change <span class="chip plat">PLAT</span></td><td>Change record for every prod change</td></tr>
+<tr><td>Cyber / infra / operational risk</td><td>Private Link, CMK, serverless egress controls (NCC), compliance security profile <span class="chip plat">PLAT</span></td><td>Platform control evidence for TPRM</td></tr>
+<tr><td>Exception handling and rollback</td><td>Revert alias; Unity Gateway fallbacks to a backup model; prior version warm <span class="chip gw">GW</span></td><td>Rollback events recorded</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Reads the model's serving endpoint and its Unity Gateway inference table (<code>read_serving</code> → <code>endpoint_name</code>, <code>inference_table</code>) into <code>model_inventory</code>; a served model with no monitoring is escalated to <code>high</code>. Deployment testing, change control, infra controls and rollback are platform.</div>
+
+<h2><span class="sec">3.6</span> Model monitoring and decommission</h2>
+<p class="sub">Risk-based monitoring with thresholds, escalation and contingency; controlled retirement.</p>
+<table><thead><tr><th>What E-23 requires</th><th>How Databricks delivers</th><th>Evidence</th></tr></thead><tbody>
+<tr><td>Quantitative performance &amp; drift by tier</td><td>Inference-table monitors: accuracy, KS, PSI, chi-squared, JS, custom; per-tier schedule <span class="chip mon">MON</span></td><td>Metric history per model version</td></tr>
+<tr><td>Track usage, inputs, dependencies</td><td>Unity Gateway usage table <span class="dag">&dagger;</span>, input DQ monitors, upstream lineage <span class="chip gw">GW</span></td><td>Changes in usage and inputs visible</td></tr>
+<tr><td>Breach thresholds, escalation, alerts</td><td>SQL alerts on metric tables → email/Slack/webhook to ServiceNow/Jira <span class="chip mon">MON</span></td><td>Breach-to-ticket trail</td></tr>
+<tr><td>Contingency</td><td>Gateway fallbacks, traffic split to prior version, retained fallback model <span class="chip gw">GW</span></td><td>Documented, testable fallback path</td></tr>
+<tr><td>AI/ML: autonomy, re-parametrization, drift</td><td>Production monitoring with LLM judges on traces; guardrails; UC-granted agent tools <span class="chip ml">ML</span></td><td>Continuous quality scores on live traffic</td></tr>
+<tr><td>Decommission: notify, retain, monitor downstream</td><td>Lineage impact analysis → alias removal, <code>retired</code> tag, revoked grants; versions kept <span class="chip uc">UC</span></td><td>Retirement record + downstream lineage checks</td></tr>
+</tbody></table>
+<div class="acc"><strong>In this accelerator.</strong> Attributes data-quality monitors to a model via its inference table or <code>mrm_monitored_tables</code> tag (<code>read_monitor</code> via <code>w.data_quality</code>) → <code>monitoring_snapshots</code>; the <code>monitoring</code> rule raises <code>high</code> (served, none) / <code>warn</code> (registered, none) / <code>info</code>. GenAI quality → <code>eval_evidence</code>. Thresholds, escalation, fallbacks and decommission are platform/institution.</div>
+
+<h2>Appendix 1 · every inventory field, sourced</h2>
+<p class="sub">Native = automatic · Convention = tag/description standard · Build = assembled by a job. The last column names the <code>model_inventory</code> column the accelerator populates today, or marks the field not harvested.</p>
+<table><thead><tr><th>E-23 field</th><th>Where it lives</th><th>Type</th><th>In this accelerator</th></tr></thead><tbody>
+<tr><td>Model ID</td><td>UC three-level name + version</td><td>Native</td><td><code>model_key</code>, <code>registered_model_name</code>, <code>model_version</code></td></tr>
+<tr><td>Name &amp; description of use</td><td>Registered-model name + comment</td><td>Native</td><td><code>use_case</code></td></tr>
+<tr><td>Model risk rating</td><td>Governed tag <code>risk_tier</code></td><td>Convention</td><td><code>details.risk_tier</code> when tagged</td></tr>
+<tr><td>Model owner</td><td>UC OWNER + <code>model_owner</code> tag</td><td>Native</td><td><code>owner</code></td></tr>
+<tr><td>Model developer</td><td>Run user / <code>created_by</code></td><td>Native</td><td>from <code>run_id</code>; not a column</td></tr>
+<tr><td>Model origin (internal/vendor)</td><td><code>model_origin</code> tag</td><td>Convention</td><td>not harvested</td></tr>
+<tr><td>Model version</td><td>Immutable versions + aliases</td><td>Native</td><td><code>model_version</code>, <code>champion_version</code></td></tr>
+<tr><td>Production deployment date</td><td>Audit log / deploy-job run time</td><td>Native</td><td>not a column</td></tr>
+<tr><td>Model reviewer</td><td><code>reviewer</code> tag + audit</td><td>Convention</td><td>not harvested</td></tr>
+<tr><td>Model approver</td><td>Approval tag + <code>system.access.audit</code></td><td>Native</td><td>not harvested</td></tr>
+<tr><td>Model dependencies</td><td>UC lineage: tables, features, functions</td><td>Native</td><td><code>lineage_edges</code> (<code>model</code>)</td></tr>
+<tr><td>Data sources &amp; description</td><td>Lineage + MLflow datasets</td><td>Native</td><td><code>lineage_edges</code> (<code>data</code>)</td></tr>
+<tr><td>Approved uses</td><td><code>approved_use</code> tag + grants</td><td>Convention</td><td>not harvested</td></tr>
+<tr><td>Limitations &amp; exceptions</td><td>Model-card + description</td><td>Convention</td><td>not harvested</td></tr>
+<tr><td>Most recent review date</td><td><code>last_review_date</code> tag</td><td>Convention</td><td>not harvested</td></tr>
+<tr><td>Monitoring status</td><td>Monitor metric tables + status tag</td><td>Build</td><td>derived from <code>monitoring_snapshots</code></td></tr>
+<tr><td>Next review date</td><td>Computed from <code>risk_tier</code> cadence</td><td>Build</td><td>not harvested</td></tr>
+</tbody></table>
+<p class="sub">9 of 17 fields captured automatically, 6 need a tag standard, 2 are computed by a job. The accelerator populates identity, ownership, versioning, dependency/data-source and monitoring-status; the rest are convention or manual inputs.</p>
+
+<h2>Proof point · the MRM Registry app</h2>
+<p class="sub">The read-only app harvests E-23 evidence into one inventory with gap scoring. Ten coverage dimensions, with the correct E-23 numbering and the gap rule each maps to.</p>
+<table><thead><tr><th>App dimension</th><th>What it harvests</th><th>Source</th><th>E-23</th><th>Gap rule</th></tr></thead><tbody>
+<tr><td>Registered inventory</td><td>Name, version, <code>@champion</code> from UC registry</td><td>Models in UC <span class="chip uc">UC</span></td><td>2.1</td><td><code>registration</code></td></tr>
+<tr><td>Unregistered models</td><td>Experiment-only models via tagged runs</td><td>Experiment tracking <span class="chip ml">ML</span></td><td>2.1</td><td><code>registration</code> (info)</td></tr>
+<tr><td>Model type</td><td><code>model_type</code> tag → complexity/tiering</td><td>Governed tags <span class="chip uc">UC</span></td><td>2.2</td><td><code>model_type</code></td></tr>
+<tr><td>Data &amp; model lineage</td><td><code>log_input</code> datasets + resources graph</td><td>Dataset tracking <span class="chip ml">ML</span></td><td>3.2 · App.1</td><td><code>data_lineage</code></td></tr>
+<tr><td>Champion version</td><td><code>@champion</code> alias evidences promotion</td><td>Aliases &amp; tags <span class="chip ml">ML</span></td><td>3.4 · 3.5</td><td><code>champion_alias</code></td></tr>
+<tr><td>Ownership</td><td>UC registered-model owner (SDK)</td><td>Ownership &amp; privileges <span class="chip uc">UC</span></td><td>1.1</td><td><code>ownership</code></td></tr>
+<tr><td>Traditional monitoring</td><td>Profile &amp; drift metric tables</td><td>Drift &amp; accuracy <span class="chip mon">MON</span></td><td>3.6</td><td><code>monitoring</code></td></tr>
+<tr><td>GenAI monitoring</td><td><code>genai.evaluate</code> scorer metrics</td><td>LLM judges &amp; scorers <span class="chip ml">ML</span></td><td>3.6 · 3.3</td><td><code>eval_evidence</code></td></tr>
+<tr><td>Serving evidence</td><td>Endpoint + Unity Gateway inference table</td><td>Inference tables <span class="chip gw">GW</span></td><td>3.5 · 3.6</td><td>feeds <code>monitoring</code></td></tr>
+<tr><td>Gap analysis</td><td>7 evidence-gap rules, info / warn / high</td><td>Lakeflow Jobs <span class="chip plat">PLAT</span></td><td>all</td><td>all</td></tr>
+</tbody></table>
+<div class="note"><strong>Numbering to realign.</strong> The app's E-23 coverage tab and <code>docs/e23-mapping.md</code> still use older <code>§P</code> labels (monitoring as §P3.1, lineage §P2.3, champion §P2.5). The final guideline numbers these 3.6, 3.2 and 3.4/3.5. Realign the app before showing its E-23 tab to a customer.</div>
+
+<h2>What the institution still owns</h2>
+<table><thead><tr><th>Area (principle)</th><th>Why it is not automated</th></tr></thead><tbody>
+<tr><td>MRM policy &amp; risk appetite (1.2)</td><td>Governance decisions.</td></tr>
+<tr><td>Risk-rating methodology (2.2)</td><td>Tags, lineage and metrics supply inputs; the scoring criteria and weights belong to the risk function.</td></tr>
+<tr><td>Validation records &amp; sign-off (3.4)</td><td>Approvals gate promotion; validation findings and committee sign-off usually live in GRC.</td></tr>
+<tr><td>Re-validation scheduling (2.3)</td><td>Last/next review dates need a scheduled job or GRC calendar; no native review-cadence object.</td></tr>
+<tr><td>Remediation tracking (3.6)</td><td>Gap findings identify issues; owners, due dates and status need a workflow tool.</td></tr>
+<tr><td>Residual-risk quantification (2.3)</td><td>The platform evidences controls; quantifying residual risk after controls is institution-specific.</td></tr>
+</tbody></table>
+
+<div class="cta">
+  <h2>Pilot one model end to end</h2>
+  <ul>
+    <li>Reuse the access-control design: governed tags and ABAC also carry <code>risk_tier</code>, <code>model_origin</code> and <code>approved_use</code> — one taxonomy, one enforcement plane.</li>
+    <li>Gate GenAI from day one: route GenAI and agent use cases through Unity Gateway so vendor models enter the inventory with no grace period.</li>
+    <li>Stand up the MRM Registry pattern on one production model — Appendix 1 fields, approval gate and monitoring — well before May 1, 2027.</li>
+  </ul>
+</div>
+
+</main>
+<footer><div class="inner">
+  Databricks provides enabling technology; it does not make an institution compliant with OSFI Guideline E-23, and does not replace the model risk management function or independent validation. Capabilities marked &dagger; were Beta / Public Preview as of 2026-10-06 — verify current status before relying on them. Companion to <code>docs/implementation-guide.md</code> and the accelerator repository.
+</div></footer>
+</body>
+</html>

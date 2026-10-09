@@ -21,6 +21,37 @@ model against seven E-23 evidence dimensions, and shows the result in an app and
 Nothing is imposed back onto model development, and the registry never writes to the source
 assets.
 
+## How the pieces fit: the E-23 engagement
+
+This repository is the **backbone** of a complete OSFI E-23 engagement. The accelerator — its seven
+evidence dimensions, the registry schema, and the gap scorecard — is the single source of truth, and
+every other piece of material derives its claims from it, so the story stays consistent from the
+boardroom to the notebook. A Databricks account team can help deliver each of the following, in the
+sequence that moves an institution from awareness to a working deployment:
+
+1. **Blog — awareness, for everyone.** A short, public explainer of how Databricks helps federally
+   regulated institutions govern model risk under E-23. It sets the context for a broad audience and
+   opens the conversation.
+2. **L100 executive presentation — the "why," for the C-suite** (CRO, CDO, CIO, CFO). Frames E-23 as
+   a board-level, enterprise mandate and makes the case for governing every model — classic ML,
+   generative, and vendor — on one platform. It secures executive sponsorship.
+3. **L200 technical walkthrough — the "how," for practitioners** (model risk, ML platform, data
+   governance). Goes requirement by requirement through E-23 and shows how Databricks evidences each
+   one. It builds technical confidence and a shared vocabulary with the model risk function.
+4. **Implementation guide — the "do," for delivery teams.** The step-by-step plan to stand the
+   accelerator up, point it at the institution's own estate, read the gap scorecard, and close the
+   highest-severity gaps first.
+5. **Accelerator application — the proof, hands-on.** This repository and the MRM Registry app:
+   deploy it, discover and harvest the real estate, and show the live model inventory and E-23
+   coverage. It is the tangible artifact that every other piece describes.
+
+The flow runs top to bottom — the blog or an executive briefing opens the door, the technical
+walkthrough earns confidence, the implementation guide plans the work, and the accelerator proves it
+on the customer's own models — but each piece also stands on its own. The E-23 mapping in
+[docs/e23-mapping.md](docs/e23-mapping.md) and the app's E-23 coverage tab are the authoritative
+mapping; keep this README and that mapping current, and the presentations, guide, and blog stay
+aligned to them.
+
 ## What's included
 
 | Component | What it provides |
@@ -42,6 +73,30 @@ models and MLflow experiments opted in with tags, then harvests registry metadat
 endpoints, monitors and evaluation runs through the MLflow and Databricks SDK APIs. Records are
 written to the registry schema; the gap rules then derive findings. The app and the Genie space
 read the registry tables and the `mrm_scorecard` view. See [docs/architecture.md](docs/architecture.md).
+
+## E-23 mapping
+
+The accelerator meets E-23 through four platform pillars — **Unity Catalog** (inventory, ownership,
+lineage, governed tags), **Unity Gateway** (GenAI/vendor endpoints, usage and inference logging),
+**MLflow** (experiments, versions, aliases, evaluation) and **Lakehouse Monitoring** (drift,
+accuracy, data quality) — plus platform jobs and bundles that automate the harvest. Every model's
+evidence is read into the registry and scored against seven gap dimensions.
+
+E-23 has three outcomes and twelve principles, each mapped to one or more pillars:
+
+- **Enterprise-wide understanding** — 1.1 organizational enablement, 1.2 MRM framework,
+  1.3 appropriate model use.
+- **Risk-based approach** — 2.1 identification & inventory, 2.2 model risk rating,
+  2.3 risk management intensity.
+- **Full lifecycle governance** — 3.1 policies/controls & rationale, 3.2 model data,
+  3.3 model development, 3.4 review & approval, 3.5 deployment, 3.6 monitoring & decommission.
+- **Appendix 1** — the model-inventory fields.
+
+The full requirement-by-requirement detail — for each principle, the Databricks feature and metadata
+to fetch, how the accelerator harvests and automates it, and how it surfaces in the app — is in
+**[docs/implementation-guide.md](docs/implementation-guide.md)** (with a static
+`docs/implementation-guide.html` to present from). The principle → evidence → gap-rule table is in
+[docs/e23-mapping.md](docs/e23-mapping.md).
 
 ## Screenshots
 
