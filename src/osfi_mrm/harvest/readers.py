@@ -185,15 +185,17 @@ def read_resources(client, model_id: str) -> dict | None:
         The ``resources`` mapping from the ``MLmodel`` file, or ``None`` if
         the key is absent.
     """
-    tmp = tempfile.mkdtemp()
-    path = mlflow.artifacts.download_artifacts(
-        artifact_uri=f"models:/{model_id}",
-        dst_path=tmp,
-    )
-    mlmodel_path = os.path.join(path, "MLmodel")
-    with open(mlmodel_path) as fh:
-        mlmodel = yaml.safe_load(fh)
-    return mlmodel.get("resources") or None
+    # TemporaryDirectory cleans up the downloaded artifact once the MLmodel file
+    # has been read, so repeated refreshes do not accumulate temp dirs on the driver.
+    with tempfile.TemporaryDirectory() as tmp:
+        path = mlflow.artifacts.download_artifacts(
+            artifact_uri=f"models:/{model_id}",
+            dst_path=tmp,
+        )
+        mlmodel_path = os.path.join(path, "MLmodel")
+        with open(mlmodel_path) as fh:
+            mlmodel = yaml.safe_load(fh)
+        return mlmodel.get("resources") or None
 
 
 # ---------------------------------------------------------------------------
