@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from capital_sim.simulation import compute_risk_metrics, simulate_portfolio_losses
 
 
@@ -27,3 +28,10 @@ def test_metric_keys():
     assert set(compute_risk_metrics(_losses())) == {
         "mean_loss", "std_loss", "var_99", "var_99_5", "tvar_99", "ec_99", "ec_99_5",
     }
+
+def test_mismatched_input_lengths_raise():
+    # A length mismatch must fail loudly instead of zip() silently dropping policies.
+    with pytest.raises(ValueError, match="same length"):
+        simulate_portfolio_losses(
+            np.array([1.2, 0.8, 1.5]), np.log(np.array([2000.0, 5000.0])), n_scenarios=100
+        )

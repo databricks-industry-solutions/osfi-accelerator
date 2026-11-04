@@ -1,3 +1,4 @@
+import os
 from types import SimpleNamespace as NS
 
 from databricks.sdk.errors import NotFound
@@ -154,3 +155,22 @@ def test_read_monitor_none_for_unmonitored_or_missing_table():
     assert readers.read_monitor(w, "c.s.gone") is None
     assert calls == [("tables.get", "c.s.plain"), ("get_monitor", "table", "id-c.s.plain"),
                      ("tables.get", "c.s.gone")]
+
+
+def test_read_resources_cleans_up_downloaded_artifact(monkeypatch, tmp_path):
+    # read_resources must not leave the per-model temp dir behind on the driver.
+    captured = {}
+
+    def fake_download(artifact_uri, dst_path):
+        captured["dst_path"] = dst_path
+        assert os.path.isdir(dst_path)
+        with open(os.path.join(dst_path, "MLmodel"), "w") as fh:
+            fh.write("resources:\n  serving_endpoints:\n  - name: ep\n")
+        return dst_path
+
+    monkeypatch.setattr(readers.mlflow.artifacts, "download_artifacts", fake_download)
+
+    out = readers.read_resources(client=None, model_id="m-abc")
+
+    assert out == {"serving_endpoints": [{"name": "ep"}]}
+    assert not os.path.exists(captured["dst_path"])  # TemporaryDirectory removed it

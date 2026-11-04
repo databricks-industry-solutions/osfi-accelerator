@@ -6,8 +6,12 @@ resources:
       source_code_path: ../apps/mrm-registry
       lifecycle:
         started: true
-      # The Ask tab runs Genie on behalf of the signed-in user.
+      # Analytics queries and the Ask tab both run on behalf of the signed-in
+      # user, so the app forwards the user's token with these scopes:
+      #   sql             - analytics queries (config/queries/*.obo.sql) on the warehouse
+      #   dashboards.genie - the Ask tab (Genie)
       user_api_scopes:
+        - sql
         - dashboards.genie
       config:
         command: ["npm", "run", "start"]

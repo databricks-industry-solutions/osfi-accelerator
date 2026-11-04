@@ -21,11 +21,21 @@ The app is deployed by the root Databricks Asset Bundle (`resources/app.yml`); t
 
 - `DATABRICKS_WAREHOUSE_ID` - the SQL warehouse (app resource `sql-warehouse`, `CAN_USE`).
 - `MRM_CATALOG` / `MRM_REGISTRY_SCHEMA` - the registry location. No catalog or schema name is
-  hard-coded: every query in `config/queries/*.sql` binds `:catalog` / `:schema` via
+  hard-coded: every query in `config/queries/*.obo.sql` binds `:catalog` / `:schema` via
   `IDENTIFIER(...)`, and the client fetches both from `GET /api/registry-config`.
 
-The app's service principal reads the registry tables through grants made by the setup job
-(`USE CATALOG`, `USE SCHEMA`, `SELECT`).
+### Query authorization (on-behalf-of)
+
+Analytics queries run **on behalf of the signed-in user**, not the app service principal. Every
+query file uses the `.obo.sql` suffix, which AppKit executes with the user's forwarded token
+(`user_api_scopes: sql`); a `*.test.ts` contract test fails the build if a non-OBO analytics query
+is ever added. As a result access is bounded by each viewer's own Unity Catalog grants, so a user
+only sees the models and evidence they are already entitled to read.
+
+**Viewers therefore need `USE CATALOG`, `USE SCHEMA`, and `SELECT` on the registry schema**
+(and `CAN_RUN` on the Genie space - see below). The app service principal needs only enough access
+to read the Genie space id from the schema property at startup; it is no longer the read path for
+registry data.
 
 ### Genie
 
