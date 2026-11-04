@@ -9,9 +9,16 @@ def simulate_portfolio_losses(policy_lambdas, severity_log_means, severity_log_s
     For each policy: draw counts ~ Poisson(lambda) over all scenarios, then severities
     ~ Lognormal(log_mean, log_std); sum active claims into the portfolio loss.
     """
+    lambdas = np.asarray(policy_lambdas)
+    log_means = np.asarray(severity_log_means)
+    if lambdas.shape[0] != log_means.shape[0]:
+        raise ValueError(
+            "policy_lambdas and severity_log_means must have the same length; "
+            f"got {lambdas.shape[0]} and {log_means.shape[0]}"
+        )
     rng = np.random.default_rng(seed)
     losses = np.zeros(n_scenarios)
-    for lam, log_mu in zip(np.asarray(policy_lambdas), np.asarray(severity_log_means)):
+    for lam, log_mu in zip(lambdas, log_means):
         counts = rng.poisson(lam, size=n_scenarios)
         max_c = int(counts.max())
         if max_c == 0:
