@@ -29,7 +29,7 @@
   "license": "SEE LICENSE IN ../../LICENSE.md",
   "description": "Read-only MRM dashboard: scorecard, model drill-down, Genie chat",
   "dependencies": {
-    "@databricks/appkit": "0.57.0",
+    "@databricks/appkit": "0.95.0",
     "@databricks/appkit-ui": "0.57.0",
     "@databricks/sdk-experimental": "0.17.0",
     "clsx": "2.1.1",
