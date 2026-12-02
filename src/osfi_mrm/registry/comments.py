@@ -11,8 +11,8 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " assets.'"),
         (f"COMMENT ON TABLE {r}.model_inventory IS 'One row per governed model: identity, type,"
         " registration, serving endpoint, and pointers to its evidence.'"),
-        (f"COMMENT ON TABLE {r}.gap_findings IS 'E-23 evidence gaps per model (dimension,"
-        " severity info/warn/high).'"),
+        (f"COMMENT ON TABLE {r}.gap_findings IS 'Evidence gaps per model raised by the rule"
+        " packs (dimension, severity info/warn/high, rule_id, guideline, requirement).'"),
         # COMMENT ON VIEW is not supported on all runtimes; COMMENT ON TABLE works for views.
         (f"COMMENT ON TABLE {r}.mrm_scorecard IS 'MRM scorecard: each model with its gap count,"
         " worst severity, and gap dimensions — the primary Genie query surface.'"),
@@ -29,9 +29,30 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " (in the UC model registry) or unregistered (experiment-only).'"),
         (f"ALTER TABLE {r}.model_inventory ALTER COLUMN endpoint_name COMMENT 'Serving endpoint"
         " name if the model is deployed; null otherwise.'"),
-        (f"ALTER TABLE {r}.gap_findings ALTER COLUMN dimension COMMENT 'E-23 evidence dimension:"
-        " registration, champion_alias, ownership, model_type, data_lineage, monitoring,"
-        " eval_evidence.'"),
+        (f"ALTER TABLE {r}.gap_findings ALTER COLUMN dimension COMMENT 'Evidence dimension"
+        " (from the rule pack): registration, champion_alias, ownership, model_type,"
+        " data_lineage, monitoring, eval_evidence, approval.'"),
+        (f"COMMENT ON TABLE {r}.rule_catalog IS 'Deterministic evidence rules from the rule"
+        " packs (one row per rule): guideline, requirement, dimension, severities, and status"
+        " active or proposed.'"),
+        (f"COMMENT ON TABLE {r}.rule_candidates IS 'Rules proposed by the guideline agent from"
+        " a regulation section, with validation errors and dry-run hits; a person accepts or"
+        " rejects each one before it enters a rule pack.'"),
+        (f"COMMENT ON TABLE {r}.signoff_decisions IS 'Model sign-off decisions (E-23 3.4): one"
+        " row per decision by a model owner, reviewer or approver; decision approve, condition"
+        " or reject. Written by the sign-off workflow.'"),
+        (f"COMMENT ON TABLE {r}.prevalidation_runs IS 'Agentic pre-validation runs: one row per"
+        " model, version and guideline assessed, with status, verdict counts and summary. Advisory:"
+        " not a validation or a compliance determination.'"),
+        (f"COMMENT ON TABLE {r}.prevalidation_findings IS 'Requirement-level verdicts from the"
+        " pre-validation agent (ready, strengthen, missing, over_indexed, deferred,"
+        " not_applicable), each cited to guideline element_ids; cited=false means no valid"
+        " citation survived grounding.'"),
+        (f"COMMENT ON TABLE {r}.prevalidation_latest IS 'Findings of the latest successful"
+        " pre-validation run per model, version and guideline.'"),
+        (f"COMMENT ON TABLE {r}.signoff_status IS 'Sign-off state per model and version:"
+        " pending, approved, conditional, rejected or review_due, from the latest approver"
+        " decision.'"),
         (f"ALTER TABLE {r}.gap_findings ALTER COLUMN severity COMMENT 'Gap severity: info"
         " (advisory) < warn (attention needed) < high (must remediate).'"),
     ]

@@ -139,6 +139,8 @@ def test_harvest_uses_the_discovered_model_key(patched, monkeypatch):
                             "source_type": "delta", "context": "training"}]})
 
     class _Spark:
+        catalog = type("C", (), {"tableExists": staticmethod(lambda name: True)})()
+
         def table(self, name):
             return type("T", (), {"count": lambda self: {"c.s.pd_scored_profile": 7,
                                                          "c.s.pd_scored_drift": 3}[name]})()
@@ -154,3 +156,17 @@ def test_harvest_uses_the_discovered_model_key(patched, monkeypatch):
             for s in rec["snapshots"]] == [
         ("c.s.exp:claims@42", "monitor_profile", "profile_metrics_rows", 7.0),
         ("c.s.exp:claims@42", "monitor_drift", "drift_metrics_rows", 3.0)]
+
+
+def test_liveness_skips_metric_tables_not_yet_created():
+    from types import SimpleNamespace as NS
+
+    from osfi_mrm.harvest.harvest import _liveness
+
+    existing = {"c.s.t_profile_metrics": 7}
+    spark = NS(catalog=NS(tableExists=lambda t: t in existing),
+               table=lambda t: NS(count=lambda: existing[t]))
+    snaps = _liveness(spark, [{"profile_metrics_table": "c.s.t_profile_metrics",
+                               "drift_metrics_table": "c.s.t_drift_metrics"}])
+    assert snaps == [{"source": "monitor_profile", "metrics": {"profile_metrics_rows": 7}}]
+    assert _liveness(spark, [{"profile_metrics_table": "c.s.missing"}]) == []

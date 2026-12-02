@@ -231,3 +231,14 @@ def test_run_setup_proceeds_when_schemas_absent_or_marked():
     run_setup(spark2, _FakeW(_FakeApi(), {"cat.reg": _managed(), "cat.smp": _managed()}),
               _settings(), None)
     assert spark2.statements == setup_statements(_settings(), None)
+
+
+def test_signoff_status_view_uses_latest_approver_decision():
+    from osfi_mrm.registry.ops import signoff_status_view_ddl
+
+    ddl = signoff_status_view_ddl("c", "r")
+    assert ddl.splitlines()[0] == "CREATE OR REPLACE VIEW c.r.signoff_status AS"
+    assert "PARTITION BY model_key, model_version, role ORDER BY decided_at DESC" in ddl
+    for state in ("pending", "rejected", "review_due", "conditional", "approved"):
+        assert f"'{state}'" in ddl
+    assert "FROM c.r.model_inventory i" in ddl

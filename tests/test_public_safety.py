@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_FILES = {"uv.lock", "apps/mrm-registry/package-lock.json", "tests/test_public_safety.py"}
+SKIP_FILES = {"uv.lock", "tests/test_public_safety.py"}
 # Nothing is skipped by prefix: every tracked path, including .github/, is scanned.
 SKIP_PREFIXES: tuple[str, ...] = ()
 SKIP_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".woff", ".woff2")

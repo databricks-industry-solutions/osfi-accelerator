@@ -8,7 +8,7 @@ how it surfaces in the MRM Registry app.
 
 It is the technical companion to the code: every "In this accelerator" note below points at the
 exact harvester (`src/osfi_mrm/harvest/readers.py`), registry table/column, gap rule
-(`src/osfi_mrm/gaps/rules.py`), and app view that implements the mapping.
+(the rule pack `src/osfi_mrm/rules/packs/osfi_e23.yaml`), and app view that implements the mapping.
 
 > **Disclaimer.** This accelerator is enabling technology and evidence tooling. It does not make an
 > institution compliant with OSFI Guideline E-23, and it does not replace the model risk management
@@ -22,9 +22,8 @@ exact harvester (`src/osfi_mrm/harvest/readers.py`), registry table/column, gap 
   platform).
 - **†** marks a capability in Beta / Public Preview / Experimental as of 2026-10-06. Verify its
   status against current documentation before relying on it for an examination.
-- **E-23 numbering.** This guide uses the final guideline's numbering (1.1–3.6 and Appendix 1). The
-  app's E-23 coverage tab and `docs/e23-mapping.md` still carry older `§P` labels — see
-  **Numbering to realign**.
+- **E-23 numbering.** This guide, the `osfi_e23` rule pack, the app's Coverage tab and
+  `docs/e23-mapping.md` all use the final guideline's numbering (1.1–3.6 and Appendix 1).
 - **Automated vs. configured.** Each section separates what the **accelerator harvests
   automatically** today from what is a **platform capability** the institution configures, a
   **convention** (a tag/description standard), or a **manual / institution-owned** process. The deck
@@ -92,7 +91,7 @@ A framework to identify, assess, manage, monitor and report on model risk, consi
 
 **In this accelerator.** The accelerator **is** the single enterprise inventory: discovery writes
 every registered model, opted-in experiment-only model, and served model to `model_inventory`, and
-the **Ask MRM** tab runs the Genie space over the registry tables and `mrm_scorecard` view —
+the **Ask** tab runs the Genie space over the registry tables and `mrm_scorecard` view —
 directly the "identify" and "report" rows. Monitoring evidence lands in `monitoring_snapshots`.
 `risk_tier` is read from `model_inventory.details.risk_tier` when present (a **convention** — the
 accelerator does not assign it); ABAC, workspace bindings and GRC export are **platform**.
@@ -188,7 +187,7 @@ Consistent, risk-commensurate controls; documented rationale including AI/ML ris
 | AI/ML: explainability, bias, ethics, privacy | Fairness/bias metrics in inference monitors; SHAP via MLflow; PII classification `MON` | Bias and privacy are measured, not asserted |
 
 **In this accelerator.** Harvests `model_type` and `owner`; surfaces lineage and the gap scorecard
-across every model type uniformly on the **E-23 coverage** tab. Rationale (model-card text), bias/SHAP
+across every model type uniformly on the **Coverage** tab. Rationale (model-card text), bias/SHAP
 and independence/separation are **convention / platform** — the harvester does not ingest artifact
 text.
 
@@ -324,7 +323,7 @@ review-date fields are the institution's **convention** or **manual** inputs.
 
 The read-only MRM Registry app harvests E-23 evidence from native platform objects into one
 inventory with gap scoring. Its ten coverage dimensions, with the **correct** E-23 numbering and the
-`gaps/rules.py` dimension each maps to:
+rule-pack dimension each maps to:
 
 | App dimension | What it harvests | Source (pillar) | E-23 principle | Gap rule |
 |---|---|---|---|---|
@@ -337,11 +336,11 @@ inventory with gap scoring. Its ten coverage dimensions, with the **correct** E-
 | Traditional monitoring | Profile and drift metric tables beside outputs | Drift & accuracy metrics `MON` | 3.6 | `monitoring` |
 | GenAI monitoring | `mlflow.genai.evaluate` scorer metrics (safety, correctness) | LLM judges & scorers `ML` | 3.6 · 3.3 | `eval_evidence` |
 | Serving evidence | Serving endpoint + Unity Gateway inference-table capture | Inference tables `GW` | 3.5 · 3.6 | feeds `monitoring` |
-| Gap analysis | 7 evidence-gap rules per model, severity info / warn / high | Lakeflow Jobs `PLAT` | 1.2 · 2.3 (all) | all dimensions |
+| Gap analysis | 7 active evidence rules per model (rule pack `osfi_e23`), severity info / warn / high; 2 proposed sign-off rules | Lakeflow Jobs `PLAT` | 1.2 · 2.3 (all) | all dimensions |
 
-The gap rule definitions and severities live in `src/osfi_mrm/gaps/rules.py` (seven dimensions:
-`registration`, `champion_alias`, `ownership`, `model_type`, `data_lineage`, `monitoring`,
-`eval_evidence`). The scorecard view `mrm_scorecard` aggregates findings per model and is the primary
+The rule definitions and severities live in the rule pack `src/osfi_mrm/rules/packs/osfi_e23.yaml`
+(dimensions `registration`, `champion_alias`, `ownership`, `model_type`, `data_lineage`,
+`monitoring`, `eval_evidence`, plus the proposed `approval` rules); see `docs/rule-packs.md`. The scorecard view `mrm_scorecard` aggregates findings per model and is the primary
 Genie / **Overview** surface.
 
 ## What the institution still owns
@@ -352,8 +351,9 @@ raises no findings for them:
 - **MRM policy and risk appetite** (1.2) — governance decisions.
 - **Risk-rating methodology** (2.2) — tags, lineage and metrics supply inputs; the scoring criteria
   and weights belong to the risk function.
-- **Validation records and sign-off** (3.4) — approvals gate promotion, but validation findings,
-  reviewer conclusions and committee sign-off usually live in a GRC system.
+- **Validation records and sign-off** (3.4) — review findings and conclusions stay with the
+  institution; the accelerator records the decision outcome (`signoff_decisions`, see
+  `docs/signoff.md`) and can check it with the proposed approval rules.
 - **Re-validation scheduling** (2.3) — last/next review dates need a scheduled job or a GRC calendar;
   no native review-cadence object exists.
 - **Remediation tracking** (3.6) — gap findings identify issues; owners, due dates and resolution
@@ -363,11 +363,3 @@ raises no findings for them:
 
 Databricks scores evidence gaps; whether a gap breaches tolerance is a policy decision for the MRM
 function.
-
-## Numbering to realign
-
-`docs/e23-mapping.md` and `apps/mrm-registry/client/src/guidelines.tsx` currently use older `§P`
-labels (e.g. monitoring under `§P3.1`, lineage under `§P2.3`, champion under `§P2.5`). The final
-guideline numbers these 3.6, 3.2 and 3.4/3.5 respectively. This guide uses the final numbering; the
-app's E-23 coverage tab and `e23-mapping.md` should be realigned to match before showing the app's
-E-23 tab to a customer. (Not changed here — this guide only flags it.)

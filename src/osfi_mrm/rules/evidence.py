@@ -1,0 +1,82 @@
+"""The evidence vocabulary: the fields a rule may test.
+
+This is the contract shared by every rule pack, by human rule authors, and by the agent that
+proposes rule candidates. It is guideline-agnostic: an E-23 rule, an SR 26-2 rule and a PRA SS1/23
+rule all read the same harvested evidence. To make a new kind of requirement checkable, add a
+harvester that writes the evidence, then add the field here; every pack can then use it.
+
+A rule sees one *evidence record* per model:
+
+* the model's ``model_inventory`` row (top-level fields, plus ``details.<key>``), and
+* three collections: ``edges`` (``lineage_edges``), ``snapshots`` (``monitoring_snapshots``)
+  and ``signoffs`` (``signoff_decisions``), each filtered to the model.
+"""
+
+from __future__ import annotations
+
+INVENTORY_FIELDS: dict[str, str] = {
+    "model_key": "Registry identifier of the model",
+    "catalog": "Unity Catalog catalog of the model",
+    "schema": "Unity Catalog schema of the model",
+    "use_case": "Business use case (mrm_use_case tag, else the model name)",
+    "registered_model_name": "Unity Catalog full name; null when the model is not registered",
+    "model_version": "Model version harvested",
+    "champion_version": "Version behind the champion alias; null when there is no alias",
+    "model_type": "Algorithmic family, e.g. classifier, glm, simulation, agent",
+    "owner": "Model owner (Unity Catalog owner or mrm_owner tag)",
+    "experiment_id": "MLflow experiment backing the model",
+    "run_id": "MLflow run backing the model",
+    "endpoint_name": "The model's own serving endpoint; null when not served",
+    "inference_table": "AI Gateway inference table of that endpoint",
+    "monitor_tables": "List of monitored tables attributed to the model",
+    "uc_functions": "List of Unity Catalog functions the model depends on",
+    "registration_status": "'registered' or 'unregistered'",
+    "details.risk_tier": "Model risk rating (mrm_risk_tier or model_materiality tag)",
+    "details.upstream_models": "List of upstream models declared for the model",
+}
+
+COLLECTIONS: dict[str, dict[str, str]] = {
+    "edges": {
+        "edge_type": "'data' (input table) or 'model' (upstream model, endpoint or function)",
+        "target": "The table, model, endpoint or function",
+        "provenance": "'native' (logged by MLflow) or 'asserted' (declared by tag or resources)",
+        "context": "e.g. training_input, upstream_model, serving_endpoint, uc_function",
+    },
+    "snapshots": {
+        "source": "'monitor_profile', 'monitor_drift' or 'genai_eval'",
+        "metric_name": "Metric name, e.g. profile_metrics_rows",
+        "metric_value": "Metric value (number)",
+        "window_start": "Start of the metric window",
+        "window_end": "End of the metric window",
+    },
+    "signoffs": {
+        "model_version": "Model version the decision applies to",
+        "role": "'owner', 'reviewer' or 'approver' (E-23 model stakeholder roles)",
+        "decision": "'approve', 'condition' or 'reject'",
+        "decided_by": "Identity that recorded the decision",
+        "decided_at": "Time of the decision",
+        "risk_rating": "Risk rating affirmed by the decision",
+        "conditions": "List of conditions or compensating mitigants",
+        "approved_uses": "List of approved uses",
+        "limitations": "List of known limitations",
+        "next_review_date": "Date the next model review is due",
+    },
+}
+
+
+def describe() -> str:
+    """Plain-text listing of the vocabulary, for prompts and docs."""
+    lines = ["Model fields (top level):"]
+    lines += [f"  {k}: {v}" for k, v in INVENTORY_FIELDS.items()]
+    for name, fields in COLLECTIONS.items():
+        lines.append(f"Collection '{name}' (use with count):")
+        lines += [f"  {k}: {v}" for k, v in fields.items()]
+    return "\n".join(lines)
+
+
+def record_field_ok(path: str) -> bool:
+    return path in INVENTORY_FIELDS
+
+
+def item_field_ok(collection: str, path: str) -> bool:
+    return path in COLLECTIONS.get(collection, {})

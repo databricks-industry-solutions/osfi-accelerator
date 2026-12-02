@@ -15,14 +15,19 @@ def test_setup_order_without_principal():
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
     assert stmts[1] == ("CREATE SCHEMA IF NOT EXISTS cat.smp "
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
-    assert [s.split("(")[0].strip() for s in stmts[2:7]] == [
-        f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in (
-            "model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
-            "harvest_scopes")]
-    assert stmts[7].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.mrm_scorecard AS"
-    assert stmts[8].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_model_gaps(")
-    assert stmts[9].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_by_gap(")
-    assert stmts[10:] == comment_statements("cat", "reg")
+    tables = ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
+              "harvest_scopes", "rule_catalog", "rule_candidates", "signoff_decisions",
+              "prevalidation_runs", "prevalidation_findings")
+    n = 2 + len(tables)
+    assert [s.split("(")[0].strip() for s in stmts[2:n]] == [
+        f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in tables]
+    assert stmts[n].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.mrm_scorecard AS"
+    assert stmts[n + 1].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.signoff_status AS"
+    assert stmts[n + 2].splitlines()[0] == (
+        "CREATE OR REPLACE VIEW cat.reg.prevalidation_latest AS")
+    assert stmts[n + 3].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_model_gaps(")
+    assert stmts[n + 4].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_by_gap(")
+    assert stmts[n + 5:] == comment_statements("cat", "reg")
     assert [s.split()[0] for s in stmts].count("GRANT") == 0
 
 

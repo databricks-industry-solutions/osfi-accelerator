@@ -2,19 +2,30 @@ resources:
   apps:
     mrm_registry:
       name: mrm-registry-${bundle.target}
-      description: "OSFI E-23 MRM registry: inventory, evidence, gaps, and Genie Q&A"
-      source_code_path: ../apps/mrm-registry
+      description: "MRM registry: inventory, evidence, rule-pack findings, sign-off status and Genie Q&A"
+      source_code_path: ../apps/mrm
       lifecycle:
         started: true
-      # Analytics queries and the Ask tab both run on behalf of the signed-in
-      # user, so the app forwards the user's token with these scopes:
-      #   sql             - analytics queries (config/queries/*.obo.sql) on the warehouse
-      #   dashboards.genie - the Ask tab (Genie)
+      # Every read runs on behalf of the signed-in user: the app forwards the user's token
+      # (X-Forwarded-Access-Token) with these scopes:
+      #   sql              - registry queries on the SQL warehouse
+      #   dashboards.genie - the Ask MRM tab (Genie)
       user_api_scopes:
         - sql
         - dashboards.genie
       config:
-        command: ["npm", "run", "start"]
+        # Databricks Apps sets DATABRICKS_APP_PORT and expands it in the command.
+        command:
+          - gunicorn
+          - mrm_app.wsgi:app
+          - -b
+          - "0.0.0.0:$DATABRICKS_APP_PORT"
+          - --worker-class
+          - gthread
+          - --threads
+          - "8"
+          - --timeout
+          - "120"
         env:
           - name: DATABRICKS_WAREHOUSE_ID
             value_from: sql-warehouse

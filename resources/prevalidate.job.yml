@@ -1,0 +1,36 @@
+resources:
+  jobs:
+    mrm_prevalidate:
+      name: "OSFI MRM - pre-validate (optional)"
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: registry_schema
+          default: ${var.registry_schema}
+        - name: samples_schema
+          default: ${var.samples_schema}
+        - name: discovery_scopes
+          default: ${var.discovery_scopes}
+        - name: llm_endpoint
+          default: ${var.llm_endpoint}
+        - name: warehouse_id
+          default: ${var.warehouse_id}
+        - name: workspace_dir
+          default: ${workspace.root_path}
+        - name: guideline_name
+          default: CA_OSFI_E-23_Model-Risk-Management_2027
+        - name: model_keys
+          default: ""
+        - name: guideline_function_schema
+          default: ""
+      tasks:
+        - task_key: prevalidate
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/11_prevalidate.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}

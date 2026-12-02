@@ -5,9 +5,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-DIMENSIONS = {"registration", "champion_alias", "ownership", "model_type", "data_lineage",
-              "monitoring", "eval_evidence"}
-SEVERITIES = {"info", "warn", "high"}
+from osfi_mrm.rules.pack import SEVERITIES as _SEVERITIES
+from osfi_mrm.rules.pack import all_dimensions
+
+# Valid gap dimensions are whatever the shipped rule packs declare (active or proposed).
+DIMENSIONS = frozenset(all_dimensions())
+SEVERITIES = set(_SEVERITIES)
 REQUIRED = ("model_key", "catalog", "schema", "use_case", "harvested_at")
 
 

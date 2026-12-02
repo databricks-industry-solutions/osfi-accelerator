@@ -243,7 +243,8 @@ def write_gap_findings(
         Schema (database) that holds the ``gap_findings`` table.
     findings:
         List of finding dicts as returned by ``analyze_model`` (keys:
-        ``model_key``, ``dimension``, ``severity``, ``message``, ``detail``).
+        ``model_key``, ``dimension``, ``severity``, ``message``, ``detail``, ``rule_id``,
+        ``guideline``, ``requirement``).
     analyzed_at:
         ISO-8601 UTC timestamp string for the analysis run (added to every row
         as the ``analyzed_at`` column).
@@ -299,6 +300,102 @@ def write_gap_findings(
         StructField("message", StringType(), True),
         StructField("detail", StringType(), True),
         StructField("analyzed_at", TimestampType(), True),
+        StructField("rule_id", StringType(), True),
+        StructField("guideline", StringType(), True),
+        StructField("requirement", StringType(), True),
     ])
     gap_df = spark.createDataFrame(rows, schema=gap_schema)
-    gap_df.write.mode("append").saveAsTable(f"{cat_reg}.gap_findings")
+    # mergeSchema adds rule_id / guideline / requirement to a registry created before rule packs.
+    (gap_df.write.mode("append").option("mergeSchema", "true")
+     .saveAsTable(f"{cat_reg}.gap_findings"))
+
+
+def write_rule_catalog(spark, catalog: str, registry_schema: str, rows: list[dict],
+                       loaded_at: str) -> None:
+    """Replace ``rule_catalog`` with the rules of the packs evaluated this run."""
+    from pyspark.sql.types import ArrayType, StringType, StructField, StructType, TimestampType
+
+    names = ("pack", "pack_version", "guideline", "rule_id", "dimension", "requirement",
+             "requirement_title", "title", "status", "severities", "citation", "source")
+    schema = StructType(
+        [StructField(n, ArrayType(StringType()) if n == "severities" else StringType(), True)
+         for n in names]
+        + [StructField("loaded_at", TimestampType(), True)]
+    )
+    ts = _ts(loaded_at)
+    data = [{**{n: r.get(n) for n in names}, "loaded_at": ts} for r in rows]
+    df = spark.createDataFrame(data, schema=schema)
+    df.write.mode("overwrite").saveAsTable(f"{catalog}.{registry_schema}.rule_catalog")
+
+
+def write_rule_candidates(spark, catalog: str, registry_schema: str, rows: list[dict]) -> None:
+    """Upsert ``rule_candidates`` by ``candidate_id`` (a re-proposal replaces its old row,
+    except that a candidate a person already reviewed keeps its review)."""
+    if not rows:
+        return
+    from pyspark.sql.types import (
+        ArrayType,
+        IntegerType,
+        LongType,
+        StringType,
+        StructField,
+        StructType,
+        TimestampType,
+    )
+
+    table = f"{catalog}.{registry_schema}.rule_candidates"
+    reviewed = {r["candidate_id"] for r in spark.sql(
+        f"SELECT candidate_id FROM {table} WHERE status <> 'proposed' "
+        "AND array_contains(:ids, candidate_id)",
+        args={"ids": [r["candidate_id"] for r in rows]}).collect()}
+    fresh = [r for r in rows if r["candidate_id"] not in reviewed]
+    if not fresh:
+        return
+    spark.sql(f"DELETE FROM {table} WHERE array_contains(:ids, candidate_id)",
+              args={"ids": [r["candidate_id"] for r in fresh]})
+    s = StringType()
+    schema = StructType([
+        StructField("candidate_id", s), StructField("pack", s), StructField("guideline", s),
+        StructField("section", s), StructField("element_ids", ArrayType(LongType())),
+        StructField("rule_id", s), StructField("rule_json", s), StructField("status", s),
+        StructField("validation_errors", ArrayType(s)), StructField("dry_run_hits", IntegerType()),
+        StructField("proposed_by", s), StructField("proposed_at", TimestampType()),
+        StructField("reviewed_by", s), StructField("reviewed_at", TimestampType()),
+    ])
+    spark.createDataFrame(fresh, schema=schema).write.mode("append").saveAsTable(table)
+
+
+def write_prevalidation(spark, catalog: str, registry_schema: str, run: dict,
+                        findings: list[dict]) -> None:
+    """Append one pre-validation run and its findings (history is kept; the
+    ``prevalidation_latest`` view picks the newest successful run)."""
+    from pyspark.sql.types import (
+        ArrayType,
+        BooleanType,
+        IntegerType,
+        LongType,
+        StringType,
+        StructField,
+        StructType,
+        TimestampType,
+    )
+
+    s, ts = StringType(), TimestampType()
+    r = f"{catalog}.{registry_schema}"
+    run_schema = StructType([
+        StructField(n, ArrayType(s) if n == "domains" else s)
+        for n in ("run_id", "model_key", "model_version", "guideline", "endpoint", "status",
+                  "error", "domains", "verdict_counts", "summary", "notes")
+    ] + [StructField("started_at", ts), StructField("finished_at", ts)])
+    spark.createDataFrame([run], schema=run_schema).write.mode("append").saveAsTable(
+        f"{r}.prevalidation_runs")
+    if not findings:
+        return
+    types = {"section_id": IntegerType(), "element_ids": ArrayType(LongType()),
+             "cited": BooleanType(), "assessed_at": ts}
+    names = ("run_id", "model_key", "model_version", "guideline", "domain", "section_id",
+             "section_title", "anchor", "requirement", "stage", "verdict", "evidence",
+             "rationale", "next_step", "element_ids", "cited", "assessed_at")
+    schema = StructType([StructField(n, types.get(n, s)) for n in names])
+    spark.createDataFrame(findings, schema=schema).write.mode("append").saveAsTable(
+        f"{r}.prevalidation_findings")

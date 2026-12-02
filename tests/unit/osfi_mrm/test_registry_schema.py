@@ -1,14 +1,16 @@
 from osfi_mrm.registry.schema import registry_ddl
 
+TABLES = ["model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
+          "harvest_scopes", "rule_catalog", "rule_candidates", "signoff_decisions",
+          "prevalidation_runs", "prevalidation_findings"]
 
-def test_ddl_covers_five_tables_in_order():
+
+def test_ddl_covers_registry_tables_in_order():
     ddl = registry_ddl("c", "s")
     names = [stmt.split("c.s.")[1].split()[0] for stmt in ddl]
-    assert names == [
-        "model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings", "harvest_scopes",
-    ]
+    assert names == TABLES
     assert [stmt[:len("CREATE TABLE IF NOT EXISTS c.s.")] for stmt in ddl] == [
-        "CREATE TABLE IF NOT EXISTS c.s."] * 5
+        "CREATE TABLE IF NOT EXISTS c.s."] * len(TABLES)
 
 
 def _columns(stmt: str) -> list[str]:
@@ -36,11 +38,22 @@ def test_inventory_columns_in_order_with_variant_details():
 
 
 def test_lineage_snapshot_and_gap_columns_in_order():
-    _, edges, snaps, gaps, _ = registry_ddl("cat", "mrm_registry")
+    _, edges, snaps, gaps, *_ = registry_ddl("cat", "mrm_registry")
     assert _columns(edges) == ["model_key STRING", "edge_type STRING", "target STRING",
                                "provenance STRING", "context STRING", "harvested_at TIMESTAMP"]
     assert _columns(snaps) == ["model_key STRING", "source STRING", "metric_name STRING",
                                "metric_value DOUBLE", "window_start TIMESTAMP",
                                "window_end TIMESTAMP", "harvested_at TIMESTAMP"]
     assert _columns(gaps) == ["model_key STRING", "dimension STRING", "severity STRING",
-                              "message STRING", "detail STRING", "analyzed_at TIMESTAMP"]
+                              "message STRING", "detail STRING", "analyzed_at TIMESTAMP",
+                              "rule_id STRING", "guideline STRING", "requirement STRING"]
+
+
+def test_signoff_decisions_columns_use_e23_vocabulary():
+    stmt = registry_ddl("c", "s")[TABLES.index("signoff_decisions")]
+    cols = [c.split()[0] for c in _columns(stmt)]
+    assert cols[:6] == ["decision_id", "model_key", "model_version", "role", "decision",
+                        "decided_by"]
+    for c in ("conditions", "approved_uses", "limitations", "risk_rating", "evidence_pack_uri",
+              "findings_snapshot", "rule_pack_version", "next_review_date"):
+        assert c in cols

@@ -39,12 +39,15 @@ def _liveness(spark, monitors: list[dict]) -> list[dict] | None:
         return None
     snaps: list[dict] = []
     for m in monitors:
-        if m.get("profile_metrics_table"):
-            snaps.append({"source": "monitor_profile", "metrics": {
-                "profile_metrics_rows": spark.table(m["profile_metrics_table"]).count()}})
-        if m.get("drift_metrics_table"):
-            snaps.append({"source": "monitor_drift", "metrics": {
-                "drift_metrics_rows": spark.table(m["drift_metrics_table"]).count()}})
+        for key, source, metric in (
+            ("profile_metrics_table", "monitor_profile", "profile_metrics_rows"),
+            ("drift_metrics_table", "monitor_drift", "drift_metrics_rows"),
+        ):
+            table = m.get(key)
+            # A new monitor's metric tables appear only after its first refresh; until then the
+            # monitor is not credited (no snapshot) and the model is still harvested.
+            if table and spark.catalog.tableExists(table):
+                snaps.append({"source": source, "metrics": {metric: spark.table(table).count()}})
     return snaps
 
 
@@ -101,7 +104,8 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
         registry=registry, run=run, serving=serving, monitors=owned or None,
         functions=None, resources=resources, experiment_name=target.get("experiment_name"),
         model_key_override=mk, harvested_at=harvested_at,
-        risk_tier=tags.first("risk_tier", ver_tags, reg_tags, run_tags),
+        risk_tier=(tags.first("risk_tier", ver_tags, reg_tags, run_tags)
+                   or tags.first("model_materiality", ver_tags, reg_tags, run_tags)),
     )
     edges = assemble.build_lineage_edges(model_key=mk, run=run, resources=resources,
                                          registry_tags=reg_tags, harvested_at=harvested_at)

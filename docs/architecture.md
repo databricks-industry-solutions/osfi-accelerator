@@ -2,7 +2,7 @@
 
 The accelerator is a read-only aggregation layer. Model teams keep using native Databricks
 capabilities; the accelerator harvests the resulting evidence into one Unity Catalog schema and
-analyses it against OSFI E-23 evidence dimensions. It never writes to the source models,
+checks it with deterministic rule packs (OSFI E-23 first; see [rule-packs.md](rule-packs.md)). It never writes to the source models,
 experiments, endpoints or monitors.
 
 ![Architecture](images/architecture.png)
@@ -12,14 +12,18 @@ experiments, endpoints or monitors.
 | Job (bundle key) | Display name | Purpose |
 |---|---|---|
 | `osfi_mrm_install` | OSFI MRM - install | Orchestrates `setup`, `sample_models`, `mrm_refresh`, `mrm_validate` in that order |
-| `mrm_setup` | OSFI MRM - setup | Creates schemas, registry tables, `mrm_scorecard` view, assistant functions, comments, app grants and the Genie space |
+| `mrm_setup` | OSFI MRM - setup | Creates schemas, registry tables, `mrm_scorecard` and `signoff_status` views, assistant functions, comments, app grants and the Genie space |
 | `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads |
-| `mrm_refresh` | OSFI MRM - refresh | Discovers models in scope, harvests evidence, writes the registry, runs the gap rules. Scheduled, deployed paused |
+| `mrm_refresh` | OSFI MRM - refresh | Discovers models in scope, harvests evidence, writes the registry, evaluates the rule packs and writes `rule_catalog`. Scheduled, deployed paused |
 | `mrm_validate` | OSFI MRM - validate | Checks registry invariants (unique keys, valid dimensions and severities, referential integrity, scorecard completeness) |
 | `mrm_assistant` | OSFI MRM - assistant (optional) | Registers, evaluates and deploys the governance Q&A agent |
+| `mrm_load_guidelines` | OSFI MRM - load guidelines (optional) | Parses guideline PDFs from the `guidelines` volume into `guideline_elements` / `guideline_sections` and creates the guideline table functions |
+| `mrm_prevalidate` | OSFI MRM - pre-validate (optional) | Agentic pre-validation of models against a guideline; writes `prevalidation_runs` / `prevalidation_findings` ([agentic-evaluation.md](agentic-evaluation.md)) |
+| `mrm_propose_rules` | OSFI MRM - propose rules (optional) | Reads a parsed guideline section by section and writes rule candidates to `rule_candidates` |
 | `mrm_teardown` | OSFI MRM - teardown | Removes runtime-created resources (see below) |
 
-The app is deployed as `mrm-registry-<target>`.
+The app (`apps/mrm`, Flask) is deployed as `mrm-registry-<target>`. Every read runs on behalf of
+the signed-in user.
 
 ## Data flow
 
@@ -39,7 +43,9 @@ The app is deployed as `mrm-registry-<target>`.
    (see below), and,
    for `model_type=agent`, the latest MLflow GenAI evaluation run.
 4. **Registry.** Records are written to the five registry tables.
-5. **Gaps.** `osfi_mrm.gaps.rules.analyze_model` evaluates each model and writes `gap_findings`.
+5. **Gaps.** The active rules of every pack in `src/osfi_mrm/rules/packs/` are evaluated per model
+   (`osfi_mrm.gaps.rules.analyze_model`) over its inventory row, edges, snapshots and sign-off
+   decisions; results go to `gap_findings` and the rules to `rule_catalog`.
    Re-running is idempotent and a closed gap disappears.
 6. **Prune.** Models in an in-scope location that were not discovered this run (deleted, or newly
    excluded) are purged from all registry tables. Models whose discovery or harvest failed this
@@ -61,6 +67,32 @@ The app is deployed as `mrm-registry-<target>`.
 - **Unity Catalog functions and serving endpoints** a model depends on come from its own `MLmodel`
   resources, never from a schema listing. They become asserted `model` lineage edges.
 - **A model's own endpoint** is the endpoint whose served entity is that registered model.
+
+## Data model
+
+Every table lives in `<catalog>.<registry_schema>` and, except for the guideline corpus, is keyed
+by `model_key`.
+
+| Table or view | Written by | Grain | Role |
+|---|---|---|---|
+| `model_inventory` | refresh (harvest) | one row per model | Identity, version, owner, serving, pointers to evidence |
+| `lineage_edges` | refresh (harvest) | model × edge | Data inputs (native) and upstream models, endpoints, functions (asserted) |
+| `monitoring_snapshots` | refresh (harvest) | model × metric | Monitor liveness and GenAI evaluation scores |
+| `harvest_scopes` | `manage_scope` | scope | Extra discovery scopes |
+| `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
+| `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
+| `rule_candidates` | propose rules | proposal | Agent-proposed rules awaiting review |
+| `signoff_decisions` | sign-off workflow | decision | Owner / reviewer / approver decisions (audit; never purged) |
+| `guideline_elements`, `guideline_sections` | load guidelines | element, section | The parsed guideline corpus (keyed by `guideline`) |
+| `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
+| `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
+| `mrm_scorecard` (view) | setup | model | Gap count, worst severity, dimensions |
+| `signoff_status` (view) | setup | model × version | Sign-off state from the latest approver decision |
+| `prevalidation_latest` (view) | setup | model × version × guideline × requirement | Findings of the newest successful pre-validation run |
+
+`gap_findings` and `prevalidation_findings` answer different questions and are never merged.
+Gap findings are reproducible evidence checks. Pre-validation findings are an advisory reading of
+the documentation against the guideline text; see [agentic-evaluation.md](agentic-evaluation.md).
 
 ## Registry schema
 
@@ -116,10 +148,11 @@ One row per governed model.
 | Column | Type | Meaning |
 |---|---|---|
 | `model_key` | STRING | Model |
-| `dimension` | STRING | `registration`, `champion_alias`, `ownership`, `model_type`, `data_lineage`, `monitoring`, `eval_evidence` |
+| `dimension` | STRING | Declared by the rule: `registration`, `champion_alias`, `ownership`, `model_type`, `data_lineage`, `monitoring`, `eval_evidence` (and `approval` once the sign-off rules are active) |
 | `severity` | STRING | `info` < `warn` < `high` |
 | `message`, `detail` | STRING | Human-readable finding and the evidence behind it |
 | `analyzed_at` | TIMESTAMP | Time of the analysis |
+| `rule_id`, `guideline`, `requirement` | STRING | The rule that raised the finding, its guideline, and the requirement anchor (e.g. E-23 `3.6`). Added to older registries on the first refresh |
 
 ### `harvest_scopes`
 
@@ -128,6 +161,54 @@ One row per governed model.
 | `scope` | STRING | Catalog or `catalog.schema` added at runtime |
 | `active` | BOOLEAN | False once removed |
 | `added_at`, `added_by` | TIMESTAMP, STRING | Audit fields |
+
+### `rule_catalog`
+
+One row per rule in the shipped packs, replaced on every refresh: `pack`, `pack_version`,
+`guideline`, `rule_id`, `dimension`, `requirement`, `requirement_title`, `title`, `status`
+(`active` / `proposed`), `severities`, `citation`, `source` (`authored` / `agent`), `loaded_at`.
+
+### `rule_candidates`
+
+Rules proposed by the optional propose job, one row per proposal: `candidate_id`, `pack`,
+`guideline`, `section`, `element_ids`, `rule_id`, `rule_json`, `status` (`proposed` / `accepted` /
+`rejected`), `validation_errors`, `dry_run_hits`, `proposed_by`, `proposed_at`, `reviewed_by`,
+`reviewed_at`. See [rule-packs.md](rule-packs.md).
+
+### `signoff_decisions`
+
+One row per sign-off decision by a model owner, reviewer or approver (`approve` / `condition` /
+`reject`). It is written by the sign-off workflow, never by the harvester, and pruning never purges
+it. Columns are listed in [signoff.md](signoff.md).
+
+### `signoff_status` (view)
+
+Per inventory model and version: `signoff_state` (`pending`, `approved`, `conditional`,
+`rejected`, `review_due`), taken from the latest approver decision, plus the latest reviewer
+decision.
+
+### `guideline_elements` and `guideline_sections`
+
+`guideline_elements`: `guideline`, `element_id`, `element_type`, `content`, `page_id`, which is one
+row per element that `ai_parse_document` extracts. `guideline_sections`: `guideline`, `section_id`,
+`section_title`, `section_page`, `first_element_id`, `last_element_id`, `n_elements`. A section
+starts at each section header or title. Read them through `list_guidelines()`,
+`get_guideline_sections(guideline_name)` and `get_guideline_section(guideline_name, section)`.
+
+### `prevalidation_runs`
+
+One row per run: `run_id`, `model_key`, `model_version`, `guideline`, `endpoint`, `status`
+(`succeeded` / `failed`), `error`, `domains`, `verdict_counts` (JSON), `summary` (JSON with `scope`,
+`pov` and `confidence`), `notes` (JSON per domain: point of view and caveats), `started_at`,
+`finished_at`.
+
+### `prevalidation_findings`
+
+One row per assessed requirement: `run_id`, `model_key`, `model_version`, `guideline`, `domain`,
+`section_id`, `section_title`, `anchor` (the regulator's own anchor), `requirement`, `stage`
+(`development` / `later` / `n/a`), `verdict` (`ready`, `strengthen`, `missing`, `over_indexed`,
+`deferred`, `not_applicable`), `evidence`, `rationale`, `next_step`, `element_ids`, `cited`,
+`assessed_at`.
 
 ### `mrm_scorecard` (view)
 

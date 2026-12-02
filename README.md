@@ -17,14 +17,15 @@ team's experiments, serving and monitoring in another's, and the inventory is a 
 Teams keep following Databricks best practice: MLflow 3 tracking, the Unity Catalog model registry,
 Model Serving with AI Gateway inference tables, data-quality monitoring, and MLflow GenAI
 evaluation. This accelerator **reads** those native assets into one governed registry, scores each
-model against seven E-23 evidence dimensions, and shows the result in an app and a Genie space.
+model against deterministic E-23 rules (a versioned rule pack), records the sign-off state of
+each model version, and shows the result in an app and a Genie space.
 Nothing is imposed back onto model development, and the registry never writes to the source
 assets.
 
 ## How the pieces fit: the E-23 engagement
 
-This repository is the **backbone** of a complete OSFI E-23 engagement. The accelerator — its seven
-evidence dimensions, the registry schema, and the gap scorecard — is the single source of truth, and
+This repository is the **backbone** of a complete OSFI E-23 engagement. The accelerator — its E-23 rule
+pack, the registry schema, and the gap scorecard — is the single source of truth, and
 every other piece of material derives its claims from it, so the story stays consistent from the
 boardroom to the notebook. A Databricks account team can help deliver each of the following, in the
 sequence that moves an institution from awareness to a working deployment:
@@ -48,8 +49,8 @@ sequence that moves an institution from awareness to a working deployment:
 The flow runs top to bottom — the blog or an executive briefing opens the door, the technical
 walkthrough earns confidence, the implementation guide plans the work, and the accelerator proves it
 on the customer's own models — but each piece also stands on its own. The E-23 mapping in
-[docs/e23-mapping.md](docs/e23-mapping.md) and the app's E-23 coverage tab are the authoritative
-mapping; keep this README and that mapping current, and the presentations, guide, and blog stay
+[docs/e23-mapping.md](docs/e23-mapping.md), the rule pack and the app's Coverage tab are the
+authoritative mapping; keep this README and that mapping current, and the presentations, guide, and blog stay
 aligned to them.
 
 ## What's included
@@ -59,8 +60,11 @@ aligned to them.
 | Sample workloads (4 archetypes) | A served and monitored credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent. All data is synthetic. |
 | Registry tables | `model_inventory`, `lineage_edges`, `monitoring_snapshots`, `gap_findings`, `harvest_scopes`, plus the `mrm_scorecard` view, with Unity Catalog comments |
 | Refresh job | Discovers models in scope, harvests their evidence, and prunes models that left scope |
-| E-23 gap analysis | Seven evidence dimensions per model with info / warn / high severity |
-| MRM Registry app | Databricks App with Overview, Model detail, E-23 coverage and Ask MRM tabs |
+| Rule packs | Deterministic evidence rules as YAML, one pack per guideline; the `osfi_e23` pack uses E-23's own principle numbers. See [docs/rule-packs.md](docs/rule-packs.md) |
+| Agent-to-rule path (optional) | A job that reads a guideline section by section and proposes rules in the same format; a person reviews and promotes them |
+| Agentic pre-validation (optional) | Parses guideline PDFs, then a planner and parallel domain specialists assess each model's documentation and evidence requirement by requirement, with every verdict cited to the guideline. Advisory. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
+| Sign-off record | `signoff_decisions` table and `signoff_status` view for owner / reviewer / approver decisions (approve, condition, reject). See [docs/signoff.md](docs/signoff.md) |
+| MRM app | Flask Databricks App, on behalf of the signed-in user: Overview, Model (printable evidence pack with rule findings and pre-validation), Coverage, Sign-off and Ask tabs |
 | Genie space | Natural-language questions over the registry tables (created by the setup job) |
 | MRM assistant (optional) | A governance Q&A agent over Unity Catalog functions, evaluated with MLflow GenAI scorers |
 
@@ -71,7 +75,7 @@ aligned to them.
 Discovery scopes (catalogs or schemas) are resolved by the refresh job. It lists Unity Catalog
 models and MLflow experiments opted in with tags, then harvests registry metadata, lineage, serving
 endpoints, monitors and evaluation runs through the MLflow and Databricks SDK APIs. Records are
-written to the registry schema; the gap rules then derive findings. The app and the Genie space
+written to the registry schema; the active rules of each rule pack then derive findings. The app and the Genie space
 read the registry tables and the `mrm_scorecard` view. See [docs/architecture.md](docs/architecture.md).
 
 ## E-23 mapping
@@ -80,7 +84,7 @@ The accelerator meets E-23 through four platform pillars — **Unity Catalog** (
 lineage, governed tags), **Unity Gateway** (GenAI/vendor endpoints, usage and inference logging),
 **MLflow** (experiments, versions, aliases, evaluation) and **Lakehouse Monitoring** (drift,
 accuracy, data quality) — plus platform jobs and bundles that automate the harvest. Every model's
-evidence is read into the registry and scored against seven gap dimensions.
+evidence is read into the registry and checked by the rules in the `osfi_e23` pack.
 
 E-23 has three outcomes and twelve principles, each mapped to one or more pillars:
 
@@ -97,14 +101,6 @@ to fetch, how the accelerator harvests and automates it, and how it surfaces in 
 **[docs/implementation-guide.md](docs/implementation-guide.md)** (with a static
 `docs/implementation-guide.html` to present from). The principle → evidence → gap-rule table is in
 [docs/e23-mapping.md](docs/e23-mapping.md).
-
-## Screenshots
-
-| Overview | E-23 coverage |
-|---|---|
-| ![Overview](docs/images/app-overview.png) | ![E-23 coverage](docs/images/app-e23-coverage.png) |
-| **Ask MRM (Genie)** | |
-| ![Ask MRM](docs/images/app-ask-mrm.png) | |
 
 ## Prerequisites
 
@@ -136,10 +132,10 @@ waiting for the credit-risk serving endpoint; the agent endpoint keeps provision
 minutes after the job finishes. The app is deployed as `mrm-registry-<target>`; its URL is shown by
 `databricks bundle summary --var catalog=<your_catalog>`.
 
-The app reads the Genie space id when it starts, and the space only exists once `setup` has run,
-so restart the app after the first install (`databricks bundle run mrm_registry ...`, as above).
-Do the same if a later `setup` run had to recreate a deleted space. Until then the Ask MRM tab
-reports that the space is not set up.
+The app looks up the Genie space id on the first Ask request after `setup` has created the space,
+then caches it. If a later `setup` run recreates a deleted space, restart the app
+(`databricks bundle run mrm_registry ...`, as above). Until the space exists the Ask tab reports
+that it is not set up.
 
 If the workspace has reached its data-quality monitor quota, the samples log a warning and continue
 without their monitors; the registry then reports the corresponding monitoring gaps.
@@ -148,9 +144,41 @@ The setup job creates the registry and samples schemas and marks them as acceler
 refuses to run if either schema already exists without that marker; choose other names with
 `--var registry_schema=<name>` / `--var samples_schema=<name>`.
 
-**Access to the app.** The app's service principal reads the registry through grants made by the
-setup job. The Ask MRM tab runs Genie on behalf of the signed-in user, so viewers need `CAN_RUN`
-on the "MRM Registry" Genie space (the space owner shares it) and `SELECT` on the registry tables.
+**Access to the app.** Every read runs on behalf of the signed-in user (scopes `sql` and
+`dashboards.genie`), so each viewer needs `CAN_USE` on the warehouse, `SELECT` on the registry
+tables, and `CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Unity Catalog grants
+decide what each person sees.
+
+## Rule packs and sign-off
+
+Gap findings come from `src/osfi_mrm/rules/packs/osfi_e23.yaml`. To add a rule, or a pack for
+another guideline, edit YAML and redeploy; no Python changes are needed. The optional job proposes
+rules from a parsed guideline. A person reviews each proposal, and accepted rules are promoted
+into a pack through Git:
+
+```bash
+databricks bundle run mrm_propose_rules --var catalog=<your_catalog>
+```
+
+## Agentic pre-validation (optional)
+
+Upload guideline PDFs to the `guidelines` volume, load them, then pre-validate:
+
+```bash
+databricks fs cp CA_OSFI_E-23_Model-Risk-Management_2027.pdf \
+  dbfs:/Volumes/<your_catalog>/mrm_registry/guidelines/raw/
+databricks bundle run mrm_load_guidelines --var catalog=<your_catalog>
+databricks bundle run mrm_prevalidate --var catalog=<your_catalog>
+```
+
+An agent reads the guideline section by section and judges each model's documentation and
+evidence against it (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred`,
+`not_applicable`). Every verdict is cited to the guideline text. The results are advisory, show on
+the app's Model page, and never become gap findings. See
+[docs/agentic-evaluation.md](docs/agentic-evaluation.md).
+
+Sign-off decisions go in `signoff_decisions`. The app's Sign-off tab is read-only in this version.
+See [docs/rule-packs.md](docs/rule-packs.md) and [docs/signoff.md](docs/signoff.md).
 
 ## Bring your own models
 
@@ -208,12 +236,15 @@ resources such as endpoints and schemas may then be left behind).
 
 ```
 databricks.yml        Bundle: variables and targets
-resources/            Jobs (install, setup, sample models, refresh, validate, assistant, teardown) and the app
+resources/            Jobs (install, setup, sample models, refresh, validate, assistant, load guidelines,
+                      pre-validate, propose rules, teardown) and the app
 notebooks/            Job entry points and manage_scope.py
-src/osfi_mrm/         Discovery, harvest, registry, gap rules, refresh, teardown
+src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, guideline corpus,
+                      agentic pre-validation, refresh, teardown
 samples/              Four synthetic sample workloads
-apps/mrm-registry/    Databricks App (AppKit, TypeScript/React)
-docs/                 Architecture, E-23 mapping, bring-your-own-models, configuration
+apps/mrm/             Databricks App (Flask + a static single-page UI)
+docs/                 Architecture and data model, E-23 mapping, rule packs, agentic evaluation,
+                      sign-off, bring-your-own-models, configuration
 tests/                Unit and bundle-contract tests
 ```
 
@@ -221,8 +252,7 @@ tests/                Unit and bundle-contract tests
 
 ```bash
 uv sync
-uv run pytest
-cd apps/mrm-registry && npm ci && npm test
+uv run pytest          # includes the app tests (tests/unit/app)
 ```
 
 ## Disclaimer
@@ -255,16 +285,6 @@ License identifiers below come from each package's published metadata.
 | xgboost | Apache-2.0 | XGBoost contributors |
 | statsmodels | BSD-3-Clause | Jonathan E. Taylor, Skipper Seabold, Josef Perktold, statsmodels developers |
 | Faker | MIT | Daniele Faraglia |
-| @databricks/appkit | Apache-2.0 | Databricks, Inc. |
-| @databricks/appkit-ui | Apache-2.0 | Databricks, Inc. |
-| @databricks/sdk-experimental | Apache-2.0 | Databricks, Inc. |
-| react, react-dom | MIT | Meta Platforms, Inc. and affiliates |
-| next-themes | MIT | next-themes contributors |
-| clsx | MIT | Luke Edwards |
-| embla-carousel-react | MIT | David Jerleke |
-| lucide-react | ISC | Lucide Contributors; Cole Bemis (Feather portions) |
-| react-resizable-panels | MIT | Brian Vaughn |
-| tailwind-merge | MIT | Dany Castillo |
-| tailwindcss-animate | MIT | Jamie Kyle |
-| tw-animate-css | MIT | Wombosvideo |
-| zod | MIT | Colin McDonnell |
+| Flask | BSD-3-Clause | Pallets |
+| flask-restx | BSD-3-Clause | python-restx Authors |
+| gunicorn | MIT | Benoit Chesneau and contributors |

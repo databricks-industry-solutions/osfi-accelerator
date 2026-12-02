@@ -1,0 +1,5 @@
+# Installed by Databricks Apps at deploy time. Local: uv pip install -r requirements.txt
+flask>=3.0
+flask-restx>=1.3
+gunicorn>=22.0
+databricks-sdk>=0.81

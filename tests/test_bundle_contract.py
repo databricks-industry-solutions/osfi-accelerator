@@ -92,23 +92,40 @@ def test_notebooks_are_narrated_and_have_no_widget_defaults():
         assert defaults == [], f"{nb.name} hardcodes widget defaults {defaults}"
 
 
+def _app_queries() -> dict[str, str]:
+    """The SQL constants in apps/mrm/mrm_app/queries.py, read statically (no Flask import)."""
+    tree = ast.parse((ROOT / "apps" / "mrm" / "mrm_app" / "queries.py").read_text())
+    ns: dict = {}
+    exec(compile(tree, "queries.py", "exec"), ns)  # noqa: S102 # trusted repo file, constants only
+    return {k: v for k, v in ns.items() if k.isupper() and isinstance(v, str) and k != "ALL"}
+
+
 def test_app_queries_have_no_literal_schema():
-    for sql in sorted((ROOT / "apps" / "mrm-registry" / "config" / "queries").glob("*.sql")):
-        text = sql.read_text()
-        assert "-- @param catalog STRING" in text and "-- @param schema STRING" in text, sql.name
-        froms = re.findall(r"\bFROM\s+(\S+)", text, flags=re.IGNORECASE)
-        assert froms and all(f.startswith("IDENTIFIER(") for f in froms), (sql.name, froms)
+    queries = _app_queries()
+    assert queries, "no SQL constants found"
+    for name, text in queries.items():
+        refs = re.findall(r"\b(?:FROM|JOIN)\s+(\S+)", text, flags=re.IGNORECASE)
+        refs += re.findall(r"\bSCHEMA\s+EXTENDED\s+(\S+)", text, flags=re.IGNORECASE)
+        assert refs, name
+        assert all(r.startswith("IDENTIFIER(") for r in refs), (name, refs)
+        assert ":catalog" in text and ":schema" in text, name
+        assert "{" not in text and "%s" not in text, f"{name} looks interpolated"
 
 
 def test_app_resource_is_bundle_wired():
     app = yaml.safe_load((ROOT / "resources" / "app.yml").read_text())["resources"]["apps"]["mrm_registry"]
     assert app["name"] == "mrm-registry-${bundle.target}"
+    assert app["source_code_path"] == "../apps/mrm"
+    assert (ROOT / "apps" / "mrm" / "requirements.txt").is_file()
+    assert app["config"]["command"][:2] == ["gunicorn", "mrm_app.wsgi:app"]
     env = {e["name"]: e for e in app["config"]["env"]}
     assert env["MRM_CATALOG"]["value"] == "${var.catalog}"
     assert env["MRM_REGISTRY_SCHEMA"]["value"] == "${var.registry_schema}"
+    assert env["DATABRICKS_WAREHOUSE_ID"]["value_from"] == "sql-warehouse"
     assert "DATABRICKS_GENIE_SPACE_ID" not in env
     assert [r["name"] for r in app["resources"]] == ["sql-warehouse"]
-    assert app["user_api_scopes"] == ["dashboards.genie"]
+    # On-behalf-of-user: SQL for the registry reads, Genie for Ask MRM.
+    assert app["user_api_scopes"] == ["sql", "dashboards.genie"]
 
 
 def test_setup_passes_app_principal():

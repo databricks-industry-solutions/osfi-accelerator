@@ -1,0 +1,30 @@
+resources:
+  jobs:
+    mrm_load_guidelines:
+      name: "OSFI MRM - load guidelines (optional)"
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: registry_schema
+          default: ${var.registry_schema}
+        - name: samples_schema
+          default: ${var.samples_schema}
+        - name: discovery_scopes
+          default: ${var.discovery_scopes}
+        - name: llm_endpoint
+          default: ${var.llm_endpoint}
+        - name: warehouse_id
+          default: ${var.warehouse_id}
+        - name: workspace_dir
+          default: ${workspace.root_path}
+      tasks:
+        - task_key: load_guidelines
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/10_load_guidelines.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}
