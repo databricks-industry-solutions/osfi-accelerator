@@ -115,7 +115,8 @@ def test_samples_write_only_namespaced_uc_tags():
         if keys:
             found[str(path.relative_to(root))] = keys
     assert found["samples/credit_pd/train.py"] == [
-        "mrm_use_case", "mrm_model_type", "mrm_risk_tier", "mrm_monitored_tables"]
+        "mrm_use_case", "mrm_model_type", "mrm_risk_tier", "mrm_materiality", "mrm_complexity",
+        "mrm_review_status", "mrm_monitored_tables"]
     assert found["samples/capital_sim/register.py"] == [
         "mrm_use_case", "mrm_model_type", "mrm_risk_tier", "mrm_monitored_tables",
         "mrm_config_fingerprint", "mrm_upstream_models"]

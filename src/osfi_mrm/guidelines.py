@@ -1,48 +1,122 @@
-"""The parsed guideline corpus: PDFs in a volume → elements, sections and UC table functions.
+"""The guideline corpus: PDFs and a catalog → elements with page images, sections, UC functions.
 
-Guideline PDFs go in ``/Volumes/<catalog>/<registry_schema>/guidelines/raw/``. The file name
-without its extension is the ``guideline_name`` (for example
-``CA_OSFI_E-23_Model-Risk-Management_2027.pdf``), and it should match a rule pack's ``guideline``.
-``ai_parse_document`` extracts every element with its page; a running count of section headers
-assigns each element to a section.
+Guideline PDFs live in ``/Volumes/<catalog>/<registry_schema>/guidelines/raw/``. The file name
+without ``.pdf`` is the ``guideline`` key (for example
+``CA_OSFI_E-23_Model-Risk-Management_2027``), shared by the catalog (``guidelines/MANIFEST.md``),
+the rule packs and the pre-validation results.
 
-The functions are the contract the propose-rules job and the pre-validation agent read through:
+``ai_parse_document`` extracts every element with its page, its bounding box and a rendered image
+of its page (written under ``guidelines/images/``). The bounding box is in that image's pixel space,
+so the app highlights a citation by drawing the box on the image. A running count of section
+headers assigns each element to a section. Only new or changed PDFs are parsed on a re-run.
+
+The UC functions are the contract the pre-validation agent and the propose-rules job read through:
 ``list_guidelines()``, ``get_guideline_sections(guideline_name)`` and
 ``get_guideline_section(guideline_name, section)``.
 """
 
 from __future__ import annotations
 
+import re
+
 VOLUME = "guidelines"
+CATALOG_COLUMNS = ("guideline", "title", "regulator", "jurisdiction", "published", "effective",
+                   "status", "supersedes", "source")
+_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,120}$")
+
+
+def volume_dir(catalog: str, schema: str, sub: str) -> str:
+    return f"/Volumes/{catalog}/{schema}/{VOLUME}/{sub}/"
 
 
 def raw_dir(catalog: str, schema: str) -> str:
-    return f"/Volumes/{catalog}/{schema}/{VOLUME}/raw/"
+    return volume_dir(catalog, schema, "raw")
 
 
-def corpus_statements(catalog: str, schema: str) -> list[str]:
-    """Idempotent SQL that (re)builds the corpus from every PDF in the raw folder."""
+def guideline_key(file_name: str) -> str | None:
+    """The guideline key for a PDF file name, or None if it is not a usable name."""
+    if not file_name.lower().endswith(".pdf"):
+        return None
+    key = file_name[:-4]
+    return key if _KEY.fullmatch(key) else None
+
+
+def parse_manifest(text: str) -> list[dict]:
+    """Rows of the catalog table in ``guidelines/MANIFEST.md`` (blank cells become None)."""
+    rows = []
+    for line in (text or "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != len(CATALOG_COLUMNS) or cells[0] in ("guideline", "") or \
+                set(cells[0]) <= {"-", ":"}:
+            continue
+        if not _KEY.fullmatch(cells[0]):
+            continue
+        rows.append({c: (v or None) for c, v in zip(CATALOG_COLUMNS, cells, strict=True)})
+    return rows
+
+
+def table_ddl(catalog: str, schema: str) -> list[str]:
     r = f"{catalog}.{schema}"
     return [
         f"CREATE VOLUME IF NOT EXISTS {r}.{VOLUME}",
-        f"""CREATE OR REPLACE TABLE {r}.guideline_elements AS
+        f"""CREATE TABLE IF NOT EXISTS {r}.guideline_elements (
+    guideline STRING, element_id INT, element_type STRING, content STRING, page_id INT,
+    x1 INT, y1 INT, x2 INT, y2 INT, image_uri STRING, source_path STRING,
+    source_modified TIMESTAMP, parsed_at TIMESTAMP
+) USING DELTA""",
+        f"""CREATE TABLE IF NOT EXISTS {r}.guideline_catalog (
+    guideline STRING, title STRING, regulator STRING, jurisdiction STRING, published STRING,
+    effective STRING, status STRING, supersedes STRING, source STRING, loaded BOOLEAN,
+    updated_at TIMESTAMP
+) USING DELTA""",
+    ]
+
+
+def parse_statement(catalog: str, schema: str, file_name: str) -> str:
+    """Parse ONE PDF in the raw folder into element rows (bind ``:modified``, the file's
+    modification time). The file name must be a valid guideline key + ``.pdf``; it is checked here
+    because ``read_files`` takes a literal path."""
+    key = guideline_key(file_name)
+    if key is None:
+        raise ValueError(f"not a guideline PDF name: {file_name!r}")
+    images = volume_dir(catalog, schema, "images")
+    path = raw_dir(catalog, schema) + file_name
+    return f"""
 WITH parsed AS (
-  SELECT
-    regexp_replace(element_at(split(path, '/'), -1), '\\\\.[^.]+$', '') AS guideline,
-    ai_parse_document(content, map('version', '2.0')) AS doc
-  FROM read_files('{raw_dir(catalog, schema)}', format => 'binaryFile')
-  WHERE lower(path) LIKE '%.pdf'
+  SELECT ai_parse_document(content, map('version', '2.0', 'imageOutputPath', '{images}')) AS doc
+  FROM read_files('{path}', format => 'binaryFile')
 ),
-exploded AS (
-  SELECT guideline, explode(try_cast(doc:document:elements AS ARRAY<VARIANT>)) AS e FROM parsed
+pages AS (
+  SELECT try_cast(p:id AS INT) AS page_id,
+         regexp_replace(try_cast(p:image_uri AS STRING), '^([a-zA-Z][a-zA-Z0-9+.-]*:)?/+', '/')
+           AS image_uri
+  FROM parsed LATERAL VIEW explode(try_cast(doc:document:pages AS ARRAY<VARIANT>)) t AS p
+),
+elements AS (
+  SELECT explode(try_cast(doc:document:elements AS ARRAY<VARIANT>)) AS e FROM parsed
 )
 SELECT
-  guideline,
+  '{key}' AS guideline,
   try_cast(e:id AS INT) AS element_id,
   try_cast(e:type AS STRING) AS element_type,
   try_cast(e:content AS STRING) AS content,
-  try_cast(e:bbox[0]:page_id AS INT) AS page_id
-FROM exploded""",
+  try_cast(e:bbox[0]:page_id AS INT) AS page_id,
+  try_cast(e:bbox[0]:coord[0] AS INT) AS x1,
+  try_cast(e:bbox[0]:coord[1] AS INT) AS y1,
+  try_cast(e:bbox[0]:coord[2] AS INT) AS x2,
+  try_cast(e:bbox[0]:coord[3] AS INT) AS y2,
+  pg.image_uri,
+  '{path}' AS source_path,
+  CAST(:modified AS TIMESTAMP) AS source_modified,
+  current_timestamp() AS parsed_at
+FROM elements
+LEFT JOIN pages pg ON pg.page_id = try_cast(e:bbox[0]:page_id AS INT)"""
+
+
+def derived_statements(catalog: str, schema: str) -> list[str]:
+    """Rebuild the section index and (re)create the UC functions. Cheap: no parsing."""
+    r = f"{catalog}.{schema}"
+    return [
         f"""CREATE OR REPLACE TABLE {r}.guideline_sections AS
 WITH ordered AS (
   SELECT guideline, element_id, element_type, content, page_id,
@@ -53,7 +127,8 @@ WITH ordered AS (
   WHERE content IS NOT NULL AND content != ''
 ),
 titles AS (
-  SELECT guideline, section_id, min_by(content, element_id) AS section_title,
+  SELECT guideline, section_id,
+         regexp_replace(min_by(content, element_id), '<[^>]+>', '') AS section_title,
          min_by(page_id, element_id) AS section_page
   FROM ordered WHERE element_type IN ('section_header', 'title')
   GROUP BY guideline, section_id
@@ -67,13 +142,16 @@ SELECT b.guideline, b.section_id, t.section_title, t.section_page,
        b.first_element_id, b.last_element_id, b.n_elements
 FROM bounds b LEFT JOIN titles t USING (guideline, section_id)""",
         f"""CREATE OR REPLACE FUNCTION {r}.list_guidelines()
-RETURNS TABLE (guideline_name STRING, n_sections INT, n_elements INT)
-COMMENT 'Guidelines in the parsed corpus, with their section and element counts. Use an exact guideline_name from here.'
+RETURNS TABLE (guideline_name STRING, title STRING, regulator STRING, jurisdiction STRING,
+               status STRING, n_sections INT, n_elements INT)
+COMMENT 'Guidelines loaded in the parsed corpus, with catalog details and section and element counts. Use an exact guideline_name from here.'
 RETURN
-  SELECT s.guideline, CAST(count(*) AS INT), CAST(sum(s.n_elements) AS INT)
+  SELECT s.guideline, c.title, c.regulator, c.jurisdiction, c.status,
+         CAST(count(*) AS INT), CAST(sum(s.n_elements) AS INT)
   FROM {r}.guideline_sections s
+  LEFT JOIN {r}.guideline_catalog c ON c.guideline = s.guideline
   WHERE s.section_title IS NOT NULL
-  GROUP BY s.guideline""",
+  GROUP BY s.guideline, c.title, c.regulator, c.jurisdiction, c.status""",
         f"""CREATE OR REPLACE FUNCTION {r}.get_guideline_sections(guideline_name STRING)
 RETURNS TABLE (section_id INT, section_title STRING, page_id INT, n_elements INT)
 COMMENT 'Table of contents of one guideline: one row per section with its title, page and size.'

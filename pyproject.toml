@@ -26,6 +26,8 @@ packages = [
     "samples/claims_glm",
     "samples/capital_sim",
     "samples/underwriting_agent",
+    # The pre-validation agent: one copy, shared by the app (apps/mrm) and the jobs.
+    "apps/mrm/mrm_agent",
 ]
 
 [dependency-groups]

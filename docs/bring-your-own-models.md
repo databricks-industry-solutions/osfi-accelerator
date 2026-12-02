@@ -50,6 +50,9 @@ Where several locations are listed, the first one that has the tag wins.
 | `mrm_model_type` | UC model version, then registered model, then run | Algorithmic family (classifier, regressor, glm, simulation, agent). Missing type is a gap; `agent` enables the GenAI evaluation check | `model_type` |
 | `mrm_owner` | Run (experiment-only models only) | Accountable owner. For registered models the Unity Catalog owner is used, not a tag | `owner` |
 | `mrm_risk_tier` | UC model version, then registered model, then run | Governance risk tier; stored in `details` | `risk_tier` |
+| `mrm_materiality` | UC model version, then registered model, then run | Materiality, an input to the model risk rating (`HIGH`, `MEDIUM`, `LOW`); stored in `details.materiality` | `model_materiality` |
+| `mrm_complexity` | UC model version, then registered model, then run | Complexity, an input to the model risk rating (`HIGH`, `MEDIUM`, `LOW`); stored in `details.complexity` | `model_complexity` |
+| `mrm_review_status` | UC model version, then registered model, then run | Where the model is in review (`REQUESTED`, `IN_REVIEW`, `REVIEWED`); stored in `details.review_status` | `model_review` |
 | `mrm_schema` | Run, then experiment | `catalog.schema` where an experiment-only model lives, for scope matching. Default: the schema of the first logged input table | `schema` |
 | `mrm_monitored_tables` | UC model version, then registered model, then run | Comma-separated fully qualified tables whose data-quality monitors count as this model's monitoring evidence | `monitored_tables` |
 | `mrm_upstream_models` | Run, then registered model | Model URI of an upstream model; becomes an asserted `model` lineage edge (model of models) | `upstream_models` |
@@ -58,6 +61,34 @@ Where several locations are listed, the first one that has the tag wins.
 Experiment-only models should also carry the plain run tag `registration_status=unregistered`,
 which the registry records as `registration_status`. Without it the registration gap is reported
 as `warn` instead of `info`.
+
+### Governed tags
+
+`mrm_materiality`, `mrm_complexity` and `mrm_review_status` have fixed values. Define them as
+Unity Catalog **governed tags** with allowed values, so the values stay consistent across
+teams. The set is kept small on purpose. Materiality and complexity are inputs to a risk rating,
+and review status signals that a review was requested. Free-form documentation (selection
+rationale, explainability approach, limitations) belongs in the model and run descriptions and
+the training notebook, which the evidence pack and the pre-validation agent read. It does not
+belong in tags.
+
+The fallback keys are the names used by the internal MRM prototype the evidence pack follows, so
+models tagged that way resolve without being re-tagged.
+
+### Documentation the evidence pack reads
+
+The refresh job also harvests each model's documentation into `model_documentation`:
+
+- the registered-model and version descriptions,
+- the version history and aliases,
+- the training run's description (`mlflow.note.content`, set with
+  `mlflow.set_tag("mlflow.note.content", ...)`), parameters, metrics and dataset inputs,
+- the logged model's flavors and signature, and
+- the training notebook's cells, including text outputs when the run came from a job.
+
+Writing these well is the single most effective way to improve both the evidence pack and the
+pre-validation verdicts. The credit PD sample shows a fully documented model; the other samples
+are deliberately thin.
 
 ## Examples
 

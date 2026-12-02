@@ -1,11 +1,23 @@
+import base64
 import datetime as dt
 import json
+import urllib.parse
+from pathlib import Path
 
-from osfi_mrm.guidelines import corpus_statements, raw_dir
-from osfi_mrm.prevalidation import domains
-from osfi_mrm.prevalidation.engine import extract_json, plan, run_prevalidation
+import pytest
+from mrm_agent import domains
+from mrm_agent.engine import extract_json, plan, run_prevalidation
+from mrm_agent.submission import build_submission, decode_documentation, digest, prune
+
+from osfi_mrm.guidelines import (
+    derived_statements,
+    guideline_key,
+    parse_manifest,
+    parse_statement,
+    table_ddl,
+)
+from osfi_mrm.harvest.documentation import exported_cells, source_cells, to_row
 from osfi_mrm.prevalidation.run import result_rows, select_models
-from osfi_mrm.prevalidation.submission import build_submission, digest, notebook_markdown, prune
 
 TOC = [{"section_id": 1, "section_title": "Table of contents"},
        {"section_id": 4, "section_title": "Principle 3.2: Data"},
@@ -116,26 +128,77 @@ def test_extract_json():
     assert extract_json("nope") == {} and extract_json("[1]") == {}
 
 
-def test_notebook_markdown():
+def test_events_report_progress():
+    events = []
+    llm = FakeLLM(router=ROUTER, specialists={"data": {"requirements": [_req(4, "ready", [40])]}})
+    run_prevalidation(llm, guideline="G", toc=TOC, read_section=TEXT.get, submission=SUB,
+                      on_event=events.append)
+    kinds = [e["type"] for e in events]
+    assert kinds[0] == "plan" and kinds[-2:] == ["summarizing", "finished"]
+    finished = {e["domain"]: e for e in events if e["type"] == "domain_finished"}
+    assert sorted(finished) == ["data", "testing"] and finished["data"]["counts"] == {"ready": 1}
+
+
+def test_broken_listener_does_not_stop_the_run():
+    def boom(_):
+        raise RuntimeError("listener")
+    res = run_prevalidation(FakeLLM(router=ROUTER), guideline="G", toc=TOC,
+                            read_section=TEXT.get, submission=SUB, on_event=boom)
+    assert res["status"] == "succeeded"
+
+
+def test_source_cells_split_markdown_and_code():
     src = ("# Databricks notebook source\n# MAGIC %md\n# MAGIC # Purpose\n# MAGIC Score PD.\n\n"
-           "# COMMAND ----------\n\nx = 1\n\n# COMMAND ----------\n\n"
-           "# MAGIC %md Assumptions: stable macro.\n# MAGIC %sql\n")
-    assert notebook_markdown(src) == ["# Purpose\nScore PD.", "Assumptions: stable macro.\n%sql"]
+           "# COMMAND ----------\n\nx = 1\n\n# COMMAND ----------\n\n# MAGIC %sql\n"
+           "# MAGIC SELECT 1\n")
+    assert source_cells(src) == [
+        {"type": "markdown", "source": "# Purpose\nScore PD."},
+        {"type": "code", "source": "x = 1"},
+        {"type": "code", "source": "%sql\nSELECT 1"},
+    ]
 
 
-def test_submission_is_pruned_and_digest_is_short():
-    ev = {"inventory": {"model_key": "k", "harvested_at": dt.datetime(2027, 1, 1, tzinfo=dt.UTC)},
-          "edges": [{"edge_type": "data", "target": "t", "extra": "dropped"}],
-          "findings": [{"rule_id": "r", "requirement": "3.6", "severity": "high", "message": "m"}]}
-    sub = build_submission(ev, {"model_description": "x" * 10000,
-                                "notebook_markdown": ["y" * 3000] * 20})
+def test_exported_cells_keep_text_outputs():
+    model = {"commands": [
+        {"command": "%md ## Data"},
+        {"command": "print(1)", "results": {"type": "ansi", "data": [{"data": "1"}]}},
+        {"command": "display(df)", "results": {"type": "table", "schema": [{"name": "a"}],
+                                               "data": [[1], [2]]}},
+        {"command": "  "},
+    ]}
+    blob = base64.b64encode(urllib.parse.quote(json.dumps(model)).encode()).decode()
+    cells = exported_cells(f"<script>var __DATABRICKS_NOTEBOOK_MODEL = '{blob}';</script>")
+    assert cells == [{"type": "markdown", "source": "## Data"},
+                     {"type": "code", "source": "print(1)", "output": "1"},
+                     {"type": "code", "source": "display(df)", "output": "a\n1\n2"}]
+    assert exported_cells("no model here") == []
+
+
+def test_documentation_row_round_trips_into_the_submission():
+    doc = {"model_key": "k", "model_version": "2", "model_description": "x" * 10000,
+           "versions": [{"version": "2", "description": "v2", "aliases": ["champion"]}],
+           "artifacts": {"flavors": {"xgboost": {}, "python_function": {}},
+                         "signature": {"inputs": [{"name": "age"}]}},
+           "notebook": [{"type": "markdown", "source": "## Purpose"},
+                        {"type": "code", "source": "fit()", "output": "auc 0.8"},
+                        {"type": "code", "source": "x = 1"}]}
+    row = to_row(doc)
+    assert isinstance(row["notebook"], str) and row["model_version"] == "2"
+    ev = {"inventory": {"model_key": "k", "harvested_at": dt.datetime(2027, 1, 1, tzinfo=dt.UTC),
+                        "details": '{"risk_tier": "high"}'},
+          "edges": [{"edge_type": "data", "target": "t", "extra": "dropped"}]}
+    sub = build_submission(ev, decode_documentation(row))
+    d = sub["documentation"]
+    assert d["notebook"] == ["## Purpose", "[output] auc 0.8"]
+    assert d["flavors"] == ["python_function", "xgboost"]
+    assert d["model_description"].endswith("[truncated]")
+    assert sub["model"]["details"] == {"risk_tier": "high"}
+    assert sub["model"]["harvested_at"] == "2027-01-01T00:00:00+00:00"
     assert sub["lineage"] == [{"edge_type": "data", "target": "t", "provenance": None,
                                "context": None}]
-    assert sub["model"]["harvested_at"] == "2027-01-01T00:00:00+00:00"
-    assert sub["documentation"]["model_description"].endswith("[truncated]")
-    assert sub["documentation"]["notebook_markdown"][-1] == "…[further cells truncated]"
-    assert len(prune(list(range(100)))) == 61
-    assert len(digest(sub)) <= 1500
+    assert len(prune(list(range(100)))) == 61 and len(digest(sub)) <= 1500
+    empty = build_submission({"inventory": {"model_key": "k"}}, None)
+    assert empty["documentation"]["notebook"] == []
 
 
 def test_result_rows_and_model_selection():
@@ -156,10 +219,31 @@ def test_result_rows_and_model_selection():
     assert [m["model_key"] for m in select_models(inv, ["b"])] == ["b"]
 
 
-def test_corpus_statements_build_the_function_contract():
-    stmts = corpus_statements("c", "r")
-    assert stmts[0] == "CREATE VOLUME IF NOT EXISTS c.r.guidelines"
-    assert raw_dir("c", "r") in stmts[1] and "ai_parse_document" in stmts[1]
-    names = [s.split("FUNCTION ")[1].split("(")[0] for s in stmts if "FUNCTION" in s]
+def test_manifest_parses_into_catalog_rows():
+    rows = parse_manifest(Path("guidelines/MANIFEST.md").read_text())
+    keys = [r["guideline"] for r in rows]
+    assert "CA_OSFI_E-23_Model-Risk-Management_2027" in keys and len(keys) == len(set(keys))
+    e23 = rows[keys.index("CA_OSFI_E-23_Model-Risk-Management_2027")]
+    assert e23["status"] == "current" and e23["effective"] == "2027-05-01"
+    assert all(guideline_key(k + ".pdf") == k for k in keys)
+    assert {r["status"] for r in rows} <= {"current", "superseded"}
+
+
+def test_guideline_keys_are_strict():
+    assert guideline_key("CA_OSFI_E-23_2027.pdf") == "CA_OSFI_E-23_2027"
+    for bad in ("x.docx", "a'; DROP.pdf", "../up.pdf", "ab.pdf"):
+        assert guideline_key(bad) is None
+    with pytest.raises(ValueError):
+        parse_statement("c", "r", "bad'.pdf")
+
+
+def test_corpus_sql_builds_images_bboxes_and_the_function_contract():
+    assert table_ddl("c", "r")[0] == "CREATE VOLUME IF NOT EXISTS c.r.guidelines"
+    stmt = parse_statement("c", "r", "G_2027.pdf")
+    assert "read_files('/Volumes/c/r/guidelines/raw/G_2027.pdf'" in stmt
+    assert "'imageOutputPath', '/Volumes/c/r/guidelines/images/'" in stmt
+    assert "coord[3]" in stmt and "image_uri" in stmt
+    names = [x.split("FUNCTION ")[1].split("(")[0] for x in derived_statements("c", "r")
+             if "FUNCTION" in x]
     assert names == ["c.r.list_guidelines", "c.r.get_guideline_sections",
                      "c.r.get_guideline_section"]

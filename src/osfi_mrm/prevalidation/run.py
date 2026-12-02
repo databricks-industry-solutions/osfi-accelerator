@@ -6,9 +6,10 @@ import json
 import uuid
 from datetime import UTC, datetime
 
+from mrm_agent.engine import run_prevalidation
+from mrm_agent.submission import build_submission, decode_documentation
+
 from osfi_mrm.config import Settings
-from osfi_mrm.prevalidation.engine import run_prevalidation
-from osfi_mrm.prevalidation.submission import build_submission, collect_documentation
 
 
 def result_rows(result: dict, *, run_id: str, model_key: str, model_version: str | None,
@@ -43,7 +44,7 @@ def select_models(inventory: list[dict], model_keys: list[str]) -> list[dict]:
     return [r for r in inventory if r.get("registered_model_name")]
 
 
-def run_for_models(spark, client, w, settings: Settings, *, guideline: str, fn_schema: str,
+def run_for_models(spark, settings: Settings, *, guideline: str, fn_schema: str,
                    model_keys: list[str], complete) -> list[dict]:
     """Pre-validate the selected models against *guideline*; returns the run rows written."""
     from osfi_mrm.gaps.run import _by_key, load_evidence
@@ -63,6 +64,8 @@ def run_for_models(spark, client, w, settings: Settings, *, guideline: str, fn_s
 
     inventory, edges, snaps, signoffs = load_evidence(spark, settings)
     findings = [r.asDict() for r in spark.table(settings.table("gap_findings")).collect()]
+    docs = {r["model_key"]: r.asDict() for r in spark.table(
+        settings.table("model_documentation")).collect()}
     by = {k: _by_key(v) for k, v in (("edges", edges), ("snapshots", snaps),
                                       ("findings", findings), ("signoffs", signoffs))}
     written = []
@@ -70,7 +73,7 @@ def run_for_models(spark, client, w, settings: Settings, *, guideline: str, fn_s
         k = inv["model_key"]
         started = datetime.now(UTC)
         evidence = {"inventory": inv, **{name: rows.get(k, []) for name, rows in by.items()}}
-        submission = build_submission(evidence, collect_documentation(client, w, inv))
+        submission = build_submission(evidence, decode_documentation(docs.get(k)))
         result = run_prevalidation(complete, guideline=guideline, toc=toc,
                                    read_section=read_section, submission=submission)
         run, rows = result_rows(result, run_id=str(uuid.uuid4()), model_key=k,

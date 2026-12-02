@@ -31,8 +31,11 @@ INVENTORY_FIELDS: dict[str, str] = {
     "monitor_tables": "List of monitored tables attributed to the model",
     "uc_functions": "List of Unity Catalog functions the model depends on",
     "registration_status": "'registered' or 'unregistered'",
-    "details.risk_tier": "Model risk rating (mrm_risk_tier or model_materiality tag)",
+    "details.risk_tier": "Model risk rating (mrm_risk_tier tag)",
     "details.upstream_models": "List of upstream models declared for the model",
+    "details.materiality": "Model materiality (mrm_materiality or model_materiality tag)",
+    "details.complexity": "Model complexity (mrm_complexity or model_complexity tag)",
+    "details.review_status": "Review status, e.g. REQUESTED (mrm_review_status or model_review)",
 }
 
 COLLECTIONS: dict[str, dict[str, str]] = {

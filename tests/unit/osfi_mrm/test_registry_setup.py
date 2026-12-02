@@ -16,7 +16,7 @@ def test_setup_order_without_principal():
     assert stmts[1] == ("CREATE SCHEMA IF NOT EXISTS cat.smp "
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
     tables = ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
-              "harvest_scopes", "rule_catalog", "rule_candidates", "signoff_decisions",
+              "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
               "prevalidation_runs", "prevalidation_findings")
     n = 2 + len(tables)
     assert [s.split("(")[0].strip() for s in stmts[2:n]] == [

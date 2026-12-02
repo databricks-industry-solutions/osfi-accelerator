@@ -78,12 +78,14 @@ by `model_key`.
 | `model_inventory` | refresh (harvest) | one row per model | Identity, version, owner, serving, pointers to evidence |
 | `lineage_edges` | refresh (harvest) | model × edge | Data inputs (native) and upstream models, endpoints, functions (asserted) |
 | `monitoring_snapshots` | refresh (harvest) | model × metric | Monitor liveness and GenAI evaluation scores |
+| `model_documentation` | refresh (harvest) | one row per model | The evidence pack's narrative: descriptions, version history, run params and metrics, flavors and signature, notebook cells, data inputs |
 | `harvest_scopes` | `manage_scope` | scope | Extra discovery scopes |
 | `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
 | `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
 | `rule_candidates` | propose rules | proposal | Agent-proposed rules awaiting review |
 | `signoff_decisions` | sign-off workflow | decision | Owner / reviewer / approver decisions (audit; never purged) |
-| `guideline_elements`, `guideline_sections` | load guidelines | element, section | The parsed guideline corpus (keyed by `guideline`) |
+| `guideline_catalog` | load guidelines | guideline | The catalog from `guidelines/MANIFEST.md`: title, regulator, jurisdiction, dates, status, supersedes, source, loaded |
+| `guideline_elements`, `guideline_sections` | load guidelines | element, section | The parsed corpus: text, page, bounding box and rendered page image per element (keyed by `guideline`) |
 | `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
 | `mrm_scorecard` (view) | setup | model | Gap count, worst severity, dimensions |
@@ -189,11 +191,31 @@ decision.
 
 ### `guideline_elements` and `guideline_sections`
 
-`guideline_elements`: `guideline`, `element_id`, `element_type`, `content`, `page_id`, which is one
-row per element that `ai_parse_document` extracts. `guideline_sections`: `guideline`, `section_id`,
+`guideline_elements` holds one row per element that `ai_parse_document` extracts. Its columns are
+`guideline`, `element_id`, `element_type`, `content`, `page_id`, the bounding box `x1`, `y1`, `x2`
+and `y2` (in the pixel space of the rendered page image), `image_uri` (a page PNG under
+`guidelines/images/`), `source_path`, `source_modified` and `parsed_at`. Only new or changed PDFs
+are parsed on a re-run. `guideline_sections`: `guideline`, `section_id`,
 `section_title`, `section_page`, `first_element_id`, `last_element_id`, `n_elements`. A section
 starts at each section header or title. Read them through `list_guidelines()`,
 `get_guideline_sections(guideline_name)` and `get_guideline_section(guideline_name, section)`.
+
+### `model_documentation`
+
+One row per model, replaced on every refresh. It holds `model_key` and `model_version`; the
+`model_description`, `version_description` and `run_description`; and JSON columns `model_tags`,
+`version_tags`, `versions` (version, created, creator, description, status, run, aliases),
+`params`, `metrics`, `run_tags`, `artifacts` (flavors, signature, top-level files), `notebook`
+(cells: type, source, text output) and `data_dependencies`. It also has `notebook_path`, `errors`
+(the parts that could not be read) and `harvested_at`. Harvesting is best effort, so a model whose
+documentation cannot be read is still inventoried.
+
+### `guideline_catalog`
+
+One row per catalog entry in `guidelines/MANIFEST.md`, plus any loaded PDF that is not in the
+catalog (`status = uncatalogued`). Columns: `guideline`, `title`, `regulator`, `jurisdiction`,
+`published`, `effective`, `status` (`current` / `superseded`), `supersedes`, `source`, `loaded`,
+`updated_at`.
 
 ### `prevalidation_runs`
 

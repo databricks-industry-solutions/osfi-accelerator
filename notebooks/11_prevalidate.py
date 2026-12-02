@@ -14,7 +14,7 @@
 # COMMAND ----------
 
 from databricks.sdk import WorkspaceClient
-from mlflow import MlflowClient
+from mrm_agent.retry import with_retries
 
 from osfi_mrm.config import Settings, declare_widgets, identifier
 from osfi_mrm.prevalidation.run import run_for_models
@@ -35,12 +35,11 @@ keys = [k.strip() for k in dbutils.widgets.get("model_keys").split(",") if k.str
 w = WorkspaceClient()
 
 
-def complete(messages):
-    return query_endpoint(w, settings.llm_endpoint, messages, max_tokens=8000)
+complete = with_retries(
+    lambda messages: query_endpoint(w, settings.llm_endpoint, messages, max_tokens=8000))
 
 
-runs = run_for_models(spark, MlflowClient(registry_uri="databricks-uc"), w, settings,
-                      guideline=guideline, fn_schema=fn_schema, model_keys=keys,
+runs = run_for_models(spark, settings, guideline=guideline, fn_schema=fn_schema, model_keys=keys,
                       complete=complete)
 
 # COMMAND ----------

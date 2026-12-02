@@ -1,7 +1,7 @@
 from osfi_mrm.registry.schema import registry_ddl
 
 TABLES = ["model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
-          "harvest_scopes", "rule_catalog", "rule_candidates", "signoff_decisions",
+          "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
           "prevalidation_runs", "prevalidation_findings"]
 
 

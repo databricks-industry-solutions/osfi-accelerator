@@ -156,7 +156,8 @@ def test_model_document_shape():
     })
     body = c.get("/api/registry/models/cat.s.credit", headers=OBO).get_json()
     assert set(body) == {"inventory", "lineage", "monitoring", "findings", "signoffs",
-                         "signoff_status", "signoff_available", "prevalidation"}
+                         "signoff_status", "signoff_available", "prevalidation",
+                         "documentation", "documentation_available", "guidance"}
     assert body["findings"][0]["requirement"] == "3.6"
     assert body["signoffs"][0]["decision"] == "condition"
 

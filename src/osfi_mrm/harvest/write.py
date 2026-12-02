@@ -129,6 +129,8 @@ def write_records(
     # -------------------------------------------------------------------
     for table in ("model_inventory", "lineage_edges", "monitoring_snapshots"):
         _delete_keys(spark, f"{cat_reg}.{table}", all_keys)
+    _write_documentation(spark, cat_reg, all_keys,
+                         [r["documentation"] for r in records if r.get("documentation")])
 
     # -------------------------------------------------------------------
     # 3a. model_inventory — VARIANT details via parse_json
@@ -325,7 +327,8 @@ def write_rule_catalog(spark, catalog: str, registry_schema: str, rows: list[dic
     ts = _ts(loaded_at)
     data = [{**{n: r.get(n) for n in names}, "loaded_at": ts} for r in rows]
     df = spark.createDataFrame(data, schema=schema)
-    df.write.mode("overwrite").saveAsTable(f"{catalog}.{registry_schema}.rule_catalog")
+    df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(
+        f"{catalog}.{registry_schema}.rule_catalog")
 
 
 def write_rule_candidates(spark, catalog: str, registry_schema: str, rows: list[dict]) -> None:
@@ -399,3 +402,28 @@ def write_prevalidation(spark, catalog: str, registry_schema: str, run: dict,
     schema = StructType([StructField(n, types.get(n, s)) for n in names])
     spark.createDataFrame(findings, schema=schema).write.mode("append").saveAsTable(
         f"{r}.prevalidation_findings")
+
+
+
+def _write_documentation(spark, cat_reg: str, keys: list[str], docs: list[dict]) -> None:
+    """Replace ``model_documentation`` rows for *keys* (skipped, with a warning, on a registry
+    created before the table existed: re-run setup)."""
+    from osfi_mrm.harvest.documentation import COLUMNS, to_row
+
+    if not docs:
+        return
+    table = f"{cat_reg}.model_documentation"
+    if not spark.catalog.tableExists(table):
+        print(f"WARNING: {table} does not exist; re-run setup to harvest model documentation")
+        return
+    _delete_keys(spark, table, keys)
+    from pyspark.sql.types import StringType, StructField, StructType, TimestampType
+
+    rows = []
+    for d in docs:
+        row = to_row(d)
+        row["harvested_at"] = _ts(row.get("harvested_at"))
+        rows.append(row)
+    schema = StructType([StructField(c, TimestampType() if c == "harvested_at" else StringType())
+                         for c in COLUMNS])
+    spark.createDataFrame(rows, schema=schema).write.mode("append").saveAsTable(table)
