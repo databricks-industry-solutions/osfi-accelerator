@@ -1,4 +1,4 @@
-# Model sign-off (notional path)
+# Model sign-off
 
 E-23 Principle 3.4 expects an independent model review and a model approval decision. The
 approval decision "typically involves two components": whether the model is suitable for its
@@ -8,8 +8,9 @@ Appendix 1 asks the inventory to record the model reviewer, the model approver, 
 the limitations, the date of the most recent review, and the next review date.
 
 This accelerator records the **outcome** of sign-off and checks it with rules. It does not record
-the review itself. This first version has the data contract, the status view, a read-only app tab
-and two proposed rules. The write path, which records decisions, is the next piece of work.
+the review itself. It has the data contract, the status view, a write path in the app (the Model
+page's **Record a decision** form, `POST /api/signoff/decisions`), a sign-off queue, and two
+proposed rules that you switch on once decisions are being recorded.
 
 ## Vocabulary
 
@@ -73,19 +74,37 @@ reviewer has passed but an approver has not yet decided on.
 5. **Review cycle.** When `next_review_date` passes, the model moves to `review_due`. A new model
    version also returns it to `pending`, because decisions apply to one version.
 
-## Write path (next)
+## Write path
 
-The write path should keep these properties:
+The app records reviewer and approver decisions from the Model page (**Record a decision**), or
+through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
+`apps/mrm/mrm_app/signoff.py`. It keeps these properties:
 
-- **Run as the signed-in user.** Decisions are written on behalf of that user, so `decided_by` is
-  the person's identity and Unity Catalog grants control who can write.
-- **Enforce separation of duties.** The approver must not be the model owner, and the reviewer must
-  not be the developer. Check this in the workflow, and grant `MODIFY` on `signoff_decisions` only
-  to the review and approval groups.
-- **Append only.** Never update or delete a decision. Correct a decision by adding a new one.
-- **Capture the evidence.** Store `findings_snapshot` and `rule_pack_version` with the decision,
-  so that it can be replayed against the evidence that the approver saw.
+- **Runs as the signed-in user.** The insert runs with the user's forwarded token (`sql` scope).
+  `decided_by` is `current_user()` on the warehouse, not a request header, and Unity Catalog
+  grants decide who can write. Grant `MODIFY` on `signoff_decisions` to the review and approval
+  groups only; everyone else can still read the evidence.
+- **Separation of duties.** A reviewer or approver cannot be the model owner. The approver of a
+  version cannot be the person who reviewed it. An approval (`approve` or `condition`) needs a
+  reviewer recommendation of `approve` or `condition` for the same version first; a rejection
+  does not.
+- **Complete decisions.** Every decision needs a rationale. `condition` needs at least one
+  condition or mitigant. An approver's approval needs the approved uses and a next review date
+  (E-23 Appendix 1). The affirmed risk rating defaults to the model's risk tier.
+- **Current version only.** The request names the harvested version it decides on. If the
+  registry has moved on, the app answers `409` and asks the user to reload.
+- **Append only.** The app only inserts. It never updates or deletes a decision; correct one by
+  adding another.
+- **Evidence captured.** `findings_snapshot` (the open findings at decision time) and
+  `rule_pack_version` are stored with each decision, so it can be replayed against the evidence
+  the approver saw.
 
-The write path could be a form in the app (a POST that runs as the user and needs the `sql`
-scope), a notebook, or an integration with a GRC system that writes to the same table. It only
-has to follow the data contract above.
+Owner submission stays a tag on the model version (`model_review=REQUESTED`, step 1 above). A GRC
+system or a notebook can write to the same table instead of the app, as long as it follows the
+data contract and the properties above.
+
+```sql
+-- Who can record decisions (run once, as the schema owner)
+GRANT MODIFY ON TABLE <catalog>.mrm_registry.signoff_decisions TO `mrm-reviewers`;
+GRANT MODIFY ON TABLE <catalog>.mrm_registry.signoff_decisions TO `mrm-approvers`;
+```

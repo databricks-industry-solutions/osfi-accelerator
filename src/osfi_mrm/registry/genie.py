@@ -32,6 +32,7 @@ TABLES = (
     "mrm_scorecard", "model_inventory", "gap_findings", "lineage_edges", "monitoring_snapshots",
     "rule_catalog", "signoff_status", "signoff_decisions", "prevalidation_latest",
     "prevalidation_runs", "model_documentation", "guideline_catalog", "harvest_scopes",
+    "retired_models",
 )
 # Created by the optional load-guidelines job, not by setup: included only when it exists.
 OPTIONAL_TABLES = frozenset({"guideline_catalog"})

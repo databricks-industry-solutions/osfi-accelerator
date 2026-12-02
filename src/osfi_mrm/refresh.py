@@ -6,7 +6,6 @@ from osfi_mrm.config import Scope, Settings, parse_scopes
 from osfi_mrm.discovery import discover
 from osfi_mrm.harvest.harvest import harvest_targets
 from osfi_mrm.harvest.write import write_records
-from osfi_mrm.registry.ops import model_purge_statements
 
 
 def effective_scopes(settings: Settings, extra: list[str]) -> list[Scope]:
@@ -65,7 +64,7 @@ def prunable_scopes(scopes: list[Scope], existing: list[dict], targets: list[dic
 
 
 def run_refresh(spark, client, w, settings: Settings, harvested_at: str) -> dict:
-    from osfi_mrm.scope_ops import active_scopes
+    from osfi_mrm.scope_ops import active_scopes, remove_model
 
     scopes = effective_scopes(settings, active_scopes(spark, settings))
     failures: list[tuple[str, Exception]] = []
@@ -84,7 +83,6 @@ def run_refresh(spark, client, w, settings: Settings, harvested_at: str) -> dict
     pruned = stale_keys(existing, prunable_scopes(scopes, existing, targets),
                         discovered | protected_keys(existing, failures))
     for key in pruned:
-        for stmt in model_purge_statements(settings.catalog, settings.registry_schema):
-            spark.sql(stmt, args={"model_key": key})
+        remove_model(spark, settings, key, reason="left_scope")
     return {"scopes": [str(s) for s in scopes], "models": len(records), "pruned": len(pruned),
             "failed": sorted({k for k, _ in failures})}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from osfi_mrm.config import Scope, Settings, parse_scopes
-from osfi_mrm.registry.ops import model_purge_statements
+from osfi_mrm.registry.ops import model_purge_statements, model_retire_statement
 
 
 def active_scopes(spark, settings: Settings) -> list[str]:
@@ -35,7 +35,19 @@ def keys_to_purge(rows: list[dict], removed: Scope, remaining: list[Scope]) -> l
     )
 
 
-def remove_model(spark, settings: Settings, model_key: str) -> None:
+def remove_model(spark, settings: Settings, model_key: str, reason: str = "scope_removed") -> None:
+    """Archive the model into ``retired_models`` (E-23 3.6), then purge it from the registry.
+
+    An install created before ``retired_models`` existed skips the archive with a warning (re-run
+    the setup job to add it) rather than leaving a model that has left scope in the inventory.
+    """
+    try:
+        spark.sql(model_retire_statement(settings.catalog, settings.registry_schema),
+                  args={"model_key": model_key, "reason": reason})
+    except Exception as e:  # only a missing archive table is tolerated
+        if "TABLE_OR_VIEW_NOT_FOUND" not in str(e) or "retired_models" not in str(e):
+            raise
+        print(f"WARNING: {model_key} not archived: retired_models is missing; re-run setup")
     for stmt in model_purge_statements(settings.catalog, settings.registry_schema):
         spark.sql(stmt, args={"model_key": model_key})
 

@@ -1,11 +1,19 @@
-"""REST resources. Read-only: the app never writes to the registry."""
+"""REST resources. Reads only, except one append-only write: a sign-off decision
+(``POST /api/signoff/decisions``, see ``mrm_app.signoff``). The app never writes to source assets."""
 
 from __future__ import annotations
 
 from flask import Response, abort, current_app, request, stream_with_context
 from flask_restx import Namespace, Resource, fields
 
-from mrm_app import citations, current_client, current_executor, current_settings, prevalidate
+from mrm_app import (
+    citations,
+    current_client,
+    current_executor,
+    current_settings,
+    prevalidate,
+    signoff,
+)
 from mrm_app.auth import auth_mode, caller
 from mrm_app.genie import ask
 from mrm_app.services import SIGNOFF_STATES, RegistryReader
@@ -13,7 +21,7 @@ from mrm_app.services import SIGNOFF_STATES, RegistryReader
 health_ns = Namespace("health", description="Who am I, and how is the app authenticated")
 registry_ns = Namespace("registry", description="Model inventory, evidence and findings")
 rules_ns = Namespace("rules", description="Rule packs and agent-proposed rule candidates")
-signoff_ns = Namespace("signoff", description="Sign-off status (read-only)")
+signoff_ns = Namespace("signoff", description="Sign-off status, and recording a decision")
 ask_ns = Namespace("ask", description="Ask MRM: Genie over the registry, as the signed-in user")
 guidelines_ns = Namespace("guidelines", description="Guideline catalog and citation highlighting")
 prevalidate_ns = Namespace("prevalidate", description="On-demand agentic pre-validation (SSE)")
@@ -75,6 +83,32 @@ class SignoffQueue(Resource):
         if state and state not in SIGNOFF_STATES:
             abort(400, f"state must be one of {', '.join(SIGNOFF_STATES)}")
         return _reader().signoff_queue(state)
+
+
+decision_model = signoff_ns.model("SignoffDecision", {
+    "model_key": fields.String(required=True),
+    "model_version": fields.String(required=True, description="The harvested version decided on"),
+    "role": fields.String(required=True, enum=list(signoff.ROLES)),
+    "decision": fields.String(required=True, enum=list(signoff.DECISIONS)),
+    "rationale": fields.String(required=True),
+    "conditions": fields.List(fields.String, description="Required for 'condition'"),
+    "approved_uses": fields.List(fields.String, description="Required for an approval"),
+    "limitations": fields.List(fields.String),
+    "risk_rating": fields.String(description="Affirmed rating; defaults to the risk tier"),
+    "evidence_pack_uri": fields.String(description="/Volumes/ path or https:// URL"),
+    "next_review_date": fields.String(description="YYYY-MM-DD; required for an approval"),
+})
+
+
+@signoff_ns.route("/decisions")
+class SignoffDecisions(Resource):
+    @signoff_ns.expect(decision_model)
+    def post(self):
+        """Append one decision, as the signed-in user (separation of duties enforced)."""
+        try:
+            return signoff.record(_reader(), request.get_json(silent=True)), 201
+        except signoff.SignoffError as e:
+            abort(e.status, str(e))
 
 
 ask_model = ask_ns.model("AskRequest", {

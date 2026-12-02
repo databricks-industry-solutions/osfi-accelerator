@@ -21,12 +21,13 @@ whether that satisfies E-23 for your institution is a judgment for your model ri
 | 3.3 Development standards (GenAI) | MLflow GenAI evaluation scorer metrics (`*/mean`) from the agent's experiment | `monitoring_snapshots` (`source` = `genai_eval`) | `e23.development.genai_eval` (`eval_evidence`): `high` when `model_type` is `agent` and there is no `genai_eval` snapshot |
 | 3.5 Deployment with change control | The `champion` alias and the version it resolves to, set by the MLOps workflow after review | `model_inventory`: `champion_version` | `e23.deployment.champion_alias` (`champion_alias`): `warn` for a registered model with no `champion` alias |
 | 3.6 Model monitoring | Data-quality monitors attributed through the inference table or `mrm_monitored_tables`; profile and drift metric-table liveness; serving endpoint and AI Gateway inference table | `monitoring_snapshots`; `model_inventory`: `monitor_tables`, `endpoint_name`, `inference_table` | `e23.monitoring.snapshots` (`monitoring`): `high` if served with no snapshots; `warn` if registered with none; `info` otherwise |
+| 3.6 Model decommission | A model that leaves scope (deleted, renamed, untagged, or its scope removed) is archived before it is purged: last inventory row, version history from `model_documentation`, declared dependencies from `lineage_edges` | `retired_models` (append only; never purged) | Not a rule: the record itself is the evidence. Shown under **Retired models** on the app's Overview |
 
 ## Sign-off rules (proposed)
 
 These rules are in the pack with `status: proposed`. They are shown in the Coverage tab but raise
-no findings until you set them to `active`, which you should do once the sign-off workflow records
-decisions in `signoff_decisions` (see [signoff.md](signoff.md)).
+no findings until you set them to `active`, which you should do once reviewers and approvers are
+recording decisions in the app (see [signoff.md](signoff.md)).
 
 | Principle | Evidence | Rule (dimension) and severity |
 |---|---|---|

@@ -59,7 +59,13 @@ class RegistryReader:
                 1 for m in models if m.get("signoff_state") in ("pending", "review_due")
             ) if signoff_available else None,
         }
-        return {"kpis": kpis, "models": models, "signoff_available": signoff_available}
+        retired, _ = self._optional(queries.RETIRED_MODELS)
+        for r in retired:
+            r["n_versions"] = _json_len(r.pop("versions", None))
+            r["n_dependencies"] = _json_len(r.pop("lineage", None))
+        kpis["retired"] = len(retired)
+        return {"kpis": kpis, "models": models, "signoff_available": signoff_available,
+                "retired": retired}
 
     # --- one model -------------------------------------------------------------------------
     def model(self, model_key: str) -> dict | None:
@@ -118,6 +124,17 @@ class RegistryReader:
         if state:
             rows = [r for r in rows if r.get("signoff_state") == state]
         return {"available": available, "counts": counts, "items": rows}
+
+
+def _json_len(value) -> int:
+    if isinstance(value, str):
+        import json
+
+        try:
+            value = json.loads(value)
+        except ValueError:
+            return 0
+    return len(value) if isinstance(value, (list, dict)) else 0
 
 
 def group_rules(rules: list[dict], failures: dict[str, dict]) -> list[dict]:

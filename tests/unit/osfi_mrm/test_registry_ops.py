@@ -25,6 +25,9 @@ def test_scorecard_view_ddl_shape():
         "    i.model_type,",
         "    i.registration_status,",
         "    i.endpoint_name,",
+        # E-23 2.3: the risk tier sits beside the evidence
+        "    i.details:risk_tier::string AS risk_tier,",
+        "    i.details:materiality::string AS materiality,",
         # LEFT JOIN below, so zero-gap models still appear with a coalesced count
         "    coalesce(g.gap_count, 0) AS gap_count,",
         # severity rank from the subquery mapped back to a label
@@ -244,3 +247,18 @@ def test_signoff_status_view_uses_latest_approver_decision():
     for state in ("pending", "rejected", "review_due", "conditional", "approved"):
         assert f"'{state}'" in ddl
     assert "FROM c.r.model_inventory i" in ddl
+
+
+def test_retire_statement_archives_inventory_versions_and_lineage():
+    from osfi_mrm.registry.ops import model_retire_statement
+
+    stmt = model_retire_statement("c", "r")
+    assert stmt.startswith("INSERT INTO c.r.retired_models\n")
+    assert "FROM c.r.model_inventory i" in stmt and "FROM c.r.lineage_edges l" in stmt
+    assert "FROM c.r.model_documentation d" in stmt
+    assert ":model_key" in stmt and ":reason" in stmt and "{" not in stmt
+    assert "DELETE" not in stmt.upper() and "UPDATE" not in stmt.upper()
+
+
+def test_retired_models_is_never_purged():
+    assert all("retired_models" not in s for s in model_purge_statements("c", "r"))

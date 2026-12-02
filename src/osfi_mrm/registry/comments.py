@@ -40,7 +40,11 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " rejects each one before it enters a rule pack.'"),
         (f"COMMENT ON TABLE {r}.signoff_decisions IS 'Model sign-off decisions (E-23 3.4): one"
         " row per decision by a model owner, reviewer or approver; decision approve, condition"
-        " or reject. Written by the sign-off workflow.'"),
+        " or reject. Written by the sign-off workflow (the app, as the signed-in user); append"
+        " only.'"),
+        (f"COMMENT ON TABLE {r}.retired_models IS 'Decommission record (E-23 3.6): the last"
+        " inventory row, version history and declared dependencies of each model that left"
+        " scope, archived before it was purged. Append only; never purged.'"),
         (f"COMMENT ON TABLE {r}.prevalidation_runs IS 'Agentic pre-validation runs: one row per"
         " model, version and guideline assessed, with status, verdict counts and summary. Advisory:"
         " not a validation or a compliance determination.'"),

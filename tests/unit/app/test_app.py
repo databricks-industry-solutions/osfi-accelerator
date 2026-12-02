@@ -124,7 +124,8 @@ def test_overview_kpis_and_signoff_join():
                "decided_at": "2026-11-01T00:00:00Z"}]
     c, _ = client({"SCORECARD": SCORECARD, "SIGNOFF_STATUS": status})
     body = c.get("/api/registry/overview", headers=OBO).get_json()
-    assert body["kpis"] == {"models": 2, "served": 1, "high_gaps": 1, "pending_signoff": 1}
+    assert body["kpis"] == {"models": 2, "served": 1, "high_gaps": 1, "pending_signoff": 1,
+                            "retired": 0}
     states = {m["model_key"]: m["signoff_state"] for m in body["models"]}
     assert states == {"cat.s.credit": "approved", "cat.s.glm": "pending"}
     assert body["signoff_available"] is True
@@ -233,11 +234,14 @@ def test_signoff_queue_counts_and_filter():
     assert c.get("/api/signoff/queue?state=bogus", headers=OBO).status_code == 400
 
 
-def test_app_has_no_write_endpoints():
+def test_only_ask_and_signoff_decisions_accept_writes():
     app = make_app(FakeExecutor())
+    allowed = {"/api/ask", "/api/signoff/decisions"}
     for rule in app.url_map.iter_rules():
-        if rule.rule.startswith("/api/") and rule.rule != "/api/ask":
+        if rule.rule.startswith("/api/") and rule.rule not in allowed:
             assert not (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}), rule.rule
+        if rule.rule in allowed:
+            assert not (rule.methods & {"PUT", "PATCH", "DELETE"}), rule.rule
 
 
 def test_index_and_swagger_served():
@@ -322,3 +326,19 @@ def test_rows_from_response_converts_types_and_chunks():
     rows = rows_from_response(NS(manifest=manifest, result=first), lambda i: second)
     assert rows == [{"k": "a", "n": 1, "x": 0.5, "a": ["t1", "t2"], "b": True},
                     {"k": "b", "n": None, "x": None, "a": None, "b": False}]
+
+
+def test_overview_lists_retired_models():
+    retired = [{"model_key": "cat.s.old", "versions": '[{"v":"1"},{"v":"2"}]',
+                "lineage": '[{"edge_type":"table"}]', "reason": "left_scope"}]
+    c, _ = client({"SCORECARD": SCORECARD, "RETIRED_MODELS": retired})
+    body = c.get("/api/registry/overview", headers=OBO).get_json()
+    assert body["kpis"]["retired"] == 1
+    r = body["retired"][0]
+    assert r["n_versions"] == 2 and r["n_dependencies"] == 1 and "lineage" not in r
+
+
+def test_overview_tolerates_missing_retired_table():
+    c, _ = client({"SCORECARD": SCORECARD, "RETIRED_MODELS": missing_table("retired_models")})
+    body = c.get("/api/registry/overview", headers=OBO).get_json()
+    assert body["retired"] == [] and body["kpis"]["retired"] == 0

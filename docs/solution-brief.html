@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OSFI E-23 Model Risk Management Accelerator — Solution Brief</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Two-page solution brief. Source of truth for every claim: README.md, docs/e23-mapping.md,
+  docs/signoff.md and the osfi_e23 rule pack. Keep them in step. Render to PDF with
+  scripts/render_brief.sh (headless Chrome, US Letter).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  @page { size: Letter; margin: 0; }
+  :root {
+    --lava: #ff3621; --lava-ink: #c1442a; --navy: #1b3139; --ink: #11171c; --text: #1b2a34;
+    --muted: #5f6d77; --line: #e4e7eb; --panel: #f6f7f9; --blue: #2272b4; --green: #00a972;
+    --mint: #e9f6f1; --sky: #e7f0f8; --amber: #ffab00; --red: #98102a;
+    --font: 'DM Sans', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    --mono: 'DM Mono', ui-monospace, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #e9ecef; color: var(--text); font-family: var(--font); }
+  .page { width: 8.5in; height: 11in; margin: 0 auto 24px; background: #fff; padding: 0.5in 0.6in 0.45in;
+          position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  @media print { html, body { background: #fff; } .page { margin: 0; break-after: page; } }
+  header.top { display: flex; justify-content: space-between; align-items: center; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 22px; color: var(--navy); letter-spacing: -.3px; }
+  .logo-img { height: 26px; }
+  .crumb { font-size: 10.5px; color: var(--muted); }
+  .kicker { margin: 22px 0 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--lava); text-transform: uppercase; }
+  h1 { margin: 0; font-size: 29px; line-height: 1.1; color: var(--ink); letter-spacing: -.4px; }
+  .rule { width: 34px; height: 3px; background: var(--lava); margin: 10px 0 12px; }
+  .lede { font-size: 14.5px; color: var(--ink); margin: 0 0 6px; }
+  .sub { font-size: 11.5px; color: var(--muted); margin: 0 0 14px; max-width: 6.4in; line-height: 1.45; }
+  .sub a { color: var(--blue); text-decoration: none; }
+  h2 { margin: 12px 0 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--lava); text-transform: uppercase; }
+  ul.challenge { list-style: none; padding: 0; margin: 0 0 8px; }
+  ul.challenge li { position: relative; padding: 6px 0 6px 16px; font-size: 11.5px; border-bottom: 1px solid var(--line); }
+  ul.challenge li:last-child { border-bottom: 0; }
+  ul.challenge li::before { content: ''; position: absolute; left: 0; top: 11px; width: 7px; height: 7px; border-radius: 50%; background: var(--lava); }
+  table.map { width: 100%; border-collapse: collapse; font-size: 10.6px; }
+  table.map th { text-align: left; font-size: 9px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 4px 8px; border-bottom: 2px solid var(--ink); }
+  table.map td { padding: 5px 8px; vertical-align: middle; line-height: 1.32; }
+  table.map tr.group td { padding: 9px 8px 3px; font-size: 9px; letter-spacing: 1px; color: var(--blue); font-weight: 700; text-transform: uppercase; }
+  table.map tr.row td:first-child { border-left: 3px solid var(--blue); font-weight: 700; color: var(--ink); width: 1.75in; }
+  table.map tr.row:nth-child(odd) td { background: var(--panel); }
+  table.map td.exp { color: var(--muted); width: 2.25in; }
+  .p { display: block; font-family: var(--mono); font-size: 9px; color: var(--blue); font-weight: 400; margin-top: 1px; }
+  .refs { font-size: 9px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
+  .refs a { color: var(--blue); }
+  footer { margin-top: auto; border-top: 1px solid var(--line); padding-top: 7px; font-size: 9px; color: var(--muted); display: flex; justify-content: space-between; }
+  /* page 2 */
+  .lead2 { font-size: 11.5px; margin: 0 0 12px; line-height: 1.45; }
+  .flow { background: #e6f4ee; border-radius: 12px; padding: 0 0 14px; }
+  .flow .bar { background: var(--green); color: #fff; font-family: var(--mono); font-size: 10px; letter-spacing: 1px; font-weight: 500; padding: 7px 12px; border-radius: 12px 12px 0 0; }
+  .stages { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 12px 12px 0; }
+  .stage { background: #fff; border: 1px solid #9aa5ad; border-radius: 6px; display: flex; flex-direction: column; min-height: 118px; }
+  .stage b { font-size: 11px; color: var(--ink); padding: 7px 7px 2px; }
+  .stage span { font-size: 9.5px; color: var(--muted); padding: 0 7px 6px; line-height: 1.3; flex: 1; }
+  .stage em { font-style: normal; background: #5a6a73; color: #fff; font-size: 9px; font-weight: 600; text-align: center; padding: 5px 4px; border-radius: 0 0 5px 5px; }
+  .lineage { font-size: 9.5px; color: var(--ink); padding: 8px 14px 0; font-weight: 500; }
+  .registry { background: var(--navy); border-radius: 12px; margin-top: 10px; padding: 12px; }
+  .evid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+  .evid div { background: var(--sky); border-radius: 6px; font-size: 9.5px; font-weight: 600; color: var(--ink); text-align: center; padding: 9px 4px; line-height: 1.25; }
+  .registry .name { font-family: var(--mono); color: #fff; font-size: 10px; letter-spacing: 1px; margin-top: 10px; }
+  .registry .tables { font-family: var(--mono); color: #b7c4cb; font-size: 8.6px; margin-top: 3px; line-height: 1.45; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 12px; color: var(--ink); }
+  .card p { margin: 0; font-size: 10.3px; line-height: 1.4; }
+  .card .eg { color: var(--muted); font-style: italic; }
+  .chips { display: flex; gap: 4px; margin-top: 7px; }
+  .chips i { width: 22px; height: 14px; border-radius: 3px; background: #dfe3e8; display: inline-block; }
+  .chips i.w { background: var(--amber); } .chips i.h { background: var(--red); }
+  .note { font-size: 9.4px; color: var(--muted); line-height: 1.45; margin-top: 10px; }
+  .get { display: grid; grid-template-columns: 1.1fr 1fr; gap: 12px; margin-top: 10px; font-size: 10.3px; line-height: 1.42; }
+  .get ol { margin: 0; padding-left: 16px; }
+  .get code { font-family: var(--mono); font-size: 9.4px; background: var(--panel); padding: 1px 4px; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ======================= PAGE 1 ======================= -->
+<section class="page">
+  <header class="top">
+    <img class="logo-img" src="../apps/mrm/mrm_app/static/databricks-logo.png" alt="Databricks">
+    <div class="crumb">Financial Services · Model Risk · Solution Brief</div>
+  </header>
+
+  <div class="kicker">Financial Services · OSFI Guideline E-23</div>
+  <h1>OSFI E-23 Model Risk Management Accelerator</h1>
+  <div class="rule"></div>
+  <p class="lede">One inventory of your models, a clear view of the evidence E-23 still needs, and a recorded sign-off.</p>
+  <p class="sub">A free, source-available accelerator from Databricks
+    (<a href="https://github.com/databricks-industry-solutions/osfi-accelerator">github.com/databricks-industry-solutions/osfi-accelerator</a>).
+    It runs in your own workspace, reads existing model records without changing them, and writes only to its own registry.</p>
+
+  <h2>The challenge</h2>
+  <ul class="challenge">
+    <li>Models sit in experiment logs, vendor services and spreadsheets, with no single list of what runs.</li>
+    <li>E-23 takes effect May 1, 2027. It covers AI, GenAI and vendor models, with controls scaled to risk.</li>
+    <li>Evidence and approvals are assembled by hand when a board or examiner asks, which is slow and hard to check.</li>
+  </ul>
+
+  <h2>What E-23 expects, and how the accelerator helps</h2>
+  <table class="map">
+    <thead><tr><th>Item / stage</th><th>E-23 expects</th><th>Accelerator helps</th></tr></thead>
+    <tbody>
+      <tr class="group"><td colspan="3">Across every model</td></tr>
+      <tr class="row"><td>Inventory &amp; information tracking<span class="p">Principle 2.1 · Appendix 1</span></td><td class="exp">A complete, current inventory of every model.</td><td>One inventory, with owner, version, status and risk tier.</td></tr>
+      <tr class="row"><td>Roles &amp; accountability<span class="p">Principle 1.1</span></td><td class="exp">Clear owners, reviewers and approvers.</td><td>Records each model's owner, and who reviewed and approved each version.</td></tr>
+      <tr class="row"><td>Controls scaled to risk<span class="p">Principle 2.3</span></td><td class="exp">Oversight scaled to each model's risk.</td><td>Keeps the risk tier beside the evidence and findings.</td></tr>
+      <tr class="row"><td>Reporting to senior management<span class="p">Principle 1.2</span></td><td class="exp">Consistent reporting of model risk.</td><td>One registry behind the app and the assistant.</td></tr>
+      <tr class="group"><td colspan="3">Model lifecycle</td></tr>
+      <tr class="row"><td>Design &amp; development<span class="p">Principles 3.2, 3.3</span></td><td class="exp">Documented rationale, suitable data, reproducible build.</td><td>Records training data and dependencies per version.</td></tr>
+      <tr class="row"><td>Confirm risk rating<span class="p">Principle 2.2</span></td><td class="exp">Rating confirmed before use, revisited on change.</td><td>Captures each model's risk tier; the approver affirms it at sign-off.</td></tr>
+      <tr class="row"><td>Review<span class="p">Principle 3.4</span></td><td class="exp">Independent review and effective challenge.</td><td>One printable evidence pack per model. Optional, cited pre-validation against the guideline text.</td></tr>
+      <tr class="row"><td>Approval<span class="p">Principles 2.3, 3.4</span></td><td class="exp">Documented sign-off before use.</td><td>Records approve, condition or reject, with separation of duties. Flags models with no production version.</td></tr>
+      <tr class="row"><td>Deployment<span class="p">Principle 3.5</span></td><td class="exp">Controlled deployment with a risk assessment.</td><td>Records served models, agents and dependencies.</td></tr>
+      <tr class="row"><td>Monitoring<span class="p">Principle 3.6</span></td><td class="exp">Ongoing monitoring and change thresholds.</td><td>Confirms monitors are live and agents are evaluated.</td></tr>
+      <tr class="row"><td>Decommission<span class="p">Principle 3.6</span></td><td class="exp">Responsible retirement; keep fallback models.</td><td>Keeps a record of each retired model: last version, version history and dependencies.</td></tr>
+    </tbody>
+  </table>
+  <div class="refs">References: <a href="https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027">OSFI Guideline E-23, Model Risk Management (2027)</a>, published September 11, 2025. Principle numbers follow the guideline; the full mapping is in <span style="font-family:var(--mono)">docs/e23-mapping.md</span>.</div>
+
+  <footer><span>©2026 Databricks Inc. — All rights reserved</span><span>1 / 2</span></footer>
+</section>
+
+<!-- ======================= PAGE 2 ======================= -->
+<section class="page">
+  <header class="top">
+    <img class="logo-img" src="../apps/mrm/mrm_app/static/databricks-logo.png" alt="Databricks">
+    <div class="crumb">Financial Services · Model Risk · Solution Brief</div>
+  </header>
+
+  <h2 style="margin-top:18px">How it works: the ML and AI operations lifecycle</h2>
+  <p class="lead2">Teams keep working the Databricks way. The accelerator reads the evidence where they already create it, builds one governed registry, scores each model against the E-23 rule pack, and records sign-off. Leaders see it in an app and a plain-language assistant.</p>
+
+  <div class="flow">
+    <div class="bar">BUILD, RELEASE AND OPERATE</div>
+    <div class="stages">
+      <div class="stage"><b>Prepare data</b><span>Versioned datasets in Unity Catalog</span><em>E-23: Design &amp; development</em></div>
+      <div class="stage"><b>Train &amp; track</b><span>MLflow runs with owner &amp; model type</span><em>E-23: Design · Inventory</em></div>
+      <div class="stage"><b>Register &amp; promote</b><span>Production version set; reviewer and approver decide</span><em>E-23: Rating · Review · Approval</em></div>
+      <div class="stage"><b>Deploy &amp; serve</b><span>Models &amp; agents on endpoints; traces logged</span><em>E-23: Deployment</em></div>
+      <div class="stage"><b>Monitor &amp; evaluate</b><span>Quality monitors and agent evaluations</span><em>E-23: Monitoring</em></div>
+      <div class="stage"><b>Decommission</b><span>Retired models kept on record</span><em>E-23: Decommission</em></div>
+    </div>
+    <div class="lineage">Lineage: data → run → version → dependencies</div>
+  </div>
+  <div class="registry">
+    <div class="evid">
+      <div>Training data lineage</div><div>Run owner &amp; model type</div><div>Production version, risk tier &amp; sign-off</div>
+      <div>Endpoint, dependencies &amp; trace log</div><div>Monitors &amp; agent evaluations</div><div>Retired: versions &amp; dependencies kept</div>
+    </div>
+    <div class="name">E-23 EVIDENCE REGISTRY · THE ACCELERATOR</div>
+    <div class="tables">model_inventory · lineage_edges · monitoring_snapshots · gap_findings · mrm_scorecard · signoff_decisions · signoff_status · retired_models</div>
+  </div>
+
+  <h2 style="margin-top:14px">What leaders see</h2>
+  <div class="cards">
+    <div class="card"><h3>Model inventory</h3><p>One list of every registered and opted-in model, with its risk tier, status, scorecard and sign-off state. Retired models stay on record.</p></div>
+    <div class="card"><h3>Evidence scorecard</h3><p>Per model, seven checks, with missing evidence named and each gap ranked by severity. Two approval checks can be switched on once sign-off is in use.</p><div class="chips"><i></i><i></i><i class="w"></i><i></i><i></i><i class="h"></i><i></i></div></div>
+    <div class="card"><h3>Evidence pack &amp; sign-off</h3><p>A printable evidence pack per model. Reviewers and approvers record approve, condition or reject as themselves; the owner cannot approve their own model, and the reviewer cannot approve what they reviewed. Every decision is kept with the findings it was made on.</p></div>
+    <div class="card"><h3>Plain-language assistant</h3><p>Ask the registry in plain English. Answers show the query behind them.</p><p class="eg">e.g. “Which tier 1 models have high-severity gaps?”</p></div>
+  </div>
+
+  <div class="get">
+    <div><h2 style="margin-top:6px">Optional: agentic pre-validation</h2>
+      An agent reads a guideline section by section and assesses one model's documentation and evidence requirement by requirement, citing the guideline text for every verdict. It supports the reviewer; it is advisory and never changes a finding or a decision.</div>
+    <div><h2 style="margin-top:6px">Get started</h2>
+      <ol><li>Deploy the bundle: <code>databricks bundle deploy --var catalog=&lt;catalog&gt;</code></li>
+        <li>Run the install job, then tag your models into scope.</li>
+        <li>Grant review and approval groups <code>MODIFY</code> on <code>signoff_decisions</code>.</li></ol></div>
+  </div>
+
+  <p class="note">The accelerator organizes evidence and records decisions. It does not perform model validation, set risk appetite or determine compliance; those remain the responsibility of the institution's model risk function. Source-available under the Databricks License.</p>
+
+  <footer><span>©2026 Databricks Inc. — All rights reserved</span><span>2 / 2</span></footer>
+</section>
+
+</body>
+</html>

@@ -221,6 +221,16 @@ button.cite:hover { background: var(--blue); color: #fff; }
 
 /* ---- print: the model page becomes the evidence pack ---- */
 .print-only { display: none; }
+details.decision { margin-top: 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; }
+details.decision summary { cursor: pointer; }
+details.decision summary .muted { display: block; margin-top: 4px; font-size: 12px; }
+.decision-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; margin-top: 12px; }
+.decision-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.decision-form .wide { grid-column: 1 / -1; }
+.decision-form input, .decision-form select, .decision-form textarea { font: inherit; font-weight: 400; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; }
+#decisionMsg.ok { color: var(--green); }
+#decisionMsg.error { color: var(--lava); }
+
 @media print {
   .topbar, .no-print, .toolbar { display: none !important; }
   .print-only { display: block; }

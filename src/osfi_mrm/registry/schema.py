@@ -182,5 +182,25 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     cited BOOLEAN,
     assessed_at TIMESTAMP
 ) USING DELTA""",
+        # Decommission record (E-23 3.6): a model's last inventory row, versions and lineage,
+        # archived when it leaves scope. Append only; never purged.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.retired_models (
+    model_key STRING,
+    registered_model_name STRING,
+    model_version STRING,
+    champion_version STRING,
+    model_type STRING,
+    owner STRING,
+    use_case STRING,
+    endpoint_name STRING,
+    registration_status STRING,
+    risk_tier STRING,
+    details STRING,
+    versions STRING,
+    lineage STRING,
+    last_harvested_at TIMESTAMP,
+    retired_at TIMESTAMP,
+    reason STRING
+) USING DELTA""",
     ]
 

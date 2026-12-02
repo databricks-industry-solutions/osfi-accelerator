@@ -1,4 +1,5 @@
-/* MRM Registry single-page UI. Plain JS, hash routes, read-only API. */
+/* MRM Registry single-page UI. Plain JS, hash routes. Reads only, plus one append-only write:
+   recording a sign-off decision (POST /api/signoff/decisions). */
 (function () {
   'use strict';
 
@@ -64,6 +65,7 @@
     const cols = [
       { label: 'Model', render: (r) => `<a href="${modelHref(r.model_key)}">${esc(r.use_case || r.model_key)}</a><div class="muted mono">${esc(r.model_key)}</div>` },
       { label: 'Type', key: 'model_type' },
+      { label: 'Risk tier', render: (r) => val(r.risk_tier) },
       { label: 'Owner', key: 'owner' },
       { label: 'Version', render: (r) => val(r.champion_version ? `${r.model_version} (champion ${r.champion_version})` : r.model_version) },
       { label: 'Served', render: (r) => (r.endpoint_name ? pill('served', 'ok') : dash) },
@@ -76,7 +78,17 @@
       <div class="kpis">${kpi('Models', k.models)}${kpi('Served', k.served)}${kpi('High-severity gaps', k.high_gaps, k.high_gaps > 0)}${kpi('Pending sign-off', k.pending_signoff, k.pending_signoff > 0)}</div>
       ${d.signoff_available ? '' : '<div class="note warn">Sign-off status is not available yet (the <code>signoff_status</code> view is missing). Re-run the setup job.</div>'}
       <section class="block"><h2>Model inventory</h2><p class="info">Sorted by worst gap severity. Select a model to open its evidence pack.</p>
-      ${table(cols, d.models, { onRow: true, empty: 'No models yet. Run the refresh job.' })}</section>`;
+      ${table(cols, d.models, { onRow: true, empty: 'No models yet. Run the refresh job.' })}</section>
+      ${(d.retired || []).length ? `<section class="block"><h2>Retired models</h2><p class="info">Models that left scope. Their last inventory record, versions and declared dependencies are kept (E-23 3.6).</p>
+      ${table([
+        { label: 'Model', render: (r) => `${esc(r.use_case || r.model_key)}<div class="muted mono">${esc(r.model_key)}</div>` },
+        { label: 'Last version', key: 'model_version' },
+        { label: 'Risk tier', render: (r) => val(r.risk_tier) },
+        { label: 'Owner', key: 'owner' },
+        { label: 'Versions kept', key: 'n_versions' },
+        { label: 'Dependencies kept', key: 'n_dependencies' },
+        { label: 'Retired', render: (r) => `${when(r.retired_at)}<div class="muted">${esc(String(r.reason || '').replace('_', ' '))}</div>` },
+      ], d.retired)}</section>` : ''}`;
     bindRows(app, d.models, (r) => { location.hash = modelHref(r.model_key); });
   }
 
@@ -430,9 +442,11 @@
           { label: 'Rationale', key: 'rationale' },
           { label: 'Conditions', render: (r) => list(r.conditions) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
-        ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}`, gd)}
+        ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
+        ${d.signoff_available && i.model_version ? decisionForm(i, details) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
+    bindDecisionForm(key);
     const run = document.getElementById('pvRun');
     if (run) run.addEventListener('click', () => runPrevalidation(key));
   }
@@ -499,6 +513,55 @@
     app.innerHTML = html;
   }
 
+  // ---------- recording a decision ----------
+  function decisionForm(i, details) {
+    const tier = (details && details.risk_tier) || '';
+    return `<details class="decision no-print" id="decisionBox"><summary><strong>Record a decision</strong>
+        <span class="muted">for version ${esc(i.model_version)}, as you. Separation of duties is enforced: the model owner cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
+      <form id="decisionForm" class="decision-form">
+        <input type="hidden" name="model_version" value="${esc(i.model_version)}">
+        <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option></select></label>
+        <label>Decision<select name="decision"><option value="approve">Approve</option><option value="condition">Approve with conditions</option><option value="reject">Reject</option></select></label>
+        <label class="wide">Rationale<textarea name="rationale" rows="3" maxlength="4000" required></textarea></label>
+        <label class="wide">Conditions or mitigants <span class="muted">(one per line; required for conditional approval)</span><textarea name="conditions" rows="2"></textarea></label>
+        <label class="wide">Approved uses <span class="muted">(one per line; required for an approval)</span><textarea name="approved_uses" rows="2"></textarea></label>
+        <label class="wide">Limitations <span class="muted">(one per line)</span><textarea name="limitations" rows="2"></textarea></label>
+        <label>Affirmed risk rating<input name="risk_rating" maxlength="64" value="${esc(tier)}"></label>
+        <label>Next review date<input name="next_review_date" type="date"></label>
+        <label class="wide">Evidence pack <span class="muted">(/Volumes/ path or https:// link to the printed pack)</span><input name="evidence_pack_uri" maxlength="1000"></label>
+        <div class="wide"><button type="submit" class="btn">Record decision</button> <span id="decisionMsg" role="status"></span></div>
+      </form></details>`;
+  }
+  function bindDecisionForm(key) {
+    const form = document.getElementById('decisionForm');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('decisionMsg');
+      const btn = form.querySelector('button[type=submit]');
+      const f = new FormData(form);
+      const lines = (n) => String(f.get(n) || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      const opt = (n) => (String(f.get(n) || '').trim() || null);
+      const payload = {
+        model_key: key, model_version: f.get('model_version'), role: f.get('role'),
+        decision: f.get('decision'), rationale: opt('rationale'), conditions: lines('conditions'),
+        approved_uses: lines('approved_uses'), limitations: lines('limitations'),
+        risk_rating: opt('risk_rating'), next_review_date: opt('next_review_date'),
+        evidence_pack_uri: opt('evidence_pack_uri'),
+      };
+      btn.disabled = true;
+      msg.className = 'muted'; msg.textContent = 'Recording…';
+      try {
+        const r = await api('/api/signoff/decisions', { method: 'POST', body: JSON.stringify(payload) });
+        msg.className = 'ok'; msg.textContent = `Recorded (${r.role} ${r.decision} by ${r.decided_by}).`;
+        setTimeout(() => route(), 900);
+      } catch (err) {
+        msg.className = 'error'; msg.textContent = err.message;
+        btn.disabled = false;
+      }
+    });
+  }
+
   // ---------- sign-off ----------
   async function signoff(state) {
     loading('Loading the sign-off queue');
@@ -509,12 +572,13 @@
     app.innerHTML = `
       <div class="hero"><h1>Sign-<span class="accent">off</span></h1>
         <p>Where each model version stands with its model reviewer and model approver.</p></div>
-      <div class="note">Decisions are recorded by the sign-off workflow (write path not in this app yet). This page is read-only.</div>
+      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded as you; your Unity Catalog grants on <code>signoff_decisions</code> decide whether you can write.</div>
       ${d.available ? '' : '<div class="note warn">The <code>signoff_status</code> view is missing. Re-run the setup job.</div>'}
       <div class="toolbar">${chips}</div>
       ${table([
         { label: 'Model', render: (r) => `<a href="${modelHref(r.model_key)}">${esc(r.use_case || r.model_key)}</a><div class="muted mono">${esc(r.model_key)}</div>` },
         { label: 'Version', key: 'model_version' },
+        { label: 'Risk tier', render: (r) => val(r.risk_tier) },
         { label: 'Owner', key: 'owner' },
         { label: 'State', render: (r) => pill(r.signoff_state) },
         { label: 'Reviewer', render: (r) => (r.reviewer_decision ? `${pill(r.reviewer_decision)}<div class="muted">${when(r.reviewer_decided_at)}</div>` : dash) },

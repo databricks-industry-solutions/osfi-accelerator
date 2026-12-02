@@ -133,8 +133,12 @@ def test_run_refresh_prunes_after_write_with_bound_keys(refresh_env):
     out = refresh.run_refresh(spark, None, None, S, "2026-01-01T00:00:00+00:00")
     assert out == {"scopes": ["c.smp"], "models": 1, "pruned": 1, "failed": []}
     kinds = [stmt.split()[0] if stmt != "<write_records>" else stmt for stmt, _ in spark.calls]
-    assert kinds == ["SELECT", "<write_records>", "SELECT", "DELETE", "DELETE", "DELETE",
-                     "DELETE"]
+    # The model is archived into retired_models (E-23 3.6) before it is purged.
+    assert kinds == ["SELECT", "<write_records>", "SELECT", "INSERT", "DELETE", "DELETE",
+                     "DELETE", "DELETE"]
+    archive = [(stmt, args) for stmt, args in spark.calls if stmt.startswith("INSERT")]
+    assert archive[0][0].startswith("INSERT INTO c.reg.retired_models")
+    assert archive[0][1] == {"model_key": "c.smp.gone", "reason": "left_scope"}
     assert _deletes(spark) == [
         (f"DELETE FROM c.reg.{t} WHERE model_key = :model_key", {"model_key": "c.smp.gone"})
         for t in ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings")]
@@ -272,3 +276,42 @@ def test_failed_experiment_search_protects_every_experiment_only_row(refresh_env
     assert _deletes(spark) == [
         (f"DELETE FROM c.reg.{t} WHERE model_key = :model_key", {"model_key": "c.smp.gone"})
         for t in ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings")]
+
+
+def test_remove_model_archives_then_purges():
+    from osfi_mrm.scope_ops import remove_model
+
+    spark = _Spark(inventory=[_inv("c.smp.gone")])
+    remove_model(spark, S, "c.smp.gone", reason="left_scope")
+    kinds = [stmt.split()[0] for stmt, _ in spark.calls]
+    assert kinds == ["INSERT", "DELETE", "DELETE", "DELETE", "DELETE"]
+
+
+def test_remove_model_without_archive_table_still_purges(capsys):
+    from osfi_mrm.scope_ops import remove_model
+
+    class _NoArchive(_Spark):
+        def sql(self, stmt, args=None):
+            if stmt.startswith("INSERT INTO c.reg.retired_models"):
+                raise RuntimeError("[TABLE_OR_VIEW_NOT_FOUND] c.reg.retired_models")
+            return super().sql(stmt, args)
+
+    spark = _NoArchive(inventory=[_inv("c.smp.gone")])
+    remove_model(spark, S, "c.smp.gone")
+    assert len(_deletes(spark)) == 4
+    assert "not archived" in capsys.readouterr().out
+
+
+def test_remove_model_other_archive_errors_stop_the_purge():
+    from osfi_mrm.scope_ops import remove_model
+
+    class _Broken(_Spark):
+        def sql(self, stmt, args=None):
+            if stmt.startswith("INSERT"):
+                raise RuntimeError("PERMISSION_DENIED")
+            return super().sql(stmt, args)
+
+    spark = _Broken(inventory=[_inv("c.smp.gone")])
+    with pytest.raises(RuntimeError):
+        remove_model(spark, S, "c.smp.gone")
+    assert _deletes(spark) == []
