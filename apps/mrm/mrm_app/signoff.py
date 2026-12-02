@@ -1,0 +1,183 @@
+"""Record a sign-off decision (E-23 Principle 3.4): the app's one registry write.
+
+The write follows the contract in ``docs/signoff.md``:
+
+- **On behalf of the signed-in user.** The statement runs with the user's token, so Unity Catalog
+  grants decide who may write (grant ``MODIFY`` on ``signoff_decisions`` to the review and approval
+  groups only), and ``decided_by`` is ``current_user()`` as the warehouse sees it, not a header.
+- **Separation of duties.** A reviewer or approver may not be the model owner, and the approver of
+  a version may not be the person who reviewed it. An approval (``approve`` or ``condition``)
+  needs a reviewer recommendation of ``approve`` or ``condition`` for the same version first.
+- **Append only.** Decisions are inserted, never updated or deleted. Correct one by adding another.
+- **Evidence captured.** The open findings and the rule-pack version are stored with the decision.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import uuid
+
+from mrm_app import queries
+
+ROLES = ("reviewer", "approver")
+DECISIONS = ("approve", "condition", "reject")
+MAX_TEXT = 4000
+MAX_ITEM = 500
+MAX_ITEMS = 20
+URI = re.compile(r"(/Volumes/|https://)[^\s]{1,990}")
+
+
+class SignoffError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+def _text(body: dict, key: str, required: bool = False, limit: int = MAX_TEXT) -> str | None:
+    v = body.get(key)
+    if v is None or (isinstance(v, str) and not v.strip()):
+        if required:
+            raise SignoffError(f"{key} is required")
+        return None
+    if not isinstance(v, str):
+        raise SignoffError(f"{key} must be a string")
+    v = v.strip()
+    if len(v) > limit:
+        raise SignoffError(f"{key} is longer than {limit} characters")
+    return v
+
+
+def _items(body: dict, key: str) -> list[str]:
+    v = body.get(key)
+    if v in (None, ""):
+        return []
+    if isinstance(v, str):
+        v = v.splitlines()
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        raise SignoffError(f"{key} must be a list of strings")
+    out = [x.strip() for x in v if x.strip()]
+    if len(out) > MAX_ITEMS:
+        raise SignoffError(f"{key} has more than {MAX_ITEMS} items")
+    if any(len(x) > MAX_ITEM for x in out):
+        raise SignoffError(f"each {key} item must be at most {MAX_ITEM} characters")
+    return out
+
+
+def _review_date(body: dict, today: dt.date) -> dt.date | None:
+    v = _text(body, "next_review_date", limit=10)
+    if v is None:
+        return None
+    try:
+        d = dt.date.fromisoformat(v)
+    except ValueError as e:
+        raise SignoffError("next_review_date must be YYYY-MM-DD") from e
+    if d <= today:
+        raise SignoffError("next_review_date must be in the future")
+    return d
+
+
+def _same(a: str | None, b: str | None) -> bool:
+    return bool(a and b) and a.strip().lower() == b.strip().lower()
+
+
+def validate(body: dict, today: dt.date | None = None) -> dict:
+    """Shape-check a request body. Pure, so it is unit tested without a warehouse."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    today = today or dt.datetime.now(dt.UTC).date()
+    role = body.get("role")
+    if role not in ROLES:
+        raise SignoffError(f"role must be one of {', '.join(ROLES)}")
+    decision = body.get("decision")
+    if decision not in DECISIONS:
+        raise SignoffError(f"decision must be one of {', '.join(DECISIONS)}")
+    d = {
+        "model_key": _text(body, "model_key", required=True, limit=512),
+        "model_version": _text(body, "model_version", required=True, limit=64),
+        "role": role,
+        "decision": decision,
+        "rationale": _text(body, "rationale", required=True),
+        "conditions": _items(body, "conditions"),
+        "approved_uses": _items(body, "approved_uses"),
+        "limitations": _items(body, "limitations"),
+        "risk_rating": _text(body, "risk_rating", limit=64),
+        "evidence_pack_uri": _text(body, "evidence_pack_uri", limit=1000),
+        "next_review_date": _review_date(body, today),
+    }
+    if decision == "condition" and not d["conditions"]:
+        raise SignoffError("a 'condition' decision needs at least one condition or mitigant")
+    if d["evidence_pack_uri"] and not URI.fullmatch(d["evidence_pack_uri"]):
+        raise SignoffError("evidence_pack_uri must be a /Volumes/ path or an https:// URL")
+    if role == "approver" and decision != "reject":
+        if not d["approved_uses"]:
+            raise SignoffError("an approval needs the approved uses (E-23 Appendix 1)")
+        if d["next_review_date"] is None:
+            raise SignoffError("an approval needs a next review date")
+    return d
+
+
+def record(reader, body: dict, today: dt.date | None = None) -> dict:
+    """Validate, check separation of duties against the registry, then insert one decision."""
+    d = validate(body, today)
+    inv = reader.run(queries.MODEL_INVENTORY, model_key=d["model_key"])
+    if not inv:
+        raise SignoffError("Model not found in the registry", 404)
+    inv = inv[0]
+    if (inv.get("model_version") or "") != d["model_version"]:
+        raise SignoffError(
+            "The model's harvested version has changed. Reload the page and decide on the "
+            "current version.", 409)
+    me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
+    if not me:
+        raise SignoffError("Could not resolve the signed-in user", 403)
+    if _same(me, inv.get("owner")):
+        raise SignoffError("Separation of duties: the model owner cannot review or approve "
+                           "their own model.", 403)
+    history, available = reader.optional(queries.MODEL_SIGNOFFS, model_key=d["model_key"])
+    if not available:
+        raise SignoffError("The sign-off table is not set up yet. Run the setup job.", 404)
+    reviews = [h for h in history
+               if h.get("role") == "reviewer" and h.get("model_version") == d["model_version"]]
+    if d["role"] == "approver":
+        if any(_same(me, h.get("decided_by")) for h in reviews):
+            raise SignoffError("Separation of duties: the reviewer of this version cannot also "
+                               "approve it.", 403)
+        latest = reviews[0] if reviews else None  # history is newest first
+        if d["decision"] != "reject" and (
+            latest is None or latest.get("decision") not in ("approve", "condition")
+        ):
+            raise SignoffError("An approval needs a reviewer recommendation of approve or "
+                               "condition for this version first.", 409)
+    if d["role"] == "approver" and not d["risk_rating"]:
+        details = inv.get("details")
+        if isinstance(details, str):
+            try:
+                details = json.loads(details)
+            except ValueError:
+                details = None
+        d["risk_rating"] = (details or {}).get("risk_tier") if isinstance(details, dict) else None
+    findings = reader.run(queries.MODEL_FINDINGS, model_key=d["model_key"])
+    packs, _ = reader.optional(queries.RULE_PACK_VERSIONS)
+    decision_id = str(uuid.uuid4())
+    reader.run(
+        queries.INSERT_SIGNOFF,
+        decision_id=decision_id,
+        model_key=d["model_key"],
+        model_version=d["model_version"],
+        role=d["role"],
+        decision=d["decision"],
+        rationale=d["rationale"],
+        conditions=json.dumps(d["conditions"]),
+        approved_uses=json.dumps(d["approved_uses"]),
+        limitations=json.dumps(d["limitations"]),
+        risk_rating=d["risk_rating"],
+        evidence_pack_uri=d["evidence_pack_uri"],
+        findings_snapshot=json.dumps(findings, default=str),
+        rule_pack_version=",".join(
+            f"{p['pack']}@{p['pack_version']}" for p in packs if p.get("pack")) or None,
+        next_review_date=d["next_review_date"].isoformat() if d["next_review_date"] else None,
+    )
+    return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
+            "decision": d["decision"], "model_version": d["model_version"]}

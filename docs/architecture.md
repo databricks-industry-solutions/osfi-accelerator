@@ -83,12 +83,13 @@ by `model_key`.
 | `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
 | `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
 | `rule_candidates` | propose rules | proposal | Agent-proposed rules awaiting review |
-| `signoff_decisions` | sign-off workflow | decision | Owner / reviewer / approver decisions (audit; never purged) |
+| `signoff_decisions` | app (sign-off form, as the user) | decision | Reviewer / approver decisions, append only (audit; never purged) |
+| `retired_models` | refresh / scope removal | retired model | Last inventory row, versions and lineage of each model that left scope (E-23 3.6; never purged) |
 | `guideline_catalog` | load guidelines | guideline | The catalog from `guidelines/MANIFEST.md`: title, regulator, jurisdiction, dates, status, supersedes, source, loaded |
 | `guideline_elements`, `guideline_sections` | load guidelines | element, section | The parsed corpus: text, page, bounding box and rendered page image per element (keyed by `guideline`) |
 | `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
-| `mrm_scorecard` (view) | setup | model | Gap count, worst severity, dimensions |
+| `mrm_scorecard` (view) | setup | model | Risk tier and materiality, gap count, worst severity, dimensions |
 | `signoff_status` (view) | setup | model × version | Sign-off state from the latest approver decision |
 | `prevalidation_latest` (view) | setup | model × version × guideline × requirement | Findings of the newest successful pre-validation run |
 
@@ -180,8 +181,8 @@ Rules proposed by the optional propose job, one row per proposal: `candidate_id`
 ### `signoff_decisions`
 
 One row per sign-off decision by a model owner, reviewer or approver (`approve` / `condition` /
-`reject`). It is written by the sign-off workflow, never by the harvester, and pruning never purges
-it. Columns are listed in [signoff.md](signoff.md).
+`reject`). The app writes it (append only, as the signed-in user, separation of duties enforced),
+never the harvester, and pruning never purges it. Columns are listed in [signoff.md](signoff.md).
 
 ### `signoff_status` (view)
 

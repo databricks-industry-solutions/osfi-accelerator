@@ -16,6 +16,34 @@ def model_purge_statements(catalog: str, registry_schema: str) -> list[str]:
     ]
 
 
+RETIRE_REASONS = ("left_scope", "scope_removed")
+
+
+def model_retire_statement(catalog: str, registry_schema: str) -> str:
+    """INSERT that archives one model into ``retired_models`` before it is purged (E-23 3.6).
+
+    Keeps the inventory row, the version history and the declared dependencies (lineage), so a
+    decommissioned model stays on record. Append only; ``retired_models`` is never purged. Bind
+    at execution: ``spark.sql(stmt, args={"model_key": key, "reason": "left_scope"})``.
+    """
+    r = f"{catalog}.{registry_schema}"
+    return (
+        f"INSERT INTO {r}.retired_models\n"
+        "SELECT i.model_key, i.registered_model_name, i.model_version, i.champion_version,\n"
+        "       i.model_type, i.owner, i.use_case, i.endpoint_name, i.registration_status,\n"
+        "       i.details:risk_tier::string AS risk_tier, CAST(i.details AS STRING) AS details,\n"
+        f"       (SELECT first(d.versions) FROM {r}.model_documentation d\n"
+        "         WHERE d.model_key = :model_key) AS versions,\n"
+        "       (SELECT to_json(collect_list(named_struct('edge_type', l.edge_type,\n"
+        "               'target', l.target, 'provenance', l.provenance)))\n"
+        f"          FROM {r}.lineage_edges l WHERE l.model_key = :model_key) AS lineage,\n"
+        "       i.harvested_at AS last_harvested_at, current_timestamp() AS retired_at,\n"
+        "       :reason AS reason\n"
+        f"FROM {r}.model_inventory i\n"
+        "WHERE i.model_key = :model_key"
+    )
+
+
 def scorecard_view_ddl(catalog: str, registry_schema: str) -> str:
     """Return CREATE OR REPLACE VIEW DDL for the MRM scorecard.
 
@@ -43,6 +71,8 @@ def scorecard_view_ddl(catalog: str, registry_schema: str) -> str:
         "    i.model_type,\n"
         "    i.registration_status,\n"
         "    i.endpoint_name,\n"
+        "    i.details:risk_tier::string AS risk_tier,\n"
+        "    i.details:materiality::string AS materiality,\n"
         "    coalesce(g.gap_count, 0) AS gap_count,\n"
         "    CASE g.sev_rank WHEN 3 THEN 'high' WHEN 2 THEN 'warn' WHEN 1 THEN 'info' END"
         " AS max_severity,\n"

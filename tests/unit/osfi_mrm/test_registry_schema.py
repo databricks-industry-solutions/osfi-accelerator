@@ -2,7 +2,7 @@ from osfi_mrm.registry.schema import registry_ddl
 
 TABLES = ["model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
           "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-          "prevalidation_runs", "prevalidation_findings"]
+          "prevalidation_runs", "prevalidation_findings", "retired_models"]
 
 
 def test_ddl_covers_registry_tables_in_order():

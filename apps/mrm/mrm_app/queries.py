@@ -14,13 +14,22 @@ def _t(table: str) -> str:
 
 SCORECARD = f"""
 SELECT s.model_key, s.`schema`, s.use_case, s.model_type, s.registration_status,
-       s.endpoint_name, s.gap_count, s.max_severity, s.dimensions,
+       s.endpoint_name, i.details:risk_tier::string AS risk_tier,
+       i.details:materiality::string AS materiality, s.gap_count, s.max_severity, s.dimensions,
        i.owner, i.model_version, i.champion_version, i.harvested_at
 FROM {_t('mrm_scorecard')} s
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = s.model_key
 ORDER BY CASE s.max_severity WHEN 'high' THEN 0 WHEN 'warn' THEN 1 WHEN 'info' THEN 2 ELSE 3 END,
          s.gap_count DESC, s.model_key
 LIMIT 5000
+"""
+
+RETIRED_MODELS = f"""
+SELECT model_key, registered_model_name, model_version, model_type, owner, use_case, risk_tier,
+       versions, lineage, last_harvested_at, retired_at, reason
+FROM {_t('retired_models')}
+ORDER BY retired_at DESC
+LIMIT 500
 """
 
 SIGNOFF_STATUS = f"""
@@ -103,7 +112,8 @@ LIMIT 500
 SIGNOFF_QUEUE = f"""
 SELECT st.model_key, st.model_version, st.signoff_state, st.decision, st.decided_by,
        st.decided_at, st.next_review_date, st.conditions, st.reviewer_decision,
-       st.reviewer_decided_at, i.use_case, i.owner, i.model_type, i.endpoint_name
+       st.reviewer_decided_at, i.use_case, i.owner, i.model_type, i.endpoint_name,
+       i.details:risk_tier::string AS risk_tier
 FROM {_t('signoff_status')} st
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = st.model_key
 ORDER BY CASE st.signoff_state WHEN 'review_due' THEN 0 WHEN 'pending' THEN 1
@@ -191,6 +201,28 @@ SELECT guideline, element_id, element_type, content, page_id, x1, y1, x2, y2, im
 FROM {_t('guideline_elements')}
 WHERE guideline = :guideline AND element_id = CAST(:element_id AS INT)
 LIMIT 1
+"""
+
+# --- the one write: append a sign-off decision (see mrm_app.signoff) -----------------------
+WHOAMI = "SELECT current_user() AS user"
+
+RULE_PACK_VERSIONS = f"""
+SELECT DISTINCT pack, pack_version
+FROM {_t('rule_catalog')}
+ORDER BY pack
+"""
+
+# decided_by and decided_at come from the warehouse (the statement runs as the signed-in user).
+INSERT_SIGNOFF = f"""
+INSERT INTO {_t('signoff_decisions')}
+  (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
+   conditions, approved_uses, limitations, risk_rating, evidence_pack_uri, findings_snapshot,
+   rule_pack_version, next_review_date)
+SELECT :decision_id, :model_key, :model_version, :role, :decision, current_user(),
+       current_timestamp(), :rationale,
+       from_json(:conditions, 'ARRAY<STRING>'), from_json(:approved_uses, 'ARRAY<STRING>'),
+       from_json(:limitations, 'ARRAY<STRING>'), :risk_rating, :evidence_pack_uri,
+       :findings_snapshot, :rule_pack_version, CAST(:next_review_date AS DATE)
 """
 
 ALL = {

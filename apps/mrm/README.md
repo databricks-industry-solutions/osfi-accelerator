@@ -5,10 +5,10 @@ A small Flask app over the accelerator's registry tables. The bundle deploys it 
 
 | Page | What it shows |
 |---|---|
-| Overview | Key figures and the model inventory, with worst gap severity and sign-off state |
-| Model | One model's evidence pack: inventory, sign-off, findings, lineage, monitoring. Print it to PDF |
+| Overview | Key figures and the model inventory, with risk tier, worst gap severity and sign-off state; retired models |
+| Model | One model's evidence pack: inventory, sign-off, findings, lineage, monitoring. Print it to PDF. Reviewers and approvers record decisions here |
 | Coverage | Rule packs by guideline and requirement, models failing each rule, agent-proposed rule candidates |
-| Sign-off | The sign-off queue by state. Read-only |
+| Sign-off | The sign-off queue by state |
 | Ask MRM | Genie over the registry tables |
 
 The REST API is under `/api`. Swagger UI is at `/swagger`.
@@ -20,7 +20,11 @@ Every request runs **on behalf of the signed-in user**. Databricks Apps forwards
 viewer needs `CAN_USE` on the SQL warehouse, `USE CATALOG` / `USE SCHEMA` / `SELECT` on the registry
 schema, and `CAN_RUN` on the Genie space. A request without a forwarded token is rejected.
 
-The app never writes to the registry. Sign-off decisions are recorded by a separate workflow.
+The app reads only, with one exception: **Record a decision** on the Model page appends a row to
+`signoff_decisions` (`POST /api/signoff/decisions`), as the signed-in user. Unity Catalog grants
+decide who can write (grant `MODIFY` on that table to the review and approval groups), and the app
+enforces separation of duties. See [docs/signoff.md](../../docs/signoff.md). The app never writes
+to source models, experiments or endpoints.
 
 ## Configuration
 

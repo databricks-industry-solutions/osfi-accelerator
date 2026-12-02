@@ -30,6 +30,10 @@ every other piece of material derives its claims from it, so the story stays con
 boardroom to the notebook. A Databricks account team can help deliver each of the following, in the
 sequence that moves an institution from awareness to a working deployment:
 
+A two-page **solution brief** for customers summarizes the accelerator against E-23:
+[docs/solution-brief.pdf](docs/solution-brief.pdf) (source: [docs/solution-brief.html](docs/solution-brief.html);
+re-render with `scripts/render_brief.sh`).
+
 1. **Blog — awareness, for everyone.** A short, public explainer of how Databricks helps federally
    regulated institutions govern model risk under E-23. It sets the context for a broad audience and
    opens the conversation.
@@ -63,7 +67,8 @@ aligned to them.
 | Rule packs | Deterministic evidence rules as YAML, one pack per guideline; the `osfi_e23` pack uses E-23's own principle numbers. See [docs/rule-packs.md](docs/rule-packs.md) |
 | Agent-to-rule path (optional) | A job that reads a guideline section by section and proposes rules in the same format; a person reviews and promotes them |
 | Agentic pre-validation | A planner and parallel domain specialists assess each model's documentation and evidence against a guideline, requirement by requirement, with every verdict cited to the guideline text. Runs on demand in the app or as a job. Advisory. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
-| Sign-off record | `signoff_decisions` table and `signoff_status` view for owner / reviewer / approver decisions (approve, condition, reject). See [docs/signoff.md](docs/signoff.md) |
+| Sign-off record | Reviewers and approvers record decisions (approve, condition, reject) from the app, as themselves, with separation of duties enforced. Stored append-only in `signoff_decisions`, with the open findings at decision time; `signoff_status` view and a sign-off queue. See [docs/signoff.md](docs/signoff.md) |
+| Decommission record | A model that leaves scope is archived into `retired_models` (last inventory row, version history, declared dependencies) before it is purged; shown on the app's Overview |
 | MRM app | Flask Databricks App, on behalf of the signed-in user. **Model** is a printable evidence pack in MRM document order (descriptions, version history, notebook, parameters, metrics, signature, lineage, findings, sign-off), with per-section guidance and on-demand pre-validation against any loaded guideline, every citation highlighted on its page. Also Overview, Coverage, Sign-off, Guidelines and Ask (Genie) tabs |
 | Guideline catalog | `guidelines/MANIFEST.md`: 20 MRM and AI-risk guidelines across 10 jurisdictions or frameworks, with editions, status and sources, parsed into a searchable corpus |
 | Genie and Genie Code | A Genie space seeded with instructions, example SQL, joins and benchmarks; two Genie Code skills (`genie-code/`) to scaffold MRM documentation and close a model's gaps |
@@ -179,7 +184,9 @@ evidence against it (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred
 the app's Model page, and never become gap findings. See
 [docs/agentic-evaluation.md](docs/agentic-evaluation.md).
 
-Sign-off decisions go in `signoff_decisions`. The app's Sign-off tab is read-only in this version.
+Reviewers and approvers record sign-off decisions from a model's page in the app (**Record a
+decision**). Grant `MODIFY` on `signoff_decisions` to the review and approval groups only. Once
+decisions are flowing, set the two proposed approval rules in the pack to `active`.
 See [docs/rule-packs.md](docs/rule-packs.md) and [docs/signoff.md](docs/signoff.md).
 
 ## Bring your own models

@@ -1,0 +1,155 @@
+"""The sign-off write path: validation, separation of duties, append-only insert."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+
+import pytest
+from mrm_app import signoff
+
+from tests.unit.app.fakes import OBO, FakeExecutor, make_app
+
+TODAY = dt.date(2026, 12, 2)
+INV = [{"model_key": "cat.s.credit", "model_version": "3", "owner": "dev@example.com",
+        "details": '{"risk_tier":"tier_1"}'}]
+FINDINGS = [{"severity": "warn", "dimension": "monitoring", "rule_id": "e23.monitoring.snapshots"}]
+PACKS = [{"pack": "osfi_e23", "pack_version": "1.0.0"}]
+REVIEW = {"role": "reviewer", "model_version": "3", "decision": "approve",
+          "decided_by": "reviewer@example.com"}
+
+
+def body(**over):
+    b = {"model_key": "cat.s.credit", "model_version": "3", "role": "reviewer",
+         "decision": "approve", "rationale": "Evidence complete for intended use."}
+    b.update(over)
+    return b
+
+
+def approval(**over):
+    return body(role="approver", approved_uses=["Retail credit adjudication"],
+                next_review_date="2027-12-01", **over)
+
+
+def responses(me="reviewer@example.com", history=None, inv=INV):
+    return {"MODEL_INVENTORY": inv, "WHOAMI": [{"user": me}],
+            "MODEL_SIGNOFFS": history if history is not None else [],
+            "MODEL_FINDINGS": FINDINGS, "RULE_PACK_VERSIONS": PACKS, "INSERT_SIGNOFF": []}
+
+
+def post(payload, resp):
+    ex = FakeExecutor(resp)
+    c = make_app(ex).test_client()
+    return c.post("/api/signoff/decisions", json=payload, headers=OBO), ex
+
+
+def inserted(ex):
+    rows = [p for n, p in ex.calls if n == "INSERT_SIGNOFF"]
+    return rows[0] if rows else None
+
+
+# --- validation (pure) ----------------------------------------------------------------------
+
+@pytest.mark.parametrize("over,msg", [
+    ({"role": "owner"}, "role"),
+    ({"decision": "maybe"}, "decision"),
+    ({"rationale": "  "}, "rationale"),
+    ({"decision": "condition"}, "condition"),
+    ({"next_review_date": "2026-12-01"}, "future"),
+    ({"next_review_date": "soon"}, "YYYY-MM-DD"),
+    ({"evidence_pack_uri": "s3://bucket/x"}, "evidence_pack_uri"),
+    ({"conditions": ["x" * 501], "decision": "condition"}, "at most"),
+])
+def test_validate_rejects(over, msg):
+    with pytest.raises(signoff.SignoffError, match=msg):
+        signoff.validate(body(**over), TODAY)
+
+
+def test_approval_needs_uses_and_review_date():
+    with pytest.raises(signoff.SignoffError, match="approved uses"):
+        signoff.validate(body(role="approver"), TODAY)
+    with pytest.raises(signoff.SignoffError, match="next review date"):
+        signoff.validate(body(role="approver", approved_uses=["x"]), TODAY)
+    assert signoff.validate(body(role="approver", decision="reject"), TODAY)["decision"] == "reject"
+
+
+def test_lists_accept_newline_text():
+    d = signoff.validate(body(decision="condition", conditions="Monthly drift check\n\nCap at $50k"),
+                         TODAY)
+    assert d["conditions"] == ["Monthly drift check", "Cap at $50k"]
+
+
+# --- the endpoint ---------------------------------------------------------------------------
+
+def test_reviewer_decision_is_inserted_as_the_user():
+    r, ex = post(body(), responses())
+    assert r.status_code == 201, r.get_json()
+    out = r.get_json()
+    assert out["decided_by"] == "reviewer@example.com" and out["role"] == "reviewer"
+    row = inserted(ex)
+    assert row["decision_id"] == out["decision_id"]
+    assert json.loads(row["findings_snapshot"]) == FINDINGS
+    assert row["rule_pack_version"] == "osfi_e23@1.0.0"
+    assert row["catalog"] == "cat" and row["schema"] == "reg"
+    assert "decided_by" not in row  # comes from current_user() in SQL, never the request
+
+
+def test_owner_cannot_review_own_model():
+    r, ex = post(body(), responses(me="DEV@example.com"))
+    assert r.status_code == 403 and "owner" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_approval_needs_a_prior_review():
+    r, ex = post(approval(), responses(me="approver@example.com"))
+    assert r.status_code == 409 and inserted(ex) is None
+    r, _ = post(approval(), responses(me="approver@example.com",
+                                      history=[{**REVIEW, "decision": "reject"}]))
+    assert r.status_code == 409
+
+
+def test_reviewer_cannot_also_approve():
+    r, ex = post(approval(), responses(me="reviewer@example.com", history=[REVIEW]))
+    assert r.status_code == 403 and "reviewer" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_approval_defaults_risk_rating_to_the_risk_tier():
+    r, ex = post(approval(), responses(me="approver@example.com", history=[REVIEW]))
+    assert r.status_code == 201, r.get_json()
+    row = inserted(ex)
+    assert row["risk_rating"] == "tier_1" and row["next_review_date"] == "2027-12-01"
+    assert json.loads(row["approved_uses"]) == ["Retail credit adjudication"]
+
+
+def test_reject_needs_no_prior_review():
+    r, ex = post(body(role="approver", decision="reject"), responses(me="approver@example.com"))
+    assert r.status_code == 201 and inserted(ex)["decision"] == "reject"
+
+
+def test_stale_version_is_a_conflict():
+    r, ex = post(body(model_version="2"), responses())
+    assert r.status_code == 409 and inserted(ex) is None
+
+
+def test_unknown_model_is_404():
+    r, _ = post(body(), responses(inv=[]))
+    assert r.status_code == 404
+
+
+def test_insert_is_append_only_sql():
+    from mrm_app import queries
+
+    sql = queries.INSERT_SIGNOFF.upper()
+    assert sql.lstrip().startswith("INSERT INTO") and "CURRENT_USER()" in sql
+    for verb in ("UPDATE ", "DELETE ", "MERGE "):
+        assert verb not in sql
+    for name, stmt in queries.ALL.items():
+        if name != "INSERT_SIGNOFF":
+            assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
+
+
+def test_requires_token():
+    ex = FakeExecutor(responses())
+    r = make_app(ex).test_client().post("/api/signoff/decisions", json=body())
+    assert r.status_code == 401 and ex.calls == []

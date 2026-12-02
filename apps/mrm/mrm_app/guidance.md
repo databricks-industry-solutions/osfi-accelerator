@@ -129,7 +129,8 @@ Attach a monitor to the model's inference table, or list monitored tables in the
 The decisions recorded for this model by its owner, reviewer and approver: approve, approve with
 conditions, or reject, with the conditions, approved uses, limitations and next review date.
 
-Decisions are written to `signoff_decisions` by the sign-off workflow.
+Reviewers and approvers record decisions below (**Record a decision**). Each one is appended to
+`signoff_decisions` as the signed-in user, with the open findings at that moment.
 
 ## prevalidation | Agentic pre-validation
 
