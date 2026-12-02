@@ -124,8 +124,11 @@ def test_app_resource_is_bundle_wired():
     assert env["DATABRICKS_WAREHOUSE_ID"]["value_from"] == "sql-warehouse"
     assert "DATABRICKS_GENIE_SPACE_ID" not in env
     assert [r["name"] for r in app["resources"]] == ["sql-warehouse"]
-    # On-behalf-of-user: SQL for the registry reads, Genie for Ask MRM.
-    assert app["user_api_scopes"] == ["sql", "dashboards.genie"]
+    assert env["MRM_LLM_ENDPOINT"]["value"] == "${var.llm_endpoint}"
+    # On-behalf-of-user: SQL for registry reads, Genie for Ask MRM, serving for on-demand
+    # pre-validation, files for guideline page images (citation highlighting).
+    assert app["user_api_scopes"] == ["sql", "dashboards.genie", "serving.serving-endpoints",
+                                      "files.files"]
 
 
 def test_setup_passes_app_principal():

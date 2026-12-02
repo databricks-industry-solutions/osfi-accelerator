@@ -6,13 +6,17 @@ resources:
       source_code_path: ../apps/mrm
       lifecycle:
         started: true
-      # Every read runs on behalf of the signed-in user: the app forwards the user's token
+      # Everything runs on behalf of the signed-in user: the app forwards the user's token
       # (X-Forwarded-Access-Token) with these scopes:
-      #   sql              - registry queries on the SQL warehouse
-      #   dashboards.genie - the Ask MRM tab (Genie)
+      #   sql                       - registry and guideline-corpus queries on the SQL warehouse
+      #   dashboards.genie          - the Ask MRM tab (Genie)
+      #   serving.serving-endpoints - on-demand pre-validation (foundation-model calls)
+      #   files.files               - guideline page images for citation highlighting (volume)
       user_api_scopes:
         - sql
         - dashboards.genie
+        - serving.serving-endpoints
+        - files.files
       config:
         # Databricks Apps sets DATABRICKS_APP_PORT and expands it in the command.
         command:
@@ -25,7 +29,7 @@ resources:
           - --threads
           - "8"
           - --timeout
-          - "120"
+          - "600"
         env:
           - name: DATABRICKS_WAREHOUSE_ID
             value_from: sql-warehouse
@@ -33,6 +37,8 @@ resources:
             value: ${var.catalog}
           - name: MRM_REGISTRY_SCHEMA
             value: ${var.registry_schema}
+          - name: MRM_LLM_ENDPOINT
+            value: ${var.llm_endpoint}
       resources:
         - name: sql-warehouse
           sql_warehouse:

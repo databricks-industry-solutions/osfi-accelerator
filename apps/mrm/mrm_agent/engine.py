@@ -11,7 +11,9 @@
 4. **Summarize.** An editor call writes the scope, point of view and confidence notes from the
    specialists' notes and the verdict counts only.
 
-Model calls go through one injected function, ``complete(messages) -> str``.
+Model calls go through one injected function, ``complete(messages) -> str``. Progress is
+reported through an optional ``on_event(dict)`` callback (called from worker threads): ``plan``,
+``domain_started``, ``domain_finished``, ``summarizing`` and ``finished``.
 """
 
 from __future__ import annotations
@@ -22,8 +24,8 @@ from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
-from osfi_mrm.prevalidation import domains
-from osfi_mrm.prevalidation.submission import digest
+from mrm_agent import domains
+from mrm_agent.submission import digest
 
 Complete = Callable[[list[dict]], str]
 _ALIASES = {"over-indexed": "over_indexed", "overindexed": "over_indexed", "n/a": "not_applicable",
@@ -124,9 +126,17 @@ def _assess(complete: Complete, domain: str, guideline: str, submission_json: st
 
 def run_prevalidation(complete: Complete, *, guideline: str, toc: list[dict],
                       read_section: Callable[[int], list[dict]], submission: dict,
-                      max_sections_per_domain: int = 8, max_workers: int = 4) -> dict:
+                      max_sections_per_domain: int = 8, max_workers: int = 4,
+                      on_event: Callable[[dict], None] | None = None) -> dict:
     """Assess one model submission against one guideline. Never raises for model-output problems;
     the result's ``status`` is ``succeeded`` or ``failed`` with an ``error``."""
+    def emit(event: dict) -> None:
+        if on_event is not None:
+            try:
+                on_event(event)
+            except Exception:  # noqa: BLE001, S110 — a broken listener must not stop the run
+                pass
+
     toc = [{"section_id": int(s["section_id"]), "section_title": s.get("section_title") or ""}
            for s in toc if s.get("section_id") is not None]
     if not toc:
@@ -135,13 +145,25 @@ def run_prevalidation(complete: Complete, *, guideline: str, toc: list[dict],
     roster, fairness_sensitive = plan(complete, guideline, toc, submission,
                                       max_sections_per_domain)
     if not roster:
+        emit({"type": "finished", "status": "failed"})
         return {"status": "failed", "error": "the planner assigned no sections", "findings": [],
                 "domains": [], "plan": {}}
+    emit({"type": "plan", "fairness_sensitive": fairness_sensitive,
+          "domains": [{"id": d, "label": domains.DOMAIN_LABEL[d], "sections": roster[d]}
+                      for d in roster]})
     titles = {s["section_id"]: s["section_title"] for s in toc}
     texts = {sid: read_section(sid) for sid in sorted({s for v in roster.values() for s in v})}
     sub_json = json.dumps(submission, default=str)
 
     def work(domain: str) -> dict:
+        emit({"type": "domain_started", "domain": domain})
+        result = _work(domain)
+        emit({"type": "domain_finished", "domain": domain,
+              "counts": dict(Counter(f["verdict"] for f in result["findings"])),
+              "caveats": result["caveats"]})
+        return result
+
+    def _work(domain: str) -> dict:
         sections = [{"section_id": s, "section_title": titles[s], "elements": texts[s]}
                     for s in roster[domain] if texts.get(s)]
         if not sections:
@@ -159,6 +181,7 @@ def run_prevalidation(complete: Complete, *, guideline: str, toc: list[dict],
     findings = [f for r in results for f in r["findings"]]
     counts = dict(Counter(f["verdict"] for f in findings))
     notes = {r["domain"]: {"pov_note": r["pov_note"], "caveats": r["caveats"]} for r in results}
+    emit({"type": "summarizing"})
     try:
         summary = extract_json(complete([
             {"role": "system", "content": domains.editor_system_prompt()},
@@ -168,6 +191,7 @@ def run_prevalidation(complete: Complete, *, guideline: str, toc: list[dict],
         ]))
     except Exception:  # noqa: BLE001
         summary = {}
+    emit({"type": "finished", "status": "succeeded", "counts": counts})
     return {
         "status": "succeeded", "error": None, "domains": list(roster), "plan": roster,
         "fairness_sensitive": fairness_sensitive, "findings": findings, "counts": counts,

@@ -16,14 +16,16 @@ flowchart LR
 
   subgraph CORPUS["Guideline corpus (optional)"]
     direction TB
+    G0["guidelines/MANIFEST.md<br/>catalog: 20 guidelines,<br/>editions + status"]
     G1["guidelines volume<br/>regulation PDFs"]
-    G2["mrm_load_guidelines<br/>ai_parse_document →<br/>elements + sections + UC functions"]
+    G2["mrm_load_guidelines<br/>ai_parse_document →<br/>elements + bbox + page images,<br/>sections, UC functions"]
+    G0 --> G2
     G1 --> G2
   end
 
-  subgraph AGENT["Agentic pre-validation (optional, advisory)"]
+  subgraph AGENT["Agentic pre-validation (mrm_agent: app on demand + job; advisory)"]
     direction TB
-    A1["Submission<br/>evidence + descriptions, run,<br/>notebook markdown"]
+    A1["Submission<br/>evidence + model_documentation"]
     A2["Planner → domain specialists<br/>(parallel) → grounding → editor"]
     A1 --> A2
   end
@@ -48,7 +50,7 @@ flowchart LR
 
   subgraph REG["Registry schema (Unity Catalog)"]
     direction TB
-    T1["model_inventory<br/>lineage_edges<br/>monitoring_snapshots<br/>harvest_scopes"]
+    T1["model_inventory, model_documentation<br/>lineage_edges, monitoring_snapshots<br/>harvest_scopes"]
     T2["gap_findings<br/>rule_catalog"]
     T4["signoff_decisions<br/>(owner / reviewer / approver)"]
     T5["prevalidation_runs<br/>prevalidation_findings"]
@@ -61,9 +63,10 @@ flowchart LR
 
   subgraph OUT["Consumption (on behalf of the user)"]
     direction TB
-    O1["MRM app<br/>Overview / Model / Coverage /<br/>Sign-off / Ask"]
+    O1["MRM app<br/>Overview / Model (evidence pack,<br/>on-demand pre-validation, citations) /<br/>Coverage / Sign-off / Guidelines / Ask"]
     O2["Genie space"]
     O3["MRM assistant agent<br/>(optional)"]
+    O4["Genie Code skills<br/>scaffold docs / close gaps"]
   end
 
   SRC --> R1
@@ -82,6 +85,7 @@ flowchart LR
   T3 --> O2
   O2 -. embedded .-> O1
   T3 --> O3
+  G2 --> O4
 
   subgraph JOBS["Job lifecycle"]
     direction LR

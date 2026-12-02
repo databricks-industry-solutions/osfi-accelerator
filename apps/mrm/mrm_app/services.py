@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 
-from mrm_app import queries
+from mrm_agent.submission import decode_documentation
+
+from mrm_app import guidance, queries
 from mrm_app.sql import StatementError
 
 logger = logging.getLogger("mrm_app")
@@ -29,6 +31,13 @@ class RegistryReader:
             if e.missing_object:
                 return [], False
             raise
+
+    # Public names for the request-scoped helpers (used by the pre-validation stream).
+    def run(self, statement: str, **params) -> list[dict]:
+        return self._run(statement, **params)
+
+    def optional(self, statement: str, **params) -> tuple[list[dict], bool]:
+        return self._optional(statement, **params)
 
     # --- overview --------------------------------------------------------------------------
     def overview(self) -> dict:
@@ -62,8 +71,12 @@ class RegistryReader:
         runs, pv_available = self._optional(queries.MODEL_PREVALIDATION_RUNS, model_key=model_key)
         pv_findings, _ = (self._optional(queries.MODEL_PREVALIDATION_FINDINGS, model_key=model_key)
                           if pv_available else ([], False))
+        docs, docs_available = self._optional(queries.MODEL_DOCUMENTATION, model_key=model_key)
         return {
             "inventory": inv[0],
+            "documentation": decode_documentation(docs[0]) if docs else None,
+            "documentation_available": docs_available,
+            "guidance": guidance.sections(),
             "lineage": self._run(queries.MODEL_LINEAGE, model_key=model_key),
             "monitoring": self._run(queries.MODEL_MONITORING, model_key=model_key),
             "findings": self._run(queries.MODEL_FINDINGS, model_key=model_key),
@@ -84,6 +97,16 @@ class RegistryReader:
     def rule_candidates(self) -> dict:
         rows, available = self._optional(queries.RULE_CANDIDATES)
         return {"available": available, "candidates": rows}
+
+    # --- guidelines ----------------------------------------------------------------------
+    def guidelines(self) -> dict:
+        rows, available = self._optional(queries.GUIDELINE_CATALOG)
+        return {"available": available, "guidelines": rows}
+
+    def guideline_element(self, guideline: str, element_id: int) -> dict | None:
+        rows, _ = self._optional(queries.GUIDELINE_ELEMENT, guideline=guideline,
+                                 element_id=element_id)
+        return rows[0] if rows else None
 
     # --- sign-off --------------------------------------------------------------------------
     def signoff_queue(self, state: str | None = None) -> dict:

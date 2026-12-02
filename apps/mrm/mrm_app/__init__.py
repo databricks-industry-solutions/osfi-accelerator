@@ -30,7 +30,8 @@ def _configure_logging() -> None:
     logger.propagate = False
 
 
-def create_app(settings: Settings | None = None, client_factory=None, executor_factory=None):
+def create_app(settings: Settings | None = None, client_factory=None, executor_factory=None,
+               complete_factory=None):
     """Application factory. The factories are injectable so tests run without a workspace."""
     _configure_logging()
     app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -40,6 +41,9 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
         lambda client, s: SqlExecutor(client, s.warehouse_id)
     )
     app.config["MRM_SPACE_RESOLVER"] = SpaceResolver()
+    if complete_factory is None:
+        from mrm_app.prevalidate import serving_complete as complete_factory
+    app.config["MRM_COMPLETE_FACTORY"] = complete_factory
 
     @app.route("/")
     def _index():
@@ -52,13 +56,23 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
         description="Model inventory, evidence, rule-pack findings and sign-off status",
         doc="/swagger",
     )
-    from mrm_app.routes import ask_ns, health_ns, registry_ns, rules_ns, signoff_ns
+    from mrm_app.routes import (
+        ask_ns,
+        guidelines_ns,
+        health_ns,
+        prevalidate_ns,
+        registry_ns,
+        rules_ns,
+        signoff_ns,
+    )
 
     api.add_namespace(health_ns, path="/api/health")
     api.add_namespace(registry_ns, path="/api/registry")
     api.add_namespace(rules_ns, path="/api/rules")
     api.add_namespace(signoff_ns, path="/api/signoff")
     api.add_namespace(ask_ns, path="/api/ask")
+    api.add_namespace(guidelines_ns, path="/api/guidelines")
+    api.add_namespace(prevalidate_ns, path="/api/prevalidate")
 
     # Error bodies are generic on purpose: SDK and warehouse messages can carry hosts, ids or
     # object names, so the detail is logged server side only.

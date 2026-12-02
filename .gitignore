@@ -91,3 +91,6 @@ mlruns/
 
 # Accelerator build and test outputs ----------------------------------
 .envrc
+
+# Guideline PDFs are downloaded from their sources, not committed (see guidelines/MANIFEST.md).
+guidelines/pdfs/*.pdf

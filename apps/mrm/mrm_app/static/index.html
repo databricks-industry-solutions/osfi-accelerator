@@ -19,6 +19,7 @@
       <a href="#/" data-route="overview">Overview</a>
       <a href="#/coverage" data-route="coverage">Coverage</a>
       <a href="#/signoff" data-route="signoff">Sign-off</a>
+      <a href="#/guidelines" data-route="guidelines">Guidelines</a>
       <a href="#/ask" data-route="ask">Ask MRM</a>
     </nav>
     <div class="user">
@@ -35,6 +36,8 @@
 
   <main id="app" class="container" aria-live="polite"></main>
 
+  <!-- Markdown renderer for descriptions and notebook cells (the app escapes the source first). -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

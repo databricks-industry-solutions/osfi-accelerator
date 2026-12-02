@@ -21,7 +21,7 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     list[str]
         ``CREATE TABLE IF NOT EXISTS … USING DELTA`` strings in this order:
         ``model_inventory``, ``lineage_edges``, ``monitoring_snapshots``,
-        ``gap_findings``, ``harvest_scopes``, ``rule_catalog``, ``rule_candidates``,
+        ``gap_findings``, ``harvest_scopes``, ``model_documentation``, ``rule_catalog``, ``rule_candidates``,
         ``signoff_decisions``, ``prevalidation_runs``, ``prevalidation_findings``.
     """
     return [
@@ -77,6 +77,26 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
             f"CREATE TABLE IF NOT EXISTS {catalog}.{schema}.harvest_scopes"
             " (scope STRING, active BOOLEAN, added_at TIMESTAMP, added_by STRING) USING DELTA"
         ),
+        # One row per model: the evidence pack's narrative (descriptions, versions, run, notebook).
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.model_documentation (
+    model_key STRING,
+    model_version STRING,
+    model_description STRING,
+    version_description STRING,
+    run_description STRING,
+    model_tags STRING,
+    version_tags STRING,
+    versions STRING,
+    params STRING,
+    metrics STRING,
+    run_tags STRING,
+    notebook_path STRING,
+    artifacts STRING,
+    notebook STRING,
+    data_dependencies STRING,
+    errors STRING,
+    harvested_at TIMESTAMP
+) USING DELTA""",
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.rule_catalog (
     pack STRING,
     pack_version STRING,

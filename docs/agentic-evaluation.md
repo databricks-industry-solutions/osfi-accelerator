@@ -15,24 +15,46 @@ The agent never raises a gap finding and never changes a rule. Agents reach the 
 only through the agent-to-rule path ([rule-packs.md](rule-packs.md)): a proposed rule becomes a
 finding only after a person reviews it and adds it to a pack in Git.
 
-## 1. Load the guideline corpus
+## 1. Load the guideline catalog and corpus
 
-Upload guideline PDFs to `/Volumes/<catalog>/<registry_schema>/guidelines/raw/`. Name each file
-after its guideline, for example `CA_OSFI_E-23_Model-Risk-Management_2027.pdf`, then run:
+`guidelines/MANIFEST.md` is the **guideline catalog**. It lists 20 supervisory guidelines and AI-risk
+frameworks across Canada, the US, the UK, the EU, Singapore, Australia, Japan, Brazil, South Africa
+and NIST. Each entry has its regulator, jurisdiction, publication and effective dates, its status
+(current or superseded) and the edition it supersedes. The `guideline` column is the key used
+everywhere: the PDF file name, the rule packs, pre-validation results and the app's picker. Keep a
+superseded edition as its own entry, so a model can be compared across editions.
+
+PDFs are not committed. Download each one from its source and name it `<guideline>.pdf`. Then put
+it in the `guidelines` volume, or in `guidelines/pdfs/` before deploying, and run the load job:
 
 ```bash
-databricks fs cp <file>.pdf dbfs:/Volumes/<catalog>/<registry_schema>/guidelines/raw/
+databricks fs cp <guideline>.pdf dbfs:/Volumes/<catalog>/<registry_schema>/guidelines/raw/
 databricks bundle run mrm_load_guidelines --var catalog=<your_catalog>
 ```
 
-The job **OSFI MRM - load guidelines (optional)** (`notebooks/10_load_guidelines.py`) parses every
-PDF with `ai_parse_document` into `guideline_elements` and `guideline_sections`. It then creates
-the table functions `list_guidelines()`, `get_guideline_sections(guideline_name)` and
-`get_guideline_section(guideline_name, section)`. Both the pre-validation agent and the
-propose-rules job read the guideline through these functions. The corpus is rebuilt from the
-folder on every run.
+The job **OSFI MRM - load guidelines (optional)** (`notebooks/10_load_guidelines.py`) runs these
+steps:
+
+1. Loads the catalog into `guideline_catalog`, marking which entries have a loaded PDF.
+2. Parses each **new or changed** PDF with `ai_parse_document`. Every element is stored with its
+   page, its bounding box and a rendered image of its page. This is what powers citation
+   highlighting.
+3. Rebuilds the section index and the functions `list_guidelines()`,
+   `get_guideline_sections(guideline_name)` and `get_guideline_section(guideline_name, section)`.
+
+Re-run **setup** after the first load, so that the Genie space picks up `guideline_catalog`.
 
 ## 2. Pre-validate models
+
+There are two ways to run pre-validation. Both use the same agent code (`apps/mrm/mrm_agent`), so
+they produce the same verdicts.
+
+- **On demand, in the app.** Open a model and pick any loaded guideline. The picker groups
+  guidelines by jurisdiction, lists current editions first and marks superseded ones. Select
+  **Pre-validate** to watch each domain specialist start and finish, then read the grounded results.
+  This is the quick way to switch between regimes. On-demand results are shown and can be printed,
+  but they are not saved.
+- **As a job, for the estate.** This writes results to the registry:
 
 ```bash
 databricks bundle run mrm_prevalidate --var catalog=<your_catalog> \
@@ -42,13 +64,15 @@ databricks bundle run mrm_prevalidate --var catalog=<your_catalog> \
 Leave `model_keys` blank to assess every registered model in the registry. For each model,
 `notebooks/11_prevalidate.py` runs these steps:
 
-1. **Assemble the submission** (`osfi_mrm.prevalidation.submission`). It includes the registry
-   evidence (inventory row, lineage, monitoring snapshots, open rule findings, sign-off decisions)
-   and the documentation read from MLflow and the workspace:
+1. **Assemble the submission** (`mrm_agent.submission`). It includes the registry evidence
+   (inventory row, lineage, monitoring snapshots, open rule findings, sign-off decisions) and the
+   model's harvested documentation (`model_documentation`):
    - the registered-model and version descriptions and tags,
    - the training run's description (`mlflow.note.content`), parameters, metrics, tags and dataset
      inputs, and
-   - the markdown cells of the notebook that trained the model.
+   - the version history, flavors and signature, and
+   - the markdown cells of the training notebook, plus code cells' text outputs when the model was
+     trained by a job.
 
    Long fields are truncated so that the submission fits the model's context window.
 2. **Plan** (`osfi_mrm.prevalidation.engine.plan`). One model call maps the guideline's real table
@@ -83,30 +107,62 @@ specialist fails, its domain records a caveat and the run continues.
 
 ## 3. Read the results
 
-- **App.** The Model page has an **Agentic pre-validation** section, which is included in the
-  printed evidence pack. It shows the latest successful run (guideline, endpoint, verdict counts,
-  point of view and confidence note) and every requirement with its verdict, evidence, next step
-  and citations.
-- **SQL.** `prevalidation_latest` holds the findings of the newest successful run per model,
-  version and guideline. `prevalidation_runs` keeps every run, including failed runs and their
-  errors.
+- **App, Model page.** The page is the model's **evidence pack**, laid out in MRM document order:
+  1. Executive summary, model history and submission.
+  2. Developmental history.
+  3. The training notebook.
+  4. Artifacts, parameters, metrics, signature, data dependencies and lineage.
+  5. Inventory, rule findings, monitoring, sign-off and agentic pre-validation.
+
+  Each section carries guidance on what it should contain and how to fill it. The guidance lives in
+  one regime-neutral markdown file, `apps/mrm/mrm_app/guidance.md`. Every `element_id` citation
+  opens the cited passage together with its page image, with the passage highlighted.
+  **Evidence pack (print / PDF)** prints the whole page.
+- **App, Guidelines tab.** Shows the catalog: title, regulator, jurisdiction, dates, status, what
+  each entry supersedes, and whether it is loaded.
+- **SQL and Genie.** `prevalidation_latest` holds the findings of the newest successful job run per
+  model, version and guideline. `prevalidation_runs` keeps every run, including failed runs and
+  their errors. The Genie space is seeded with these tables, the grounding rules (verdicts are
+  advisory and are not findings) and example questions such as "compare verdict counts across
+  guidelines for a model".
 
 The output is advisory. It is not an independent model review, effective challenge, or a
 compliance determination. The model reads self-declared fields (descriptions, tags) as
 assertions.
 
-## Example: the credit PD sample
+## Example: the credit PD sample, before and after documentation
 
-In a test against the shipped E-23 PDF, the sample credit PD classifier was assessed on 58
-requirements across all six domains:
+The credit PD sample was pre-validated against E-23 (2027) twice. The first time, its descriptions
+were empty and its notebook had one line of markdown. The second time it was documented as a full
+MRM document: purpose, materiality, data, methodology, testing, limitations, explainability and
+monitoring, with the governed tags set. The evidence was otherwise the same.
 
-- 36 `missing`, 16 `strengthen`, 5 `deferred` and 1 `not_applicable`.
-- All 58 requirements kept a valid citation after grounding.
+| Verdicts | Thin documentation | Full documentation |
+|---|---|---|
+| `ready` | 0 | 21 |
+| `strengthen` | 16 | 29 |
+| `missing` | 36 | 4 |
+| `deferred` | 5 | 10 |
+| `not_applicable` | 1 | 2 |
 
-The many `missing` verdicts are expected. The sample's descriptions are empty and its notebook has
-one line of markdown. The agent pointed at exactly what E-23 Principle 3.2 and the model-design
-section expect a developer to write down: data representativeness, quality checks, cleansing,
-privacy, rationale and explainability.
+Every requirement in both runs kept a valid citation. The other three samples are deliberately
+left thin, so the contrast stays visible in the app. An on-demand run of the claims severity
+sample against US SR 26-2 finished in about 45 seconds over 4 domains, with all 27 requirements
+cited.
+
+## Genie Code skills
+
+`genie-code/` contains two skills that model developers can add to Genie Code (see
+`genie-code/README.md`):
+
+- **`mrm-notebook-scaffold`** lists the loaded guidelines and confirms one with the developer. It
+  then reads the guideline section by section and writes an MRM documentation notebook, with each
+  section cited by `element_id`. The scaffolded code logs exactly what the harvester, the rule
+  pack and the agent read.
+- **`mrm-model-gaps`** reads one model's rule findings, pre-validation verdicts and documentation,
+  and proposes the concrete change (a description, a tag or a logging call) that closes each one.
+
+Both are plain markdown, so an institution can edit them to fit its own documentation standards.
 
 ## Extending
 

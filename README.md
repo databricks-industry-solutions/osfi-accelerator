@@ -62,9 +62,11 @@ aligned to them.
 | Refresh job | Discovers models in scope, harvests their evidence, and prunes models that left scope |
 | Rule packs | Deterministic evidence rules as YAML, one pack per guideline; the `osfi_e23` pack uses E-23's own principle numbers. See [docs/rule-packs.md](docs/rule-packs.md) |
 | Agent-to-rule path (optional) | A job that reads a guideline section by section and proposes rules in the same format; a person reviews and promotes them |
-| Agentic pre-validation (optional) | Parses guideline PDFs, then a planner and parallel domain specialists assess each model's documentation and evidence requirement by requirement, with every verdict cited to the guideline. Advisory. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
+| Agentic pre-validation | A planner and parallel domain specialists assess each model's documentation and evidence against a guideline, requirement by requirement, with every verdict cited to the guideline text. Runs on demand in the app or as a job. Advisory. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
 | Sign-off record | `signoff_decisions` table and `signoff_status` view for owner / reviewer / approver decisions (approve, condition, reject). See [docs/signoff.md](docs/signoff.md) |
-| MRM app | Flask Databricks App, on behalf of the signed-in user: Overview, Model (printable evidence pack with rule findings and pre-validation), Coverage, Sign-off and Ask tabs |
+| MRM app | Flask Databricks App, on behalf of the signed-in user. **Model** is a printable evidence pack in MRM document order (descriptions, version history, notebook, parameters, metrics, signature, lineage, findings, sign-off), with per-section guidance and on-demand pre-validation against any loaded guideline, every citation highlighted on its page. Also Overview, Coverage, Sign-off, Guidelines and Ask (Genie) tabs |
+| Guideline catalog | `guidelines/MANIFEST.md`: 20 MRM and AI-risk guidelines across 10 jurisdictions or frameworks, with editions, status and sources, parsed into a searchable corpus |
+| Genie and Genie Code | A Genie space seeded with instructions, example SQL, joins and benchmarks; two Genie Code skills (`genie-code/`) to scaffold MRM documentation and close a model's gaps |
 | Genie space | Natural-language questions over the registry tables (created by the setup job) |
 | MRM assistant (optional) | A governance Q&A agent over Unity Catalog functions, evaluated with MLflow GenAI scorers |
 
@@ -162,7 +164,7 @@ databricks bundle run mrm_propose_rules --var catalog=<your_catalog>
 
 ## Agentic pre-validation (optional)
 
-Upload guideline PDFs to the `guidelines` volume, load them, then pre-validate:
+Download the guideline PDFs listed in `guidelines/MANIFEST.md`, upload them to the `guidelines` volume, and load them. Then pre-validate from a model's page in the app, or for the whole estate as a job:
 
 ```bash
 databricks fs cp CA_OSFI_E-23_Model-Risk-Management_2027.pdf \
@@ -241,10 +243,14 @@ resources/            Jobs (install, setup, sample models, refresh, validate, as
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, guideline corpus,
                       agentic pre-validation, refresh, teardown
-samples/              Four synthetic sample workloads
-apps/mrm/             Databricks App (Flask + a static single-page UI)
+samples/              Four synthetic sample workloads (credit PD is the fully documented E-23 example)
+guidelines/           Guideline catalog (MANIFEST.md); PDFs are downloaded, not committed
+genie-code/           Genie Code skills for model developers
+apps/mrm/             Databricks App (Flask + a static single-page UI) and mrm_agent, the
+                      pre-validation agent shared by the app and the jobs
 docs/                 Architecture and data model, E-23 mapping, rule packs, agentic evaluation,
-                      sign-off, bring-your-own-models, configuration
+                      sign-off, bring-your-own-models, configuration; docs/dev/ for development
+                      notes (including the feature diff against the field MRM prototype)
 tests/                Unit and bundle-contract tests
 ```
 
@@ -288,3 +294,5 @@ License identifiers below come from each package's published metadata.
 | Flask | BSD-3-Clause | Pallets |
 | flask-restx | BSD-3-Clause | python-restx Authors |
 | gunicorn | MIT | Benoit Chesneau and contributors |
+| Pillow | MIT-CMU | Jeffrey A. Clark and contributors |
+| marked (loaded from a CDN by the app) | MIT | Christopher Jeffrey and the Marked contributors |

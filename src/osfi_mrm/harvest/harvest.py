@@ -10,9 +10,16 @@ schema listing.
 from __future__ import annotations
 
 from osfi_mrm import tags
-from osfi_mrm.harvest import assemble, readers
+from osfi_mrm.harvest import assemble, documentation, readers
 from osfi_mrm.harvest.attribution import declared_monitored_tables
 
+# Governed MRM tags harvested into ``details`` (key -> fsi-mrm alias). Kept deliberately small:
+# each one is an input to a risk rating or a review trigger that E-23 (2.2, 3.4) names.
+GOVERNED_TAGS = {
+    "materiality": "model_materiality",
+    "complexity": "model_complexity",
+    "review_status": "model_review",
+}
 
 def _find_eval_metrics(client, experiment_id: str) -> dict[str, float] | None:
     """Search for a GenAI eval run in *experiment_id* and return its metrics.
@@ -69,14 +76,15 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
     catalog, schema = target["catalog"], target["schema"]
     mk = target_key(target)
 
-    registry = resources = serving = None
+    registry = resources = serving = mlmodel = None
     if target.get("registered_model_name"):
         name = target["registered_model_name"]
         registry = readers.read_registry(client, name, w=w)
         run_id = registry.get("run_id") or target.get("run_id")
         run = readers.read_run(client, run_id) if run_id else None
         if registry.get("model_id"):
-            resources = readers.read_resources(client, registry["model_id"])
+            mlmodel = readers.read_mlmodel(client, registry["model_id"])
+            resources = (mlmodel or {}).get("resources") or None
         serving = readers.read_serving(w, endpoints.get(name))
     else:
         run = readers.read_run(client, target["run_id"])
@@ -104,15 +112,23 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
         registry=registry, run=run, serving=serving, monitors=owned or None,
         functions=None, resources=resources, experiment_name=target.get("experiment_name"),
         model_key_override=mk, harvested_at=harvested_at,
-        risk_tier=(tags.first("risk_tier", ver_tags, reg_tags, run_tags)
-                   or tags.first("model_materiality", ver_tags, reg_tags, run_tags)),
+        risk_tier=tags.first("risk_tier", ver_tags, reg_tags, run_tags),
     )
+    # Governed MRM tags (see docs/bring-your-own-models.md); fsi-mrm's model_* names also resolve.
+    for key, alias in GOVERNED_TAGS.items():
+        value = tags.first(key, ver_tags, reg_tags, run_tags) or tags.first(
+            alias, ver_tags, reg_tags, run_tags)
+        if value:
+            inventory["details"][key] = value
     edges = assemble.build_lineage_edges(model_key=mk, run=run, resources=resources,
                                          registry_tags=reg_tags, harvested_at=harvested_at)
     snapshots = assemble.build_monitoring_snapshots(
         model_key=mk, monitors=_liveness(spark, owned), eval_metrics=eval_metrics,
         harvested_at=harvested_at)
-    return {"inventory": inventory, "edges": edges, "snapshots": snapshots}
+    doc = documentation.collect(client, w, model_key=mk, registry=registry, run=run,
+                                mlmodel=mlmodel, harvested_at=harvested_at)
+    return {"inventory": inventory, "edges": edges, "snapshots": snapshots,
+            "documentation": doc}
 
 
 def target_key(target: dict) -> str:

@@ -138,6 +138,61 @@ LIMIT 2000
 """
 
 
+MODEL_DOCUMENTATION = f"""
+SELECT model_key, model_version, model_description, version_description, run_description,
+       model_tags, version_tags, versions, params, metrics, run_tags, notebook_path, artifacts,
+       notebook, data_dependencies, errors, harvested_at
+FROM {_t('model_documentation')}
+WHERE model_key = :model_key
+"""
+
+# Submission evidence for an on-demand pre-validation (columns the agent reads).
+MODEL_FINDINGS_FOR_AGENT = f"""
+SELECT rule_id, requirement, severity, message
+FROM {_t('gap_findings')}
+WHERE model_key = :model_key
+"""
+
+# The guideline corpus is read from its tables (not through the get_guideline_* table functions)
+# so every reference stays an IDENTIFIER() with bound parameters.
+GUIDELINE_CATALOG = f"""
+SELECT c.guideline, c.title, c.regulator, c.jurisdiction, c.published, c.effective, c.status,
+       c.supersedes, c.source, c.loaded, c.updated_at,
+       count(s.section_id) AS n_sections, sum(s.n_elements) AS n_elements
+FROM {_t('guideline_catalog')} c
+LEFT JOIN {_t('guideline_sections')} s
+  ON s.guideline = c.guideline AND s.section_title IS NOT NULL
+GROUP BY c.guideline, c.title, c.regulator, c.jurisdiction, c.published, c.effective, c.status,
+         c.supersedes, c.source, c.loaded, c.updated_at
+ORDER BY c.jurisdiction, CASE c.status WHEN 'current' THEN 0 ELSE 1 END, c.guideline
+"""
+
+GUIDELINE_TOC = f"""
+SELECT section_id, section_title
+FROM {_t('guideline_sections')}
+WHERE guideline = :guideline AND section_title IS NOT NULL
+ORDER BY section_id
+"""
+
+GUIDELINE_TEXT = f"""
+SELECT s.section_id, g.element_id, g.content
+FROM {_t('guideline_elements')} g
+JOIN {_t('guideline_sections')} s
+  ON g.guideline = s.guideline
+ AND g.element_id BETWEEN s.first_element_id AND s.last_element_id
+WHERE s.guideline = :guideline
+  AND coalesce(g.element_type, '') NOT IN ('page_header', 'page_footer', 'page_number', 'figure')
+  AND g.content IS NOT NULL AND g.content != ''
+ORDER BY s.section_id, g.element_id
+"""
+
+GUIDELINE_ELEMENT = f"""
+SELECT guideline, element_id, element_type, content, page_id, x1, y1, x2, y2, image_uri
+FROM {_t('guideline_elements')}
+WHERE guideline = :guideline AND element_id = CAST(:element_id AS INT)
+LIMIT 1
+"""
+
 ALL = {
     name: value
     for name, value in dict(globals()).items()

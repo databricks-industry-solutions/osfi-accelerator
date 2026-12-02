@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_ENDPOINT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
+DEFAULT_LLM_ENDPOINT = "databricks-claude-sonnet-4-6"
 
 
 class SettingsError(RuntimeError):
@@ -30,6 +32,7 @@ class Settings:
     schema: str
     warehouse_id: str
     local_dev: bool = False
+    llm_endpoint: str = DEFAULT_LLM_ENDPOINT
 
     @property
     def registry(self) -> str:
@@ -48,4 +51,11 @@ class Settings:
             ),
             warehouse_id=warehouse,
             local_dev=(env.get("MRM_LOCAL_DEV") or "").strip() == "1",
+            llm_endpoint=_endpoint((env.get("MRM_LLM_ENDPOINT") or DEFAULT_LLM_ENDPOINT).strip()),
         )
+
+
+def _endpoint(value: str) -> str:
+    if not _ENDPOINT.fullmatch(value):
+        raise SettingsError(f"MRM_LLM_ENDPOINT is not a serving endpoint name: {value!r}")
+    return value

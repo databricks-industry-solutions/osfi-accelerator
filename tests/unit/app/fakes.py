@@ -62,13 +62,28 @@ class FakeSchemas:
         return NS(properties=self.props)
 
 
+class FakeFiles:
+    def __init__(self, blobs=None):
+        self.blobs, self.calls = blobs or {}, []
+
+    def download(self, path):
+        import io
+
+        self.calls.append(path)
+        if path not in self.blobs:
+            from databricks.sdk.errors import NotFound
+            raise NotFound("missing")
+        return NS(contents=io.BytesIO(self.blobs[path]))
+
+
 class FakeClient:
-    def __init__(self, genie=None, schemas=None):
+    def __init__(self, genie=None, schemas=None, files=None):
         self.genie = genie or FakeGenie()
         self.schemas = schemas or FakeSchemas({})
+        self.files = files or FakeFiles()
 
 
-def make_app(executor, client=None, settings=SETTINGS):
+def make_app(executor, client=None, settings=SETTINGS, complete=None):
     from mrm_app import create_app
 
     seen = []
@@ -77,8 +92,12 @@ def make_app(executor, client=None, settings=SETTINGS):
         seen.append(token)
         return client or FakeClient()
 
+    def complete_factory(c, endpoint):
+        seen.append(("endpoint", endpoint))
+        return complete or (lambda messages: "{}")
+
     app = create_app(settings=settings, client_factory=client_factory,
-                     executor_factory=lambda c, s: executor)
+                     executor_factory=lambda c, s: executor, complete_factory=complete_factory)
     app.testing = True
     app.config["SEEN_TOKENS"] = seen
     return app

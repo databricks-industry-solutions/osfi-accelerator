@@ -109,39 +109,224 @@
       <p class="info muted">Left: data inputs. Right: upstream models, endpoints and functions. Dashed = asserted by tag or resources.</p>`;
   }
 
-  const VERDICT_CLASS = { ready: 'ok', strengthen: 'warn', missing: 'high', over_indexed: 'info', deferred: 'muted', not_applicable: 'muted' };
-  const parseJson = (v) => { try { return typeof v === 'string' ? JSON.parse(v) : (v || {}); } catch (_) { return {}; } };
+  // ---------- markdown (notebook cells, descriptions, guidance) ----------
+  // Source is HTML-escaped before marked runs, so authored text can never inject markup; links
+  // are kept only for http(s) and in-page anchors.
+  function md(src) {
+    const safe = esc(src || '');
+    let html = window.marked && typeof window.marked.parse === 'function'
+      ? window.marked.parse(safe.replace(/&gt;/g, '>'), { mangle: false, headerIds: false })
+      : `<p>${safe.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>')}</p>`;
+    html = html.replace(/href="(?!https?:\/\/|#)[^"]*"/gi, 'href="#"');
+    return html;
+  }
 
-  function prevalidationSection(pv) {
-    const head = `<section class="block"><h2>Agentic pre-validation</h2><p class="info">An agent reads the guideline section by section and judges this model's documentation and evidence requirement by requirement. Advisory only: it is not a validation, and it raises no findings. Every verdict is checked against the guideline passage it cites.</p>`;
-    if (!pv.available) return `${head}<div class="note warn">Pre-validation tables are not set up yet. Re-run the setup job, then the pre-validate job.</div></section>`;
-    const runs = pv.runs || [];
-    if (!runs.length) return `${head}<div class="table-wrap"><div class="empty">Not pre-validated yet. Run the <strong>OSFI MRM - pre-validate</strong> job.</div></div></section>`;
-    const latestOk = runs.find((r) => r.status === 'succeeded');
-    let summary = '';
-    if (latestOk) {
-      const s = parseJson(latestOk.summary), c = parseJson(latestOk.verdict_counts);
-      const counts = Object.keys(VERDICT_CLASS).filter((k) => c[k]).map((k) => `${pill(k.replace('_', ' '), VERDICT_CLASS[k])} ${esc(c[k])}`).join(' &nbsp; ');
-      summary = `<div class="facts">
-          <div class="fact"><div class="k">Guideline</div><div class="v mono">${esc(latestOk.guideline)}</div></div>
-          <div class="fact"><div class="k">Assessed</div><div class="v">${when(latestOk.finished_at)} &middot; ${esc(latestOk.endpoint || '')}</div></div>
-          <div class="fact"><div class="k">Verdicts</div><div class="v">${counts || dash}</div></div>
-          <div class="fact"><div class="k">Domains</div><div class="v">${list(latestOk.domains)}</div></div>
+  // ---------- citations: element_id -> highlighted source page drawer ----------
+  function citeLinks(guideline, ids) {
+    if (!ids || !ids.length) return pill('uncited', 'warn');
+    return ids.map((id) => `<button type="button" class="cite" data-guideline="${esc(guideline)}" data-element="${esc(id)}" title="Open the cited passage">${esc(id)}</button>`).join(' ');
+  }
+  async function openCitation(guideline, elementId) {
+    document.querySelectorAll('.cite-drawer-overlay').forEach((o) => o.remove());
+    const q = `guideline=${encodeURIComponent(guideline)}&element_id=${encodeURIComponent(elementId)}`;
+    const overlay = document.createElement('div');
+    overlay.className = 'cite-drawer-overlay';
+    overlay.innerHTML = `
+      <aside class="cite-drawer" role="dialog" aria-modal="true" aria-label="Cited source">
+        <header class="cite-drawer-head">
+          <div><div class="cite-drawer-title">${esc(guideline)}</div>
+            <div class="cite-drawer-sub muted">Cited passage &middot; element ${esc(elementId)}</div></div>
+          <button class="cite-drawer-close" type="button" aria-label="Close" data-act="close">&times;</button>
+        </header>
+        <div class="cite-drawer-body">
+          <div class="cite-text muted"><span class="spinner"></span>Loading the passage&hellip;</div>
+          <img class="cite-img" alt="Guideline page with the cited passage highlighted" hidden>
         </div>
-        ${s.pov ? `<div class="note">${esc(s.pov)}</div>` : ''}
-        ${s.confidence ? `<p class="info muted">${esc(s.confidence)}</p>` : ''}`;
-    } else {
-      summary = `<div class="note warn">The latest run did not succeed: ${esc(runs[0].error || runs[0].status)}</div>`;
+      </aside>`;
+    const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    overlay.addEventListener('click', (e) => { if (e.target === overlay || (e.target.dataset && e.target.dataset.act === 'close')) close(); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(overlay);
+    requestAnimationFrame(() => overlay.classList.add('open'));
+    const text = overlay.querySelector('.cite-text');
+    const img = overlay.querySelector('.cite-img');
+    try {
+      const el = await api(`/api/guidelines/element?${q}`);
+      text.classList.remove('muted');
+      text.innerHTML = `<div class="muted">Page ${esc((el.page_id ?? 0) + 1)} &middot; ${esc(el.element_type || 'text')}</div><blockquote>${esc(el.content)}</blockquote>`;
+      if (el.has_image) {
+        img.onload = () => { img.hidden = false; };
+        img.onerror = () => { text.insertAdjacentHTML('beforeend', '<div class="note warn">The page image could not be loaded.</div>'); };
+        img.src = `/api/guidelines/citation?${q}`;
+      } else {
+        text.insertAdjacentHTML('beforeend', '<div class="note warn">No page image for this element. Re-run the load guidelines job.</div>');
+      }
+    } catch (e) {
+      text.innerHTML = `<div class="note error">${esc(e.message)}</div>`;
     }
-    const rows = table([
-      { label: 'Verdict', render: (r) => pill(String(r.verdict).replace('_', ' '), VERDICT_CLASS[r.verdict]) },
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button.cite');
+    if (b) { e.preventDefault(); openCitation(b.dataset.guideline, b.dataset.element); }
+  });
+
+  // ---------- pre-validation rendering (stored and on-demand) ----------
+  const VERDICT_CLASS = { ready: 'ok', strengthen: 'warn', missing: 'high', over_indexed: 'info', deferred: 'muted', not_applicable: 'muted' };
+  const VERDICT_ORDER = ['missing', 'strengthen', 'over_indexed', 'ready', 'deferred', 'not_applicable'];
+  const parseJson = (v) => { try { return typeof v === 'string' ? JSON.parse(v) : (v || {}); } catch (_) { return {}; } };
+  const verdictPill = (v) => pill(String(v || '').replace('_', ' '), VERDICT_CLASS[v]);
+  const countsHtml = (c) => VERDICT_ORDER.filter((k) => c && c[k]).map((k) => `${verdictPill(k)} ${esc(c[k])}`).join(' &nbsp; ') || dash;
+
+  function findingsTable(guideline, findings) {
+    const rows = (findings || []).slice().sort((a, b) => VERDICT_ORDER.indexOf(a.verdict) - VERDICT_ORDER.indexOf(b.verdict) || (a.section_id || 0) - (b.section_id || 0));
+    return table([
+      { label: 'Verdict', render: (r) => verdictPill(r.verdict) },
       { label: 'Requirement', render: (r) => `<span class="req-id">${esc(r.anchor || '')}</span> ${esc(r.requirement)}<div class="muted">${esc(r.section_title || '')}</div>` },
       { label: 'Domain', key: 'domain' },
       { label: 'Stage', key: 'stage' },
       { label: 'Evidence', render: (r) => `${esc(r.evidence)}${r.next_step ? `<div><strong>Next step:</strong> ${esc(r.next_step)}</div>` : ''}` },
-      { label: 'Cited', render: (r) => (r.cited ? `<span class="mono">${esc((r.element_ids || []).join(', '))}</span>` : pill('uncited', 'warn')) },
-    ], pv.findings, { empty: 'The latest run returned no requirements.' });
-    return `${head}${summary}${rows}</section>`;
+      { label: 'Cited', render: (r) => citeLinks(r.guideline || guideline, r.cited === false ? [] : r.element_ids) },
+    ], rows, { empty: 'No requirements were assessed.' });
+  }
+  function summaryHtml(summary, counts, meta) {
+    const s = parseJson(summary);
+    return `<div class="facts">
+        <div class="fact"><div class="k">Guideline</div><div class="v mono">${esc(meta.guideline)}</div></div>
+        <div class="fact"><div class="k">Assessed</div><div class="v">${meta.when ? when(meta.when) : 'just now'}${meta.endpoint ? ` &middot; ${esc(meta.endpoint)}` : ''}</div></div>
+        <div class="fact"><div class="k">Verdicts</div><div class="v">${countsHtml(parseJson(counts))}</div></div>
+        <div class="fact"><div class="k">Domains</div><div class="v">${list(meta.domains)}</div></div>
+      </div>
+      ${s.pov ? `<div class="note">${esc(s.pov)}</div>` : ''}
+      ${s.confidence ? `<p class="info muted">${esc(s.confidence)}</p>` : ''}`;
+  }
+  function storedPrevalidation(pv) {
+    if (!pv.available) return '<div class="note warn">Pre-validation tables are not set up yet. Re-run the setup job.</div>';
+    const runs = (pv.runs || []).filter((r) => r.status === 'succeeded');
+    if (!runs.length) return '<div class="table-wrap"><div class="empty">No stored results. Run one below, or run the pre-validate job to store results.</div></div>';
+    const seen = new Set();
+    return runs.filter((r) => (seen.has(r.guideline) ? false : seen.add(r.guideline))).map((r) => `
+      <h3>Stored result &middot; ${esc(r.guideline)}</h3>
+      ${summaryHtml(r.summary, r.verdict_counts, { guideline: r.guideline, when: r.finished_at, endpoint: r.endpoint, domains: r.domains })}
+      ${findingsTable(r.guideline, (pv.findings || []).filter((f) => f.guideline === r.guideline))}`).join('');
+  }
+
+  // ---------- on-demand pre-validation (guideline picker + live agents over SSE) ----------
+  let guidelinesCache = null;
+  async function loadGuidelines() {
+    if (!guidelinesCache) guidelinesCache = await api('/api/guidelines');
+    return guidelinesCache;
+  }
+  function pickerHtml(g) {
+    const loaded = (g.guidelines || []).filter((x) => x.loaded || x.n_sections > 0);
+    if (!g.available || !loaded.length) return '<div class="note warn">No guidelines are loaded. Run the <strong>load guidelines</strong> job, then reload this page.</div>';
+    const groups = {};
+    loaded.forEach((x) => { (groups[x.jurisdiction || 'Other'] = groups[x.jurisdiction || 'Other'] || []).push(x); });
+    const opts = Object.keys(groups).sort().map((j) => `<optgroup label="${esc(j)}">${groups[j].map((x) => `<option value="${esc(x.guideline)}">${esc(x.title || x.guideline)}${x.status === 'superseded' ? ' (superseded)' : ''}</option>`).join('')}</optgroup>`).join('');
+    return `<div class="toolbar no-print"><label class="muted" for="pvGuideline">Assess against</label>
+      <select id="pvGuideline">${opts}</select>
+      <button class="btn btn-primary" id="pvRun" type="button">Pre-validate</button></div>
+      <p class="info muted no-print">Runs as you, now. On-demand results are shown here and printed with the evidence pack, but are not stored; the pre-validate job stores results.</p>`;
+  }
+  function agentsHtml(agents) {
+    if (!agents.length) return '';
+    return `<div class="agent-panel" role="status">${agents.map((a) => `<span class="agent-chip state-${a.state}" title="${esc(a.label)}: ${esc(a.state)}"><span class="agent-dot"></span>${esc(a.label)}${a.counts ? ` <span class="muted">${esc(Object.values(a.counts).reduce((x, y) => x + y, 0))}</span>` : ''}</span>`).join('')}</div>`;
+  }
+  async function runPrevalidation(key) {
+    const guideline = document.getElementById('pvGuideline').value;
+    const out = document.getElementById('pvLive');
+    const btn = document.getElementById('pvRun');
+    btn.disabled = true;
+    const agents = [];
+    let step = 'Assembling the submission and reading the guideline&hellip;';
+    let result = null, error = null;
+    const draw = () => {
+      if (result) {
+        out.innerHTML = result.status === 'succeeded'
+          ? `<h3>On-demand result &middot; ${esc(guideline)}</h3>${summaryHtml(result.summary, result.counts, { guideline, domains: result.domains })}${findingsTable(guideline, result.findings)}`
+          : `<div class="note error">The pre-validation did not complete: ${esc(result.error || 'unknown error')}</div>`;
+      } else {
+        out.innerHTML = `${agentsHtml(agents)}<p class="muted"><span class="spinner"></span>${step}</p>${error ? `<div class="note error">${esc(error)}</div>` : ''}`;
+      }
+    };
+    const on = (type, ev) => {
+      if (type === 'plan') { (ev.domains || []).forEach((d) => agents.push({ id: d.id, label: d.label, state: 'queued' })); step = 'Domain specialists are assessing the submission&hellip;'; }
+      else if (type === 'domain_started') { const a = agents.find((x) => x.id === ev.domain); if (a) a.state = 'running'; }
+      else if (type === 'domain_finished') { const a = agents.find((x) => x.id === ev.domain); if (a) { a.state = 'done'; a.counts = ev.counts; } }
+      else if (type === 'summarizing') step = 'Consolidating the findings&hellip;';
+      else if (type === 'result') result = ev;
+      else if (type === 'error') error = ev.message;
+      draw();
+    };
+    draw();
+    try {
+      const res = await fetch(`/api/prevalidate/stream?model_key=${encodeURIComponent(key)}&guideline=${encodeURIComponent(guideline)}`, { headers: { Accept: 'text/event-stream' } });
+      if (!res.ok || !res.body) {
+        let msg = `Request failed (${res.status})`;
+        try { const j = await res.json(); if (j && j.message) msg = j.message; } catch (_) { /* not JSON */ }
+        throw new Error(msg);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');
+        let i;
+        while ((i = buf.indexOf('\n\n')) !== -1) {
+          const frame = buf.slice(0, i); buf = buf.slice(i + 2);
+          let type = 'message'; const data = [];
+          frame.split('\n').forEach((l) => { if (l.startsWith('event:')) type = l.slice(6).trim(); else if (l.startsWith('data:')) data.push(l.slice(5).replace(/^ /, '')); });
+          if (data.length) { try { on(type, JSON.parse(data.join('\n'))); } catch (_) { /* skip malformed frame */ } }
+        }
+      }
+      if (!result && !error) { error = 'The stream ended before a result arrived.'; draw(); }
+    } catch (e) { error = e.message; draw(); }
+    finally { btn.disabled = false; }
+  }
+
+  // ---------- evidence-pack sections ----------
+  function signatureSvg(sig) {
+    const cols = (part) => (Array.isArray(sig && sig[part]) ? sig[part] : []);
+    const ins = cols('inputs'), outs = cols('outputs');
+    if (!ins.length && !outs.length) return '';
+    const rowH = 30, boxW = 260, W = 960;
+    const n = Math.max(ins.length, outs.length, 1);
+    const H = n * rowH + 20, cy = H / 2, mx = (W - 180) / 2;
+    const label = (c) => `${c.name || '(unnamed)'}${c.type ? ' : ' + c.type : ''}`;
+    const ys = (arr) => arr.map((_, i) => (H - arr.length * rowH) / 2 + i * rowH + rowH / 2);
+    const node = (x, y, text, w, cls) => `<g class="node ${cls || ''}"><rect x="${x}" y="${y - 12}" width="${w}" height="24"></rect><text x="${x + 10}" y="${y + 4}">${esc(text.length > 38 ? text.slice(0, 37) + '…' : text)}</text><title>${esc(text)}</title></g>`;
+    let paths = '', nodes = node(mx, cy, 'model', 180, 'model');
+    ys(ins).forEach((y, i) => { nodes += node(10, y, label(ins[i]), boxW); paths += `<path d="M${10 + boxW},${y} C${mx - 40},${y} ${mx - 60},${cy} ${mx},${cy}"></path>`; });
+    ys(outs).forEach((y, i) => { const x = W - boxW - 10; nodes += node(x, y, label(outs[i]), boxW); paths += `<path d="M${mx + 180},${cy} C${x - 60},${cy} ${x - 40},${y} ${x},${y}"></path>`; });
+    return `<div class="table-wrap lineage"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Model signature">${paths}${nodes}</svg></div>`;
+  }
+  function kvTable(obj, keyLabel, valLabel, fmt) {
+    const rows = Object.keys(obj || {}).sort().map((k) => ({ k, v: obj[k] }));
+    return rows.length ? table([{ label: keyLabel, render: (r) => `<span class="mono">${esc(r.k)}</span>` }, { label: valLabel, render: (r) => (fmt ? fmt(r.v) : val(r.v)) }], rows) : '';
+  }
+  const tagPills = (o) => { const ks = Object.keys(o || {}).sort(); return ks.length ? `<div class="tags">${ks.map((k) => `<span class="tag"><span class="tk">${esc(k)}</span>${esc(o[k])}</span>`).join('')}</div>` : ''; };
+  const num = (v) => (typeof v === 'number' ? esc(Number(v.toFixed(6))) : val(v));
+  function notebookHtml(cells) {
+    const out = [];
+    (cells || []).forEach((c, i) => {
+      if (c.type === 'markdown') out.push(`<div class="nb-label">markdown cell #${i + 1}</div><div class="nb-box md">${md(c.source)}</div>`);
+      else {
+        out.push(`<details class="nb-code"><summary class="nb-label">code cell #${i + 1}</summary><pre class="code">${esc(c.source)}</pre></details>`);
+        if (c.output) out.push(`<div class="nb-label">output #${i + 1}</div><pre class="nb-box output">${esc(c.output)}</pre>`);
+      }
+    });
+    return out.join('');
+  }
+
+  // A section: header and info line from guidance.md; empty-state help is the full guidance.
+  function section(id, body, guidance, extraHead) {
+    const g = guidance[id] || { header: id, text: '' };
+    const paras = (g.text || '').split(/\n\s*\n/);
+    const filled = body && String(body).trim();
+    return `<section class="block" id="sec-${esc(id)}"><h2>${esc(g.header)}${extraHead || ''}</h2>
+      ${filled ? `<p class="info">${md(paras[0]).replace(/^<p>|<\/p>\s*$/g, '')}</p>${body}` : `<div class="empty-help"><div class="muted">Nothing recorded yet.</div>${md(g.text)}</div>`}</section>`;
   }
 
   async function model(key) {
@@ -151,36 +336,92 @@
       if (e.status === 404) { app.innerHTML = `<div class="note warn">Model <code>${esc(key)}</code> is not in the registry.</div>`; return; }
       throw e;
     }
+    const gd = d.guidance || {};
     const i = d.inventory;
+    const doc = d.documentation || {};
     const st = (d.signoff_status || [])[0] || {};
     const fact = (k, v) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${v}</div></div>`;
-    let details = {};
-    try { details = typeof i.details === 'string' ? JSON.parse(i.details) : (i.details || {}); } catch (_) { details = {}; }
+    const details = parseJson(i.details);
+    const art = doc.artifacts || {};
+    let docNote = '';
+    if (!d.documentation_available) docNote = '<div class="note warn">Model documentation is not harvested yet (the <code>model_documentation</code> table is missing). Re-run the setup job, then the refresh job.</div>';
+    else if (!d.documentation) docNote = '<div class="note warn">No documentation has been harvested for this model yet. Run the refresh job.</div>';
+    const errs = Object.keys(doc.errors || {});
+    if (errs.length) docNote += `<div class="note warn no-print">Some documentation could not be read: ${errs.map(esc).join(', ')}.</div>`;
+
+    const versions = table([
+      { label: 'Version', render: (r) => `${esc(r.version)} ${(r.aliases || []).map((a) => pill(a, 'ok')).join(' ')}${String(r.version) === String(i.model_version) ? ' ' + pill('harvested', 'info') : ''}` },
+      { label: 'Registered', render: (r) => when(r.created_at) },
+      { label: 'By', key: 'created_by' },
+      { label: 'Status', key: 'status' },
+      { label: 'Description', render: (r) => (r.description ? md(r.description) : dash) },
+    ], doc.versions || []);
+    const flavors = Object.keys(art.flavors || {}).sort().map((f) => ({ f, kv: art.flavors[f] || {} }));
+    const artifacts = (flavors.length || (art.files || []).length) ? `${flavors.length ? table([
+        { label: 'Flavor', render: (r) => `<span class="mono">${esc(r.f)}</span>` },
+        { label: 'Details', render: (r) => Object.keys(r.kv).map((k) => `<span class="muted">${esc(k)}</span> ${esc(r.kv[k])}`).join('<br>') || dash },
+      ], flavors) : ''}${(art.files || []).length ? `<h3>Run artifacts</h3>${table([
+        { label: 'Path', render: (r) => `<span class="mono">${esc(r.path)}${r.is_dir ? '/' : ''}</span>` },
+        { label: 'Size', render: (r) => (r.size ? esc(r.size) + ' B' : dash) },
+      ], art.files)}` : ''}` : '';
+    const sig = art.signature || {};
+    const signature = signatureSvg(sig) + (Array.isArray(sig.params) && sig.params.length ? `<h3>Inference parameters</h3>${table([{ label: 'Name', key: 'name' }, { label: 'Type', key: 'type' }, { label: 'Default', render: (r) => val(r.default) }], sig.params)}` : '');
+    const data = table([
+      { label: 'Dataset', render: (r) => `${esc(r.name || '')}<div class="muted mono">${esc(r.delta_table_name || r.source || '')}</div>` },
+      { label: 'Context', key: 'context' },
+      { label: 'Source type', key: 'source_type' },
+      { label: 'Digest', render: (r) => (r.digest ? `<span class="mono">${esc(r.digest)}</span>` : dash) },
+    ], doc.data_dependencies || []);
+    let guides = { available: false, guidelines: [] };
+    try { guides = await loadGuidelines(); } catch (_) { /* picker shows a note */ }
 
     app.innerHTML = `
       <div class="crumbs no-print"><a href="#/">Overview</a> / ${esc(i.use_case || key)}</div>
       <div class="print-only"><strong>Model risk evidence pack</strong> &middot; generated ${esc(new Date().toISOString().slice(0, 16).replace('T', ' '))} UTC</div>
       <div class="hero"><h1>${esc(i.use_case || key)}</h1><p class="mono">${esc(key)}</p></div>
-      <div class="toolbar"><button class="btn btn-primary" id="printBtn" type="button">Evidence pack (print / PDF)</button></div>
-
-      <section class="block"><h2>Inventory</h2><p class="info">Read from the Unity Catalog registry, the MLflow run and the model's serving endpoint. These fields back E-23 principle 2.1 (identify and track all models) and Appendix 1.</p>
-        <div class="facts">
+      <div class="toolbar no-print"><button class="btn btn-primary" id="printBtn" type="button">Evidence pack (print / PDF)</button>
+        <a class="btn" href="#sec-prevalidation">Pre-validate</a></div>
+      ${docNote}
+      ${section('summary', (doc.model_description ? `<div class="nb-box md">${md(doc.model_description)}</div>` : '') + (doc.model_description ? tagPills(doc.model_tags) : ''), gd)}
+      ${section('history', (doc.versions || []).length ? versions : '', gd)}
+      ${section('submission', doc.version_description ? `<div class="nb-box md">${md(doc.version_description)}</div>${tagPills(doc.version_tags)}` : '', gd)}
+      ${section('development', doc.run_description ? `<div class="nb-box md">${md(doc.run_description)}</div>${tagPills(doc.run_tags)}` : '', gd)}
+      ${section('notebook', (doc.notebook || []).length ? `${doc.notebook_path ? `<p class="muted mono">${esc(doc.notebook_path)}</p>` : ''}${notebookHtml(doc.notebook)}` : '', gd)}
+      ${section('artifacts', artifacts, gd)}
+      ${section('parameters', kvTable(doc.params, 'Parameter', 'Value'), gd)}
+      ${section('metrics', kvTable(doc.metrics, 'Metric', 'Value', num), gd)}
+      ${section('signature', signature, gd)}
+      ${section('data', (doc.data_dependencies || []).length ? data : '', gd)}
+      ${section('lineage', d.lineage.length ? lineageSvg(key, d.lineage) : '', gd)}
+      ${section('inventory', `<div class="facts">
           ${fact('Registered model', val(i.registered_model_name))}${fact('Registration', pill(i.registration_status, i.registration_status === 'registered' ? 'ok' : 'warn'))}
           ${fact('Version', val(i.model_version))}${fact('Champion version', val(i.champion_version))}
           ${fact('Model type', val(i.model_type))}${fact('Risk tier', val(details.risk_tier))}
-          ${fact('Owner', val(i.owner))}${fact('Serving endpoint', val(i.endpoint_name))}
-          ${fact('Inference table', val(i.inference_table))}${fact('Monitored tables', list(i.monitor_tables))}
-          ${fact('Experiment / run', val([i.experiment_id, i.run_id].filter(Boolean).join(' / ')))}${fact('Harvested', when(i.harvested_at))}
-        </div></section>
-
-      <section class="block"><h2>Sign-off</h2><p class="info">E-23 principle 3.4: the model reviewer reports findings and a recommendation; the model approver decides approve, approve with conditions, or reject.</p>
-        <div class="facts">
+          ${fact('Materiality', val(details.materiality))}${fact('Complexity', val(details.complexity))}
+          ${fact('Review status', val(details.review_status))}${fact('Owner', val(i.owner))}
+          ${fact('Serving endpoint', val(i.endpoint_name))}${fact('Inference table', val(i.inference_table))}
+          ${fact('Monitored tables', list(i.monitor_tables))}${fact('Experiment / run', val([i.experiment_id, i.run_id].filter(Boolean).join(' / ')))}
+          ${fact('Harvested', when(i.harvested_at))}
+        </div>`, gd)}
+      ${section('findings', table([
+          { label: 'Severity', render: (r) => pill(r.severity) },
+          { label: 'Requirement', render: (r) => (r.requirement ? `<span class="req-id">${esc(r.requirement)}</span> <span class="muted">${esc(r.guideline || '')}</span>` : dash) },
+          { label: 'Dimension', key: 'dimension' },
+          { label: 'Rule', render: (r) => (r.rule_id ? `<span class="mono">${esc(r.rule_id)}</span>` : dash) },
+          { label: 'Finding', render: (r) => `${esc(r.message)}<div class="muted">${esc(r.detail || '')}</div>` },
+        ], d.findings, { empty: 'No open findings: every active rule is satisfied.' }), gd)}
+      ${section('monitoring', d.monitoring.length ? table([
+          { label: 'Source', key: 'source' },
+          { label: 'Metric', render: (r) => `<span class="mono">${esc(r.metric_name)}</span>` },
+          { label: 'Value', render: (r) => num(r.metric_value) },
+          { label: 'Window', render: (r) => (r.window_start ? `${when(r.window_start)} &rarr; ${when(r.window_end)}` : dash) },
+          { label: 'Harvested', render: (r) => when(r.harvested_at) },
+        ], d.monitoring) : '', gd)}
+      ${section('signoff', `<div class="facts">
           ${fact('State', pill(st.signoff_state || (d.signoff_available ? 'pending' : null)))}${fact('Approver decision', pill(st.decision))}
           ${fact('Reviewer recommendation', pill(st.reviewer_decision))}${fact('Decided', when(st.decided_at))}
           ${fact('Next review', val(st.next_review_date))}${fact('Conditions', list(st.conditions))}
-        </div>
-        <h3>Decision history</h3>
-        ${table([
+        </div><h3>Decision history</h3>${table([
           { label: 'Decided', render: (r) => when(r.decided_at) },
           { label: 'Version', key: 'model_version' },
           { label: 'Role', key: 'role' },
@@ -189,33 +430,36 @@
           { label: 'Rationale', key: 'rationale' },
           { label: 'Conditions', render: (r) => list(r.conditions) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
-        ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
-      </section>
-
-      <section class="block"><h2>Findings</h2><p class="info">Deterministic rule-pack results for this model. Each finding names the rule and the requirement it evidences.</p>
-        ${table([
-          { label: 'Severity', render: (r) => pill(r.severity) },
-          { label: 'Requirement', render: (r) => (r.requirement ? `<span class="req-id">${esc(r.requirement)}</span>` : dash) },
-          { label: 'Dimension', key: 'dimension' },
-          { label: 'Rule', render: (r) => (r.rule_id ? `<span class="mono">${esc(r.rule_id)}</span>` : dash) },
-          { label: 'Finding', render: (r) => `${esc(r.message)}<div class="muted">${esc(r.detail || '')}</div>` },
-        ], d.findings, { empty: 'No open findings.' })}
-      </section>
-
-      ${prevalidationSection(d.prevalidation || {})}
-
-      <section class="block"><h2>Lineage</h2>${lineageSvg(key, d.lineage)}</section>
-
-      <section class="block"><h2>Monitoring</h2><p class="info">Data-quality monitor liveness and GenAI evaluation scores (E-23 principle 3.6).</p>
-        ${table([
-          { label: 'Source', key: 'source' },
-          { label: 'Metric', render: (r) => `<span class="mono">${esc(r.metric_name)}</span>` },
-          { label: 'Value', render: (r) => val(typeof r.metric_value === 'number' ? Number(r.metric_value.toFixed(4)) : r.metric_value) },
-          { label: 'Window', render: (r) => (r.window_start ? `${when(r.window_start)} &rarr; ${when(r.window_end)}` : dash) },
-          { label: 'Harvested', render: (r) => when(r.harvested_at) },
-        ], d.monitoring, { empty: 'No monitoring evidence.' })}
-      </section>`;
+        ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}`, gd)}
+      ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
+    const run = document.getElementById('pvRun');
+    if (run) run.addEventListener('click', () => runPrevalidation(key));
+  }
+
+  // ---------- guidelines (catalog) ----------
+  async function guidelinesView() {
+    loading('Loading the guideline catalog');
+    guidelinesCache = null;
+    const g = await loadGuidelines();
+    const rows = g.guidelines || [];
+    const groups = {};
+    rows.forEach((x) => { (groups[x.jurisdiction || 'Other'] = groups[x.jurisdiction || 'Other'] || []).push(x); });
+    const safeLink = (u) => (/^https?:\/\//i.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">source &#8599;</a>` : val(u));
+    app.innerHTML = `
+      <div class="hero"><h1>Guideline <span class="accent">catalog</span></h1>
+        <p>The supervisory guidance a model can be pre-validated against, from <code>guidelines/MANIFEST.md</code>. Superseded editions stay in the catalog so a model can be compared across editions and regimes.</p></div>
+      ${g.available ? '' : '<div class="note warn">The guideline catalog is not loaded yet. Run the <strong>load guidelines</strong> job.</div>'}
+      ${Object.keys(groups).sort().map((j) => `<section class="block"><h2>${esc(j)}</h2>${table([
+        { label: 'Guideline', render: (r) => `<strong>${esc(r.title || r.guideline)}</strong><div class="muted mono">${esc(r.guideline)}</div>` },
+        { label: 'Regulator', key: 'regulator' },
+        { label: 'Published', key: 'published' },
+        { label: 'Effective', key: 'effective' },
+        { label: 'Status', render: (r) => pill(r.status, r.status === 'current' ? 'ok' : (r.status === 'superseded' ? 'muted' : 'warn')) },
+        { label: 'Supersedes', render: (r) => (r.supersedes ? `<span class="mono">${esc(r.supersedes)}</span>` : dash) },
+        { label: 'Loaded', render: (r) => (r.loaded || r.n_sections ? `${pill('loaded', 'ok')} <span class="muted">${esc(r.n_sections || 0)} sections</span>` : pill('not loaded', 'muted')) },
+        { label: 'Source', render: (r) => safeLink(r.source) },
+      ], groups[j])}</section>`).join('')}`;
   }
 
   // ---------- coverage ----------
@@ -354,6 +598,7 @@
       else if (path === '/coverage') { setActive('coverage'); await coverage(); }
       else if (path === '/signoff') { setActive('signoff'); await signoff(params.get('state')); }
       else if (path === '/ask') { setActive('ask'); askView(); }
+      else if (path === '/guidelines') { setActive('guidelines'); await guidelinesView(); }
       else { setActive('overview'); await overview(); }
     } catch (e) { failed(e); }
     window.scrollTo(0, 0);

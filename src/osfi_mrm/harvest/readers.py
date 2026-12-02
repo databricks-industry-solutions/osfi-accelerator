@@ -164,7 +164,12 @@ def read_run(client, run_id: str) -> dict:
 
 
 def read_resources(client, model_id: str) -> dict | None:
-    """Download the MLmodel artifact and return its ``resources`` block.
+    """The ``resources`` block of the logged model's MLmodel (see :func:`read_mlmodel`)."""
+    return (read_mlmodel(client, model_id) or {}).get("resources") or None
+
+
+def read_mlmodel(client, model_id: str) -> dict | None:
+    """Download the MLmodel artifact and return it parsed (flavors, signature, resources).
 
     The ``models:/{model_id}`` URI is the only working form for UC models
     when only ``mlflow-skinny`` is installed.  The alias-based URI and
@@ -182,8 +187,7 @@ def read_resources(client, model_id: str) -> dict | None:
     Returns
     -------
     dict | None
-        The ``resources`` mapping from the ``MLmodel`` file, or ``None`` if
-        the key is absent.
+        The parsed ``MLmodel`` file.
     """
     # TemporaryDirectory cleans up the downloaded artifact once the MLmodel file
     # has been read, so repeated refreshes do not accumulate temp dirs on the driver.
@@ -194,8 +198,7 @@ def read_resources(client, model_id: str) -> dict | None:
         )
         mlmodel_path = os.path.join(path, "MLmodel")
         with open(mlmodel_path) as fh:
-            mlmodel = yaml.safe_load(fh)
-        return mlmodel.get("resources") or None
+            return yaml.safe_load(fh) or None
 
 
 # ---------------------------------------------------------------------------

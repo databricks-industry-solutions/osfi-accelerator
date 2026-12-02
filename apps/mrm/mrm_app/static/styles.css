@@ -180,6 +180,45 @@ input:focus, textarea:focus { outline: none; border-color: var(--blue); box-shad
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border-strong); border-top-color: var(--lava); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+
+/* ---- evidence pack: notebook, tags, guidance ---- */
+.nb-label { font-size: 12px; color: var(--muted); margin: 16px 0 6px; cursor: default; }
+.nb-box { background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; margin: 0 0 6px; }
+.nb-box.md > :first-child { margin-top: 0; }
+.nb-box.md > :last-child { margin-bottom: 0; }
+pre.nb-box.output, pre.code { font: 12.5px var(--mono); white-space: pre-wrap; word-break: break-word; overflow: auto; max-height: 420px; }
+pre.code { background: var(--panel); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 6px; }
+details.nb-code > summary { cursor: pointer; list-style: revert; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tag { font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 2px 10px; background: var(--bg); color: var(--ink); }
+.tag .tk { color: var(--muted); margin-right: 6px; }
+.empty-help { border: 1px dashed var(--border-strong); border-radius: var(--radius); padding: 12px 16px; background: var(--bg); font-size: 14px; }
+.empty-help p { margin: 6px 0; }
+select { font: 14px var(--font); border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 10px; background: var(--bg); color: var(--text); max-width: 520px; }
+blockquote { margin: 8px 0 12px; padding: 8px 12px; border-left: 3px solid var(--lava); background: var(--panel); font-size: 14px; white-space: pre-wrap; }
+
+/* ---- citations ---- */
+button.cite { font: 600 12px var(--mono); color: var(--blue); background: var(--pill-blue-bg); border: 0; border-radius: 6px; padding: 1px 6px; cursor: pointer; margin: 0 2px 2px 0; }
+button.cite:hover { background: var(--blue); color: #fff; }
+.cite-drawer-overlay { position: fixed; inset: 0; background: rgba(17, 23, 28, .30); z-index: 60; }
+.cite-drawer { position: fixed; top: 0; right: 0; height: 100%; width: min(640px, 94vw); background: var(--bg); box-shadow: -10px 0 40px rgba(17, 23, 28, .25); display: flex; flex-direction: column; transform: translateX(100%); transition: transform .18s ease; }
+.cite-drawer-overlay.open .cite-drawer { transform: translateX(0); }
+.cite-drawer-head { display: flex; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.cite-drawer-title { font-weight: 700; color: var(--ink); font-family: var(--mono); font-size: 13px; }
+.cite-drawer-sub { font-size: 12px; margin-top: 2px; }
+.cite-drawer-close { border: none; background: none; font-size: 24px; line-height: 1; color: var(--muted); cursor: pointer; }
+.cite-drawer-body { padding: 16px 20px; overflow: auto; }
+.cite-img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+
+/* ---- live agents ---- */
+.agent-panel { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.agent-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; border: 1px solid var(--border-strong); border-radius: 999px; padding: 4px 12px; color: var(--ink); background: var(--bg); }
+.agent-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-strong); }
+.agent-chip.state-running .agent-dot { background: var(--green); animation: pulse 1s ease-in-out infinite; }
+.agent-chip.state-done { color: var(--muted); }
+.agent-chip.state-done .agent-dot { background: var(--green); }
+@keyframes pulse { 50% { opacity: .25; } }
+
 /* ---- print: the model page becomes the evidence pack ---- */
 .print-only { display: none; }
 @media print {
@@ -187,7 +226,12 @@ input:focus, textarea:focus { outline: none; border-color: var(--blue); box-shad
   .print-only { display: block; }
   .container { max-width: none; padding: 0; }
   .kpi, .answer, .table-wrap { box-shadow: none; }
-  section.block { break-inside: avoid-page; }
+  section.block { break-inside: auto; }
+  section.block h2 { break-after: avoid-page; }
+  details.nb-code { display: none; }
+  pre.nb-box.output, pre.code { max-height: none; }
+  button.cite { background: none; color: var(--text); padding: 0; }
+  .cite-drawer-overlay { display: none; }
   table.data { font-size: 11px; }
   a { color: var(--text); }
 }
