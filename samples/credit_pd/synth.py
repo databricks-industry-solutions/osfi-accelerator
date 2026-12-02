@@ -49,7 +49,7 @@ def generate(spark, catalog: str, schema: str, n_customers: int = 10_000, n_loan
              .otherwise(460 + F.abs(F.randn()) * 50).cast("int").alias("credit_score"),
         )
     )
-    customers.write.mode("overwrite").saveAsTable(f"{catalog}.{schema}.customers")
+    customers.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{catalog}.{schema}.customers")
 
     # Read persisted customers to guarantee the dense cust_idx is stable
     cust = spark.table(f"{catalog}.{schema}.customers")
@@ -76,9 +76,13 @@ def generate(spark, catalog: str, schema: str, n_customers: int = 10_000, n_loan
             1.0 / (1.0 + F.exp((F.col("credit_score") - F.lit(_MIDPOINT)) / F.lit(_SCALE))),
         )
         .withColumn("default_label", (F.rand() < F.col("p_default")).cast("int"))
+        # Synthetic group for the illustrative disparity check: random, unrelated to the label,
+        # and never a model feature.
+        .withColumn("applicant_group", F.when(F.rand() < 0.5, F.lit("A")).otherwise(F.lit("B")))
     )
     features = joined.select(
         "loan_id", "customer_id", "loan_amount", "term_years", "interest_rate",
         "credit_score", "annual_income", "monthly_payment", "loan_to_income", "default_label",
+        "applicant_group",
     )
-    features.write.mode("overwrite").saveAsTable(f"{catalog}.{schema}.features_engineered")
+    features.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(f"{catalog}.{schema}.features_engineered")

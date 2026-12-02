@@ -7,7 +7,7 @@ from __future__ import annotations
 
 
 def registry_ddl(catalog: str, schema: str) -> list[str]:
-    """Return the five CREATE TABLE statements for the MRM registry.
+    """Return the CREATE TABLE statements for the MRM registry.
 
     Parameters
     ----------
@@ -19,9 +19,10 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     Returns
     -------
     list[str]
-        Five ``CREATE TABLE IF NOT EXISTS … USING DELTA`` strings in this order:
+        ``CREATE TABLE IF NOT EXISTS … USING DELTA`` strings in this order:
         ``model_inventory``, ``lineage_edges``, ``monitoring_snapshots``,
-        ``gap_findings``, ``harvest_scopes``.
+        ``gap_findings``, ``harvest_scopes``, ``model_documentation``, ``rule_catalog``, ``rule_candidates``,
+        ``signoff_decisions``, ``prevalidation_runs``, ``prevalidation_findings``.
     """
     return [
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.model_inventory (
@@ -67,10 +68,119 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     severity STRING,
     message STRING,
     detail STRING,
-    analyzed_at TIMESTAMP
+    analyzed_at TIMESTAMP,
+    rule_id STRING,
+    guideline STRING,
+    requirement STRING
 ) USING DELTA""",
         (
             f"CREATE TABLE IF NOT EXISTS {catalog}.{schema}.harvest_scopes"
             " (scope STRING, active BOOLEAN, added_at TIMESTAMP, added_by STRING) USING DELTA"
         ),
+        # One row per model: the evidence pack's narrative (descriptions, versions, run, notebook).
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.model_documentation (
+    model_key STRING,
+    model_version STRING,
+    model_description STRING,
+    version_description STRING,
+    run_description STRING,
+    model_tags STRING,
+    version_tags STRING,
+    versions STRING,
+    params STRING,
+    metrics STRING,
+    run_tags STRING,
+    notebook_path STRING,
+    artifacts STRING,
+    notebook STRING,
+    data_dependencies STRING,
+    errors STRING,
+    harvested_at TIMESTAMP
+) USING DELTA""",
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.rule_catalog (
+    pack STRING,
+    pack_version STRING,
+    guideline STRING,
+    rule_id STRING,
+    dimension STRING,
+    requirement STRING,
+    requirement_title STRING,
+    title STRING,
+    status STRING,
+    severities ARRAY<STRING>,
+    citation STRING,
+    source STRING,
+    loaded_at TIMESTAMP
+) USING DELTA""",
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.rule_candidates (
+    candidate_id STRING,
+    pack STRING,
+    guideline STRING,
+    section STRING,
+    element_ids ARRAY<BIGINT>,
+    rule_id STRING,
+    rule_json STRING,
+    status STRING,
+    validation_errors ARRAY<STRING>,
+    dry_run_hits INT,
+    proposed_by STRING,
+    proposed_at TIMESTAMP,
+    reviewed_by STRING,
+    reviewed_at TIMESTAMP
+) USING DELTA""",
+        # Written by the sign-off workflow (not by the harvester): one row per decision.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_decisions (
+    decision_id STRING,
+    model_key STRING,
+    model_version STRING,
+    role STRING,
+    decision STRING,
+    decided_by STRING,
+    decided_at TIMESTAMP,
+    rationale STRING,
+    conditions ARRAY<STRING>,
+    approved_uses ARRAY<STRING>,
+    limitations ARRAY<STRING>,
+    risk_rating STRING,
+    evidence_pack_uri STRING,
+    findings_snapshot STRING,
+    rule_pack_version STRING,
+    next_review_date DATE
+) USING DELTA""",
+        # Written by the optional pre-validation job: one row per model x guideline run.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (
+    run_id STRING,
+    model_key STRING,
+    model_version STRING,
+    guideline STRING,
+    endpoint STRING,
+    status STRING,
+    error STRING,
+    domains ARRAY<STRING>,
+    verdict_counts STRING,
+    summary STRING,
+    notes STRING,
+    started_at TIMESTAMP,
+    finished_at TIMESTAMP
+) USING DELTA""",
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_findings (
+    run_id STRING,
+    model_key STRING,
+    model_version STRING,
+    guideline STRING,
+    domain STRING,
+    section_id INT,
+    section_title STRING,
+    anchor STRING,
+    requirement STRING,
+    stage STRING,
+    verdict STRING,
+    evidence STRING,
+    rationale STRING,
+    next_step STRING,
+    element_ids ARRAY<BIGINT>,
+    cited BOOLEAN,
+    assessed_at TIMESTAMP
+) USING DELTA""",
     ]
+

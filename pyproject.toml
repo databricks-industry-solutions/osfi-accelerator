@@ -26,21 +26,23 @@ packages = [
     "samples/claims_glm",
     "samples/capital_sim",
     "samples/underwriting_agent",
+    # The pre-validation agent: one copy, shared by the app (apps/mrm) and the jobs.
+    "apps/mrm/mrm_agent",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.6"]
+dev = ["pytest>=8.3", "ruff>=0.6", "flask>=3.0", "flask-restx>=1.3"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 # .github/ holds the blueprint-owned publishing scripts, kept as shipped.
-extend-exclude = [".github", "apps", "mrm-registry"]
+extend-exclude = [".github"]
 
 [tool.ruff.lint.per-file-ignores]
 # Databricks notebooks: dbutils/spark/display are injected globals.
 "notebooks/*" = ["F821"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "samples"]
+pythonpath = ["src", "samples", "apps/mrm"]
 testpaths = ["tests"]

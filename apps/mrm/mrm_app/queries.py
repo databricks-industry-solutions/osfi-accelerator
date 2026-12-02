@@ -1,0 +1,200 @@
+"""Every SQL statement the app runs, as constants.
+
+Table references are always ``IDENTIFIER(:catalog || '.' || :schema || '.<table>')`` with named
+parameters; nothing user-supplied is interpolated into SQL text. tests/test_bundle_contract.py
+enforces this.
+"""
+
+from __future__ import annotations
+
+
+def _t(table: str) -> str:
+    return f"IDENTIFIER(:catalog || '.' || :schema || '.{table}')"
+
+
+SCORECARD = f"""
+SELECT s.model_key, s.`schema`, s.use_case, s.model_type, s.registration_status,
+       s.endpoint_name, s.gap_count, s.max_severity, s.dimensions,
+       i.owner, i.model_version, i.champion_version, i.harvested_at
+FROM {_t('mrm_scorecard')} s
+LEFT JOIN {_t('model_inventory')} i ON i.model_key = s.model_key
+ORDER BY CASE s.max_severity WHEN 'high' THEN 0 WHEN 'warn' THEN 1 WHEN 'info' THEN 2 ELSE 3 END,
+         s.gap_count DESC, s.model_key
+LIMIT 5000
+"""
+
+SIGNOFF_STATUS = f"""
+SELECT model_key, model_version, signoff_state, decision, decided_by, decided_at,
+       next_review_date, conditions, reviewer_decision, reviewer_decided_at
+FROM {_t('signoff_status')}
+LIMIT 5000
+"""
+
+MODEL_INVENTORY = f"""
+SELECT model_key, catalog, `schema`, use_case, registered_model_name, model_version,
+       champion_version, model_type, owner, experiment_id, run_id, endpoint_name,
+       inference_table, monitor_tables, uc_functions, registration_status, harvested_at,
+       to_json(details) AS details
+FROM {_t('model_inventory')}
+WHERE model_key = :model_key
+"""
+
+MODEL_LINEAGE = f"""
+SELECT edge_type, target, provenance, context, harvested_at
+FROM {_t('lineage_edges')}
+WHERE model_key = :model_key
+ORDER BY edge_type, target
+"""
+
+MODEL_MONITORING = f"""
+SELECT source, metric_name, metric_value, window_start, window_end, harvested_at
+FROM {_t('monitoring_snapshots')}
+WHERE model_key = :model_key
+ORDER BY source, metric_name
+"""
+
+MODEL_FINDINGS = f"""
+SELECT severity, dimension, requirement, rule_id, guideline, message, detail, analyzed_at
+FROM {_t('gap_findings')}
+WHERE model_key = :model_key
+ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END, dimension
+"""
+
+MODEL_SIGNOFFS = f"""
+SELECT decision_id, model_version, role, decision, decided_by, decided_at, rationale,
+       conditions, approved_uses, limitations, risk_rating, evidence_pack_uri,
+       rule_pack_version, next_review_date
+FROM {_t('signoff_decisions')}
+WHERE model_key = :model_key
+ORDER BY decided_at DESC
+"""
+
+MODEL_SIGNOFF_STATUS = f"""
+SELECT model_version, signoff_state, decision, decided_by, decided_at, next_review_date,
+       conditions, reviewer_decision, reviewer_decided_at
+FROM {_t('signoff_status')}
+WHERE model_key = :model_key
+"""
+
+RULE_CATALOG = f"""
+SELECT pack, pack_version, guideline, rule_id, dimension, requirement, requirement_title, title,
+       status, severities, citation, source, loaded_at
+FROM {_t('rule_catalog')}
+ORDER BY guideline, requirement, rule_id
+"""
+
+RULE_FAILURES = f"""
+SELECT rule_id, count(DISTINCT model_key) AS models_failing,
+       max(CASE severity WHEN 'high' THEN 3 WHEN 'warn' THEN 2 WHEN 'info' THEN 1 ELSE 0 END)
+         AS sev_rank
+FROM {_t('gap_findings')}
+WHERE rule_id IS NOT NULL
+GROUP BY rule_id
+"""
+
+RULE_CANDIDATES = f"""
+SELECT candidate_id, pack, guideline, section, element_ids, rule_id, rule_json, status,
+       validation_errors, dry_run_hits, proposed_by, proposed_at, reviewed_by, reviewed_at
+FROM {_t('rule_candidates')}
+ORDER BY proposed_at DESC
+LIMIT 500
+"""
+
+SIGNOFF_QUEUE = f"""
+SELECT st.model_key, st.model_version, st.signoff_state, st.decision, st.decided_by,
+       st.decided_at, st.next_review_date, st.conditions, st.reviewer_decision,
+       st.reviewer_decided_at, i.use_case, i.owner, i.model_type, i.endpoint_name
+FROM {_t('signoff_status')} st
+LEFT JOIN {_t('model_inventory')} i ON i.model_key = st.model_key
+ORDER BY CASE st.signoff_state WHEN 'review_due' THEN 0 WHEN 'pending' THEN 1
+              WHEN 'rejected' THEN 2 WHEN 'conditional' THEN 3 ELSE 4 END,
+         st.model_key
+LIMIT 5000
+"""
+
+# Fallback read of the Genie space id (the schema property written by the setup job), used only
+# when the Unity Catalog schemas API is not reachable with the user's token scopes.
+DESCRIBE_SCHEMA = "DESCRIBE SCHEMA EXTENDED IDENTIFIER(:catalog || '.' || :schema)"
+
+MODEL_PREVALIDATION_RUNS = f"""
+SELECT run_id, guideline, model_version, status, error, domains, verdict_counts, summary,
+       endpoint, started_at, finished_at
+FROM {_t('prevalidation_runs')}
+WHERE model_key = :model_key
+ORDER BY finished_at DESC
+LIMIT 20
+"""
+
+MODEL_PREVALIDATION_FINDINGS = f"""
+SELECT run_id, guideline, domain, section_id, section_title, anchor, requirement, stage, verdict,
+       evidence, rationale, next_step, element_ids, cited
+FROM {_t('prevalidation_latest')}
+WHERE model_key = :model_key
+ORDER BY guideline,
+         CASE verdict WHEN 'missing' THEN 0 WHEN 'strengthen' THEN 1 WHEN 'over_indexed' THEN 2
+                      WHEN 'ready' THEN 3 WHEN 'deferred' THEN 4 ELSE 5 END,
+         domain, section_id
+LIMIT 2000
+"""
+
+
+MODEL_DOCUMENTATION = f"""
+SELECT model_key, model_version, model_description, version_description, run_description,
+       model_tags, version_tags, versions, params, metrics, run_tags, notebook_path, artifacts,
+       notebook, data_dependencies, errors, harvested_at
+FROM {_t('model_documentation')}
+WHERE model_key = :model_key
+"""
+
+# Submission evidence for an on-demand pre-validation (columns the agent reads).
+MODEL_FINDINGS_FOR_AGENT = f"""
+SELECT rule_id, requirement, severity, message
+FROM {_t('gap_findings')}
+WHERE model_key = :model_key
+"""
+
+# The guideline corpus is read from its tables (not through the get_guideline_* table functions)
+# so every reference stays an IDENTIFIER() with bound parameters.
+GUIDELINE_CATALOG = f"""
+SELECT c.guideline, c.title, c.regulator, c.jurisdiction, c.published, c.effective, c.status,
+       c.supersedes, c.source, c.loaded, c.updated_at,
+       count(s.section_id) AS n_sections, sum(s.n_elements) AS n_elements
+FROM {_t('guideline_catalog')} c
+LEFT JOIN {_t('guideline_sections')} s
+  ON s.guideline = c.guideline AND s.section_title IS NOT NULL
+GROUP BY c.guideline, c.title, c.regulator, c.jurisdiction, c.published, c.effective, c.status,
+         c.supersedes, c.source, c.loaded, c.updated_at
+ORDER BY c.jurisdiction, CASE c.status WHEN 'current' THEN 0 ELSE 1 END, c.guideline
+"""
+
+GUIDELINE_TOC = f"""
+SELECT section_id, section_title
+FROM {_t('guideline_sections')}
+WHERE guideline = :guideline AND section_title IS NOT NULL
+ORDER BY section_id
+"""
+
+GUIDELINE_TEXT = f"""
+SELECT s.section_id, g.element_id, g.content
+FROM {_t('guideline_elements')} g
+JOIN {_t('guideline_sections')} s
+  ON g.guideline = s.guideline
+ AND g.element_id BETWEEN s.first_element_id AND s.last_element_id
+WHERE s.guideline = :guideline
+  AND coalesce(g.element_type, '') NOT IN ('page_header', 'page_footer', 'page_number', 'figure')
+  AND g.content IS NOT NULL AND g.content != ''
+ORDER BY s.section_id, g.element_id
+"""
+
+GUIDELINE_ELEMENT = f"""
+SELECT guideline, element_id, element_type, content, page_id, x1, y1, x2, y2, image_uri
+FROM {_t('guideline_elements')}
+WHERE guideline = :guideline AND element_id = CAST(:element_id AS INT)
+LIMIT 1
+"""
+
+ALL = {
+    name: value
+    for name, value in dict(globals()).items()
+    if name.isupper() and isinstance(value, str) and name != "ALL"
+}

@@ -1,0 +1,166 @@
+# OSFI Guideline E-23 — Model Risk Management (2027) evidence rules.
+#
+# Requirement anchors are the guideline's own principle numbers (Outcomes 1-3, Principles 1.1-3.6,
+# Appendix 1). `guideline` matches the parsed-corpus name used by the guideline UC functions
+# (list_guidelines / get_guideline_section), so agent-proposed candidates and these rules share
+# one key. The condition language and field vocabulary are in src/osfi_mrm/rules/{dsl,evidence}.py.
+#
+# Evidence tooling, not a compliance determination: a rule shows whether the platform holds the
+# evidence; whether that evidence satisfies E-23 is a judgment for the model risk function.
+
+pack: osfi_e23
+version: "2027.1.0"
+guideline: CA_OSFI_E-23_Model-Risk-Management_2027
+title: OSFI Guideline E-23 — Model Risk Management (effective 2027-05-01)
+
+rules:
+  - id: e23.inventory.registration
+    title: Model is registered in the Unity Catalog model registry
+    dimension: registration
+    requirement: "2.1"
+    requirement_title: Identify and track all models in use or recently decommissioned
+    when: {field: registered_model_name, op: is_null}
+    outcomes:
+      - when: {field: registration_status, op: eq, value: unregistered}
+        severity: info
+        message: Model is not registered in Unity Catalog.
+        detail: "registration_status={registration_status!r}; registered_model_name is None."
+      - severity: warn
+        message: Model is not registered in Unity Catalog.
+        detail: "registration_status={registration_status!r}; registered_model_name is None."
+
+  - id: e23.deployment.champion_alias
+    title: Registered model has a champion alias (controlled production version)
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deploy in an environment with quality and change control
+    when:
+      all:
+        - {field: registered_model_name, op: not_null}
+        - {field: champion_version, op: is_null}
+    outcomes:
+      - severity: warn
+        message: Registered model has no champion version alias.
+        detail: "registered_model_name={registered_model_name!r}; champion_version is None."
+
+  - id: e23.inventory.owner
+    title: Model has a declared model owner
+    dimension: ownership
+    requirement: "1.1"
+    requirement_title: Reporting structures and resourcing enable sound model governance
+    citation: {appendix: "1"}
+    when: {field: owner, op: is_null}
+    outcomes:
+      - severity: info
+        message: Model has no declared owner.
+        detail: owner field is None in model_inventory.
+
+  - id: e23.risk_rating.model_type
+    title: Model type is recorded (input to the model risk rating)
+    dimension: model_type
+    requirement: "2.2"
+    requirement_title: Model risk rating approach
+    when: {field: model_type, op: is_null}
+    outcomes:
+      - severity: info
+        message: Model type is not specified.
+        detail: model_type field is None in model_inventory.
+
+  - id: e23.data.lineage
+    title: Training data lineage is recorded
+    dimension: data_lineage
+    requirement: "3.2"
+    requirement_title: Data used to develop the model is suitable for the intended use
+    when:
+      count: edges
+      where: {field: edge_type, op: eq, value: data}
+      op: eq
+      value: 0
+    outcomes:
+      - severity: warn
+        message: No data lineage edge recorded for this model.
+        detail: No edge with edge_type='data' found in lineage_edges.
+
+  - id: e23.monitoring.snapshots
+    title: Model has monitoring evidence
+    dimension: monitoring
+    requirement: "3.6"
+    requirement_title: Standards for model monitoring and decommission
+    when: {count: snapshots, op: eq, value: 0}
+    outcomes:
+      - when: {field: endpoint_name, op: truthy}
+        severity: high
+        message: No monitoring snapshots found.
+        detail: "Model is deployed to endpoint {endpoint_name!r} but has no monitoring snapshots."
+      - when: {field: registered_model_name, op: not_null}
+        severity: warn
+        message: No monitoring snapshots found.
+        detail: Model is registered but has no monitoring snapshots.
+      - severity: info
+        message: No monitoring snapshots found.
+        detail: Model has no monitoring snapshots.
+
+  - id: e23.development.genai_eval
+    title: Agent has GenAI evaluation evidence
+    dimension: eval_evidence
+    requirement: "3.3"
+    requirement_title: Development standards for performance and documentation
+    when:
+      all:
+        - {field: model_type, op: eq, value: agent}
+        - count: snapshots
+          where: {field: source, op: eq, value: genai_eval}
+          op: eq
+          value: 0
+    outcomes:
+      - severity: high
+        message: Agent model lacks GenAI evaluation evidence.
+        detail: "model_type='agent' but no snapshot with source='genai_eval' found."
+
+  # --- Sign-off (proposed): evaluated only once the sign-off workflow records decisions. -------
+  # Promote to `active` when signoff_decisions is populated; until then every served model would
+  # raise it. E-23 allows approval "despite identified weaknesses or limitations provided that
+  # compensating mitigants are in place" — recorded here as decision 'condition'.
+  - id: e23.approval.current_version
+    title: Served model version has a recorded approval (approve or condition)
+    dimension: approval
+    requirement: "3.4"
+    requirement_title: Independent review and model approval
+    status: proposed
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - count: signoffs
+          where:
+            all:
+              - {field: role, op: eq, value: approver}
+              - {field: decision, op: in, value: [approve, condition]}
+              - {field: model_version, op: eq, value_field: model_version}
+          op: eq
+          value: 0
+    outcomes:
+      - severity: high
+        message: Served model version has no recorded approval.
+        detail: "endpoint_name={endpoint_name!r}; no approver decision of approve/condition for model_version={model_version!r}."
+
+  - id: e23.approval.rejected
+    title: Served model version is not rejected
+    dimension: approval
+    requirement: "3.4"
+    requirement_title: Independent review and model approval
+    status: proposed
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - count: signoffs
+          where:
+            all:
+              - {field: role, op: eq, value: approver}
+              - {field: decision, op: eq, value: reject}
+              - {field: model_version, op: eq, value_field: model_version}
+          op: gt
+          value: 0
+    outcomes:
+      - severity: high
+        message: Served model version was rejected by the model approver.
+        detail: "endpoint_name={endpoint_name!r}; model_version={model_version!r} has a reject decision."

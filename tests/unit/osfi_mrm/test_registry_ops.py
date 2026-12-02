@@ -125,7 +125,7 @@ def _settings():
 
 
 def test_upsert_space_creates_when_no_recorded_id_and_grants_app_via_patch():
-    from osfi_mrm.registry.genie import SAMPLE_QUESTIONS, TABLES, upsert_space
+    from osfi_mrm.registry.genie import OPTIONAL_TABLES, SAMPLE_QUESTIONS, TABLES, upsert_space
 
     api = _FakeApi()
     assert upsert_space(_FakeW(api), _settings(), "wh1", PRINCIPAL) == SID
@@ -133,8 +133,10 @@ def test_upsert_space_creates_when_no_recorded_id_and_grants_app_via_patch():
     post = api.calls[0]
     assert post[1] == "/api/2.0/genie/spaces"
     assert post[2]["title"] == "MRM Registry" and post[2]["warehouse_id"] == "wh1"
+    # the fake workspace has no tables API, so optional tables are treated as absent
     assert json.loads(post[2]["serialized_space"]) == build_serialized_space(
-        "cat", "reg", list(TABLES), list(SAMPLE_QUESTIONS)
+        "cat", "reg", [t for t in TABLES if t not in OPTIONAL_TABLES], list(SAMPLE_QUESTIONS),
+        example_model_key="cat.smp.pd_classifier",
     )
     assert api.calls[1][1] == f"/api/2.0/permissions/genie/{SID}"
     assert api.calls[1][2] == {
@@ -231,3 +233,14 @@ def test_run_setup_proceeds_when_schemas_absent_or_marked():
     run_setup(spark2, _FakeW(_FakeApi(), {"cat.reg": _managed(), "cat.smp": _managed()}),
               _settings(), None)
     assert spark2.statements == setup_statements(_settings(), None)
+
+
+def test_signoff_status_view_uses_latest_approver_decision():
+    from osfi_mrm.registry.ops import signoff_status_view_ddl
+
+    ddl = signoff_status_view_ddl("c", "r")
+    assert ddl.splitlines()[0] == "CREATE OR REPLACE VIEW c.r.signoff_status AS"
+    assert "PARTITION BY model_key, model_version, role ORDER BY decided_at DESC" in ddl
+    for state in ("pending", "rejected", "review_due", "conditional", "approved"):
+        assert f"'{state}'" in ddl
+    assert "FROM c.r.model_inventory i" in ddl

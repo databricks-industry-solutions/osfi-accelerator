@@ -8,7 +8,11 @@ from osfi_mrm.config import Settings
 from osfi_mrm.registry.comments import comment_statements
 from osfi_mrm.registry.functions import assistant_function_ddl
 from osfi_mrm.registry.genie import upsert_space
-from osfi_mrm.registry.ops import scorecard_view_ddl
+from osfi_mrm.registry.ops import (
+    prevalidation_latest_view_ddl,
+    scorecard_view_ddl,
+    signoff_status_view_ddl,
+)
 from osfi_mrm.registry.ownership import (
     GENIE_SPACE_ID,
     GENIE_SPACE_PROPERTY,
@@ -31,6 +35,8 @@ def setup_statements(settings: Settings, app_principal: str | None) -> list[str]
         f"CREATE SCHEMA IF NOT EXISTS {settings.samples} {marker}",
         *registry_ddl(c, r),
         scorecard_view_ddl(c, r),
+        signoff_status_view_ddl(c, r),
+        prevalidation_latest_view_ddl(c, r),
         *assistant_function_ddl(c, r),
         *comment_statements(c, r),
     ]

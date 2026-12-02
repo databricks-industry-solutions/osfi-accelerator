@@ -49,10 +49,6 @@ venv/
 env/
 ENV/
 
-# Node -----------------------------------------------------------------
-node_modules/
-.pnpm-store/
-
 # Build / dist ---------------------------------------------------------
 out/
 .next/
@@ -95,9 +91,6 @@ mlruns/
 
 # Accelerator build and test outputs ----------------------------------
 .envrc
-**/node_modules/
-apps/mrm-registry/dist/
-apps/mrm-registry/client/dist/
-apps/mrm-registry/test-results/
-mrm-registry/dist/
-mrm-registry/test-results/
+
+# Guideline PDFs are downloaded from their sources, not committed (see guidelines/MANIFEST.md).
+guidelines/pdfs/*.pdf

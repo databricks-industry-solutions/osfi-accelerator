@@ -78,3 +78,23 @@ def test_write_gap_findings_without_keys_or_findings_does_nothing():
     spark = _Spark()
     write.write_gap_findings(spark, "c", "reg", [], "2026-01-01T00:00:00+00:00")
     assert spark.calls == []
+
+
+
+def test_write_records_replaces_documentation_rows(fake_pyspark_types):
+    spark = _Spark()
+    spark.catalog = type("C", (), {"tableExists": staticmethod(lambda t: True)})()
+    rec = {**_record(KEY), "documentation": {"model_key": KEY, "notebook": [{"type": "markdown",
+                                                                            "source": "x"}],
+                                             "harvested_at": "2026-01-01T00:00:00+00:00"}}
+    write.write_records(spark, "c", "reg", [rec])
+    deletes = [s for s, _ in spark.calls if s.startswith("DELETE")]
+    assert "DELETE FROM c.reg.model_documentation WHERE array_contains(:model_keys, model_key)" \
+        in deletes
+
+
+def test_documentation_is_skipped_when_the_table_is_missing(fake_pyspark_types, capsys):
+    spark = _Spark()
+    spark.catalog = type("C", (), {"tableExists": staticmethod(lambda t: False)})()
+    write.write_records(spark, "c", "reg", [{**_record(KEY), "documentation": {"model_key": KEY}}])
+    assert "re-run setup" in capsys.readouterr().out

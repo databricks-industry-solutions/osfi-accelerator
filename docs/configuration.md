@@ -54,4 +54,4 @@ Jobs UI, or edit `pause_status` in `resources/refresh.job.yml` and redeploy. Cha
   the default. To keep the schemas, run the teardown notebook interactively with `drop_schemas`
   set to `false`.
 - App environment: the bundle sets `MRM_CATALOG`, `MRM_REGISTRY_SCHEMA` and the warehouse resource
-  for the app; see `apps/mrm-registry/README.md`.
+  for the app; see `apps/mrm/README.md`.

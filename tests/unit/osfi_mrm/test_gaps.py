@@ -48,7 +48,9 @@ def test_every_finding_has_required_keys():
     inv = _inv(model_key="c.s.exp:e", registered_model_name=None, champion_version=None,
                owner=None, model_type=None, registration_status="unregistered")
     for f in analyze_model(inv, [], []):
-        assert set(f.keys()) == {"model_key", "dimension", "severity", "message", "detail"}
+        assert set(f.keys()) == {"model_key", "dimension", "severity", "message", "detail",
+                                 "rule_id", "guideline", "requirement"}
+        assert f["guideline"] == "CA_OSFI_E-23_Model-Risk-Management_2027"
         assert f["severity"] in ("info", "warn", "high")
         assert f["model_key"] == "c.s.exp:e"
 
