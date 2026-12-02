@@ -113,11 +113,24 @@ class _FakeW:
         self.schemas = NS(get=get)
 
 
+class _Rows:
+    def __init__(self, rows):
+        self.rows = rows
+
+    def collect(self):
+        return self.rows
+
+
 class _Spark:
-    def __init__(self):
+    """Records statements. DESCRIBE answers with an up-to-date table (no migration needed)."""
+
+    def __init__(self, columns=("decision_id", "residual_risk", "justification")):
         self.statements = []
+        self.columns = columns
 
     def sql(self, stmt):
+        if stmt.startswith("DESCRIBE TABLE"):
+            return _Rows([{"col_name": c} for c in self.columns])
         self.statements.append(stmt)
 
 

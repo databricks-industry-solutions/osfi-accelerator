@@ -411,10 +411,12 @@
           ${fact('Model type', val(i.model_type))}${fact('Risk tier', val(details.risk_tier))}
           ${fact('Materiality', val(details.materiality))}${fact('Complexity', val(details.complexity))}
           ${fact('Review status', val(details.review_status))}${fact('Owner', val(i.owner))}
+          ${fact('Developer', val(details.developer))}${fact('Origin', val(details.origin))}
+          ${fact('Deployed to production', val(details.deployed_at))}
           ${fact('Serving endpoint', val(i.endpoint_name))}${fact('Inference table', val(i.inference_table))}
           ${fact('Monitored tables', list(i.monitor_tables))}${fact('Experiment / run', val([i.experiment_id, i.run_id].filter(Boolean).join(' / ')))}
           ${fact('Harvested', when(i.harvested_at))}
-        </div>`, gd)}
+        </div>${appendix1(i, details, doc, d)}`, gd)}
       ${section('findings', table([
           { label: 'Severity', render: (r) => pill(r.severity) },
           { label: 'Requirement', render: (r) => (r.requirement ? `<span class="req-id">${esc(r.requirement)}</span> <span class="muted">${esc(r.guideline || '')}</span>` : dash) },
@@ -441,6 +443,7 @@
           { label: 'By', key: 'decided_by' },
           { label: 'Rationale', key: 'rationale' },
           { label: 'Conditions', render: (r) => list(r.conditions) },
+          { label: 'Residual risk', render: (r) => val(r.residual_risk) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
         ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
         ${d.signoff_available && i.model_version ? decisionForm(i, details) : ''}`, gd)}
@@ -513,11 +516,46 @@
     app.innerHTML = html;
   }
 
+  // ---------- E-23 Appendix 1 record ----------
+  function appendix1(i, details, doc, d) {
+    const mine = (d.signoffs || []).filter((r) => r.model_version === i.model_version);
+    const latest = (role) => mine.find((r) => r.role === role) || null;
+    const rev = latest('reviewer');
+    const app_ = latest('approver');
+    const edges = d.lineage || [];
+    const has = (v) => !(v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length));
+    const rows = [
+      ['All identified models', 'Model ID', i.model_key],
+      ['All identified models', 'Name and description', has(i.use_case) && has(doc.model_description) ? `${i.use_case}` : null],
+      ['All identified models', 'Model risk rating', details.risk_tier],
+      ['All identified models', 'Model owner', i.owner],
+      ['All identified models', 'Model developer', details.developer],
+      ['All identified models', 'Model origin', details.origin],
+      ['Inventoried models', 'Model version', i.model_version],
+      ['Inventoried models', 'Date deployed into production', i.endpoint_name ? details.deployed_at : 'not served'],
+      ['Inventoried models', 'Model reviewer', rev && rev.decided_by],
+      ['Inventoried models', 'Model approver', app_ && app_.decided_by],
+      ['Inventoried models', 'Model dependencies', edges.length ? `${edges.length} recorded` : null],
+      ['Inventoried models', 'Data sources', edges.some((e) => e.edge_type === 'data') ? ((n) => `${n} table${n === 1 ? '' : 's'}`)(edges.filter((e) => e.edge_type === 'data').length) : null],
+      ['Inventoried models', 'Approved uses', app_ && (app_.approved_uses || []).join('; ')],
+      ['Inventoried models', 'Limitations', app_ && (app_.limitations || []).join('; ')],
+      ['Inventoried models', 'Most recent review', rev && rev.decided_at],
+      ['Inventoried models', 'Monitoring status', (d.monitoring || []).length ? `${d.monitoring.length} metrics` : null],
+      ['Inventoried models', 'Next review date', app_ && app_.next_review_date],
+    ];
+    const missing = rows.filter((r) => !has(r[2])).length;
+    return `<h3>E-23 Appendix 1 record <span class="muted">(${rows.length - missing} of ${rows.length} on record)</span></h3>${table([
+      { label: 'Applies to', render: (r) => `<span class="muted">${esc(r[0])}</span>` },
+      { label: 'Field', render: (r) => esc(r[1]) },
+      { label: 'On record', render: (r) => (has(r[2]) ? esc(r[2]) : pill('missing', 'warn')) },
+    ], rows)}`;
+  }
+
   // ---------- recording a decision ----------
   function decisionForm(i, details) {
     const tier = (details && details.risk_tier) || '';
     return `<details class="decision no-print" id="decisionBox"><summary><strong>Record a decision</strong>
-        <span class="muted">for version ${esc(i.model_version)}, as you. Separation of duties is enforced: the model owner cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
+        <span class="muted">for version ${esc(i.model_version)}, as you. Independence is enforced: the model owner and developer cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
       <form id="decisionForm" class="decision-form">
         <input type="hidden" name="model_version" value="${esc(i.model_version)}">
         <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option></select></label>
@@ -527,6 +565,8 @@
         <label class="wide">Approved uses <span class="muted">(one per line; required for an approval)</span><textarea name="approved_uses" rows="2"></textarea></label>
         <label class="wide">Limitations <span class="muted">(one per line)</span><textarea name="limitations" rows="2"></textarea></label>
         <label>Affirmed risk rating<input name="risk_rating" maxlength="64" value="${esc(tier)}"></label>
+        <label>Residual risk <span class="muted">(required for an approval)</span><select name="residual_risk"><option value="">—</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label class="wide">Justification <span class="muted">(for using the model with known limitations; or give conditions above)</span><textarea name="justification" rows="2" maxlength="4000"></textarea></label>
         <label>Next review date<input name="next_review_date" type="date"></label>
         <label class="wide">Evidence pack <span class="muted">(/Volumes/ path or https:// link to the printed pack)</span><input name="evidence_pack_uri" maxlength="1000"></label>
         <div class="wide"><button type="submit" class="btn">Record decision</button> <span id="decisionMsg" role="status"></span></div>
@@ -547,6 +587,7 @@
         decision: f.get('decision'), rationale: opt('rationale'), conditions: lines('conditions'),
         approved_uses: lines('approved_uses'), limitations: lines('limitations'),
         risk_rating: opt('risk_rating'), next_review_date: opt('next_review_date'),
+        residual_risk: opt('residual_risk'), justification: opt('justification'),
         evidence_pack_uri: opt('evidence_pack_uri'),
       };
       btn.disabled = true;

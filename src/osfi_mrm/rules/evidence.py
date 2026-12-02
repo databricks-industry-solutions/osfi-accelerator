@@ -36,6 +36,9 @@ INVENTORY_FIELDS: dict[str, str] = {
     "details.materiality": "Model materiality (mrm_materiality or model_materiality tag)",
     "details.complexity": "Model complexity (mrm_complexity or model_complexity tag)",
     "details.review_status": "Review status, e.g. REQUESTED (mrm_review_status or model_review)",
+    "details.developer": "Model developer: mrm_developer tag, else the version or run creator",
+    "details.origin": "Model origin: internal, vendor, open_source, third_party_data (mrm_model_origin)",
+    "details.deployed_at": "Date deployed into production (mrm_deployed_on, else endpoint config time)",
 }
 
 COLLECTIONS: dict[str, dict[str, str]] = {

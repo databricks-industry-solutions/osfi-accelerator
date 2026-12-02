@@ -21,7 +21,7 @@ from osfi_mrm.registry.ownership import (
     recorded_genie_space_id,
     schema_properties,
 )
-from osfi_mrm.registry.schema import registry_ddl
+from osfi_mrm.registry.schema import ADDED_COLUMNS, add_column_statements, registry_ddl
 
 
 def setup_statements(settings: Settings, app_principal: str | None) -> list[str]:
@@ -53,6 +53,19 @@ def setup_statements(settings: Settings, app_principal: str | None) -> list[str]
     return stmts
 
 
+def migrate_columns(spark, settings: Settings) -> list[str]:
+    """Add columns introduced after a table's first release to an older registry."""
+    done = []
+    for table in ADDED_COLUMNS:
+        rows = spark.sql(f"DESCRIBE TABLE {settings.registry}.{table}").collect()
+        existing = {r["col_name"] for r in rows if r["col_name"] and not r["col_name"].startswith("#")}
+        for stmt in add_column_statements(settings.catalog, settings.registry_schema, table,
+                                          existing):
+            spark.sql(stmt)
+            done.append(stmt)
+    return done
+
+
 def _require_ownable(w, flag: str, full_name: str) -> None:
     """Refuse to stamp ownership on a schema this accelerator did not create."""
     props = schema_properties(w, full_name)  # one read per schema
@@ -78,6 +91,7 @@ def run_setup(
     _require_ownable(w, "samples_schema", settings.samples)
     for stmt in setup_statements(settings, app_principal):
         spark.sql(stmt)
+    migrate_columns(spark, settings)
     if not warehouse_id:
         return None
     recorded = recorded_genie_space_id(w, settings.registry)

@@ -19,6 +19,7 @@ Contract
 from __future__ import annotations
 
 import contextlib
+import datetime as dt
 import json
 import os
 import tempfile
@@ -56,7 +57,8 @@ def read_registry(client, model_name: str, w=None) -> dict:
     -------
     dict
         Keys: ``name``, ``champion_version``, ``tags``, ``version_tags``,
-        ``model_version``, ``run_id``, ``model_id``, ``source``, ``owner``.
+        ``model_version``, ``run_id``, ``model_id``, ``source``, ``owner``, ``developer``
+        (the champion version's creator).
     """
     rm = client.get_registered_model(model_name)
     aliases: dict = rm.aliases if rm.aliases else {}
@@ -65,6 +67,7 @@ def read_registry(client, model_name: str, w=None) -> dict:
     run_id = None
     model_id = None
     source = None
+    developer = None
     version_tags: dict = {}
 
     if champion_version is not None:
@@ -72,6 +75,8 @@ def read_registry(client, model_name: str, w=None) -> dict:
         run_id = mv.run_id
         model_id = getattr(mv, "model_id", None)
         source = mv.source
+        # E-23 Appendix 1 "model developer": the identity that created the version.
+        developer = getattr(mv, "user_id", None) or None
         version_tags = dict(mv.tags) if mv.tags else {}
 
     # Owner: available from the UC Models SDK (not from MlflowClient).
@@ -92,6 +97,7 @@ def read_registry(client, model_name: str, w=None) -> dict:
         "model_id": model_id,
         "source": source,
         "owner": owner,
+        "developer": developer,
     }
 
 
@@ -116,7 +122,7 @@ def read_run(client, run_id: str) -> dict:
     Returns
     -------
     dict
-        Keys: ``run_id``, ``experiment_id``, ``params``, ``metrics``,
+        Keys: ``run_id``, ``experiment_id``, ``user_id``, ``params``, ``metrics``,
         ``tags``, ``dataset_inputs``.
     """
     run = client.get_run(run_id)
@@ -151,6 +157,7 @@ def read_run(client, run_id: str) -> dict:
     return {
         "run_id": run_id,
         "experiment_id": run.info.experiment_id,
+        "user_id": getattr(run.info, "user_id", None) or None,
         "params": dict(data.params),
         "metrics": dict(data.metrics),
         "tags": dict(data.tags),
@@ -258,7 +265,8 @@ def read_serving(w, endpoint_name: str | None) -> dict | None:
     -------
     dict | None
         Keys: ``name``, ``ready``, ``entity_name``, ``entity_version``,
-        ``inference_table``, ``enabled``.
+        ``inference_table``, ``enabled``, ``deployed_at`` (ISO UTC, when the live config last
+        changed).
     """
     if not endpoint_name:
         return None
@@ -288,6 +296,13 @@ def read_serving(w, endpoint_name: str | None) -> dict | None:
 
     state = getattr(ep, "state", None)
     ready = str(getattr(state, "ready", None))
+    # E-23 Appendix 1 "date of deployment into production": when the live config last changed
+    # (the served version's rollout). Epoch milliseconds from the API.
+    updated = getattr(ep, "last_updated_timestamp", None) or getattr(ep, "creation_timestamp", None)
+    deployed_at = None
+    if isinstance(updated, (int, float)) and updated > 0:
+        deployed_at = (dt.datetime.fromtimestamp(updated / 1000, tz=dt.UTC)
+                       .isoformat(timespec="seconds"))
 
     return {
         "name": endpoint_name,
@@ -296,6 +311,7 @@ def read_serving(w, endpoint_name: str | None) -> dict | None:
         "entity_version": entity_version,
         "inference_table": inference_table,
         "enabled": enabled,
+        "deployed_at": deployed_at,
     }
 
 

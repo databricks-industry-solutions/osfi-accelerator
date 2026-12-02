@@ -11,12 +11,12 @@ from mrm_app import signoff
 from tests.unit.app.fakes import OBO, FakeExecutor, make_app
 
 TODAY = dt.date(2026, 12, 2)
-INV = [{"model_key": "cat.s.credit", "model_version": "3", "owner": "dev@example.com",
-        "details": '{"risk_tier":"tier_1"}'}]
+INV = [{"model_key": "cat.s.credit", "model_version": "3", "owner": "dev-one",
+        "details": '{"risk_tier":"tier_1","developer":"builder-one"}'}]
 FINDINGS = [{"severity": "warn", "dimension": "monitoring", "rule_id": "e23.monitoring.snapshots"}]
 PACKS = [{"pack": "osfi_e23", "pack_version": "1.0.0"}]
 REVIEW = {"role": "reviewer", "model_version": "3", "decision": "approve",
-          "decided_by": "reviewer@example.com"}
+          "decided_by": "reviewer-one"}
 
 
 def body(**over):
@@ -27,11 +27,13 @@ def body(**over):
 
 
 def approval(**over):
-    return body(role="approver", approved_uses=["Retail credit adjudication"],
-                next_review_date="2027-12-01", **over)
+    b = {"role": "approver", "approved_uses": ["Retail credit adjudication"],
+         "next_review_date": "2027-12-01", "residual_risk": "medium"}
+    b.update(over)
+    return body(**b)
 
 
-def responses(me="reviewer@example.com", history=None, inv=INV):
+def responses(me="reviewer-one", history=None, inv=INV):
     return {"MODEL_INVENTORY": inv, "WHOAMI": [{"user": me}],
             "MODEL_SIGNOFFS": history if history is not None else [],
             "MODEL_FINDINGS": FINDINGS, "RULE_PACK_VERSIONS": PACKS, "INSERT_SIGNOFF": []}
@@ -54,7 +56,8 @@ def inserted(ex):
     ({"role": "owner"}, "role"),
     ({"decision": "maybe"}, "decision"),
     ({"rationale": "  "}, "rationale"),
-    ({"decision": "condition"}, "condition"),
+    ({"decision": "condition"}, "mitigant"),
+    ({"residual_risk": "extreme"}, "residual_risk"),
     ({"next_review_date": "2026-12-01"}, "future"),
     ({"next_review_date": "soon"}, "YYYY-MM-DD"),
     ({"evidence_pack_uri": "s3://bucket/x"}, "evidence_pack_uri"),
@@ -85,7 +88,7 @@ def test_reviewer_decision_is_inserted_as_the_user():
     r, ex = post(body(), responses())
     assert r.status_code == 201, r.get_json()
     out = r.get_json()
-    assert out["decided_by"] == "reviewer@example.com" and out["role"] == "reviewer"
+    assert out["decided_by"] == "reviewer-one" and out["role"] == "reviewer"
     row = inserted(ex)
     assert row["decision_id"] == out["decision_id"]
     assert json.loads(row["findings_snapshot"]) == FINDINGS
@@ -95,27 +98,27 @@ def test_reviewer_decision_is_inserted_as_the_user():
 
 
 def test_owner_cannot_review_own_model():
-    r, ex = post(body(), responses(me="DEV@example.com"))
+    r, ex = post(body(), responses(me="DEV-ONE"))
     assert r.status_code == 403 and "owner" in r.get_json()["message"]
     assert inserted(ex) is None
 
 
 def test_approval_needs_a_prior_review():
-    r, ex = post(approval(), responses(me="approver@example.com"))
+    r, ex = post(approval(), responses(me="approver-one"))
     assert r.status_code == 409 and inserted(ex) is None
-    r, _ = post(approval(), responses(me="approver@example.com",
+    r, _ = post(approval(), responses(me="approver-one",
                                       history=[{**REVIEW, "decision": "reject"}]))
     assert r.status_code == 409
 
 
 def test_reviewer_cannot_also_approve():
-    r, ex = post(approval(), responses(me="reviewer@example.com", history=[REVIEW]))
+    r, ex = post(approval(), responses(me="reviewer-one", history=[REVIEW]))
     assert r.status_code == 403 and "reviewer" in r.get_json()["message"]
     assert inserted(ex) is None
 
 
 def test_approval_defaults_risk_rating_to_the_risk_tier():
-    r, ex = post(approval(), responses(me="approver@example.com", history=[REVIEW]))
+    r, ex = post(approval(), responses(me="approver-one", history=[REVIEW]))
     assert r.status_code == 201, r.get_json()
     row = inserted(ex)
     assert row["risk_rating"] == "tier_1" and row["next_review_date"] == "2027-12-01"
@@ -123,7 +126,7 @@ def test_approval_defaults_risk_rating_to_the_risk_tier():
 
 
 def test_reject_needs_no_prior_review():
-    r, ex = post(body(role="approver", decision="reject"), responses(me="approver@example.com"))
+    r, ex = post(body(role="approver", decision="reject"), responses(me="approver-one"))
     assert r.status_code == 201 and inserted(ex)["decision"] == "reject"
 
 
@@ -153,3 +156,32 @@ def test_requires_token():
     ex = FakeExecutor(responses())
     r = make_app(ex).test_client().post("/api/signoff/decisions", json=body())
     assert r.status_code == 401 and ex.calls == []
+
+
+def test_approval_needs_residual_risk():
+    with pytest.raises(signoff.SignoffError, match="residual"):
+        signoff.validate(body(role="approver", approved_uses=["x"], next_review_date="2027-12-01"),
+                         TODAY)
+
+
+def test_condition_accepts_a_justification_instead_of_mitigants():
+    d = signoff.validate(body(decision="condition", justification="Stakeholders accept the gap."),
+                         TODAY)
+    assert d["conditions"] == [] and d["justification"]
+
+
+def test_developer_cannot_review_or_approve():
+    r, ex = post(body(), responses(me="Builder-One"))
+    assert r.status_code == 403 and "developer" in r.get_json()["message"]
+    r, _ = post(approval(), responses(me="builder-one", history=[REVIEW]))
+    assert r.status_code == 403
+    assert inserted(ex) is None
+
+
+def test_residual_risk_and_justification_are_stored():
+    r, ex = post(approval(decision="condition", conditions=["Quarterly backtest"],
+                          justification="Known limitation on thin-file applicants."),
+                 responses(me="approver-one", history=[REVIEW]))
+    assert r.status_code == 201, r.get_json()
+    row = inserted(ex)
+    assert row["residual_risk"] == "medium" and row["justification"].startswith("Known")

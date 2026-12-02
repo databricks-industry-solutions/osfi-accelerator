@@ -71,8 +71,8 @@ ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END, dimensi
 
 MODEL_SIGNOFFS = f"""
 SELECT decision_id, model_version, role, decision, decided_by, decided_at, rationale,
-       conditions, approved_uses, limitations, risk_rating, evidence_pack_uri,
-       rule_pack_version, next_review_date
+       conditions, approved_uses, limitations, risk_rating, residual_risk, justification,
+       evidence_pack_uri, rule_pack_version, next_review_date
 FROM {_t('signoff_decisions')}
 WHERE model_key = :model_key
 ORDER BY decided_at DESC
@@ -217,12 +217,13 @@ INSERT_SIGNOFF = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
    conditions, approved_uses, limitations, risk_rating, evidence_pack_uri, findings_snapshot,
-   rule_pack_version, next_review_date)
+   rule_pack_version, next_review_date, residual_risk, justification)
 SELECT :decision_id, :model_key, :model_version, :role, :decision, current_user(),
        current_timestamp(), :rationale,
        from_json(:conditions, 'ARRAY<STRING>'), from_json(:approved_uses, 'ARRAY<STRING>'),
        from_json(:limitations, 'ARRAY<STRING>'), :risk_rating, :evidence_pack_uri,
-       :findings_snapshot, :rule_pack_version, CAST(:next_review_date AS DATE)
+       :findings_snapshot, :rule_pack_version, CAST(:next_review_date AS DATE),
+       :residual_risk, :justification
 """
 
 ALL = {

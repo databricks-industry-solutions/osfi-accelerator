@@ -5,9 +5,13 @@ The write follows the contract in ``docs/signoff.md``:
 - **On behalf of the signed-in user.** The statement runs with the user's token, so Unity Catalog
   grants decide who may write (grant ``MODIFY`` on ``signoff_decisions`` to the review and approval
   groups only), and ``decided_by`` is ``current_user()`` as the warehouse sees it, not a header.
-- **Separation of duties.** A reviewer or approver may not be the model owner, and the approver of
-  a version may not be the person who reviewed it. An approval (``approve`` or ``condition``)
-  needs a reviewer recommendation of ``approve`` or ``condition`` for the same version first.
+- **Separation of duties.** Review is independent from development (E-23 3.4): a reviewer or
+  approver may not be the model owner or the model developer, and the approver of a version may
+  not be the person who reviewed it. An approval (``approve`` or ``condition``) needs a reviewer
+  recommendation of ``approve`` or ``condition`` for the same version first.
+- **The approval decision E-23 describes.** An approver's approval affirms the risk rating *and*
+  the residual risk assessment, and a model approved despite weaknesses carries compensating
+  mitigants (``conditions``) or a stakeholder justification.
 - **Append only.** Decisions are inserted, never updated or deleted. Correct one by adding another.
 - **Evidence captured.** The open findings and the rule-pack version are stored with the decision.
 """
@@ -23,6 +27,7 @@ from mrm_app import queries
 
 ROLES = ("reviewer", "approver")
 DECISIONS = ("approve", "condition", "reject")
+RESIDUAL = ("low", "medium", "high")
 MAX_TEXT = 4000
 MAX_ITEM = 500
 MAX_ITEMS = 20
@@ -82,6 +87,16 @@ def _same(a: str | None, b: str | None) -> bool:
     return bool(a and b) and a.strip().lower() == b.strip().lower()
 
 
+def _details(inv: dict) -> dict:
+    details = inv.get("details")
+    if isinstance(details, str):
+        try:
+            details = json.loads(details)
+        except ValueError:
+            details = None
+    return details if isinstance(details, dict) else {}
+
+
 def validate(body: dict, today: dt.date | None = None) -> dict:
     """Shape-check a request body. Pure, so it is unit tested without a warehouse."""
     if not isinstance(body, dict):
@@ -105,9 +120,16 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
         "risk_rating": _text(body, "risk_rating", limit=64),
         "evidence_pack_uri": _text(body, "evidence_pack_uri", limit=1000),
         "next_review_date": _review_date(body, today),
+        "residual_risk": _text(body, "residual_risk", limit=16),
+        "justification": _text(body, "justification"),
     }
-    if decision == "condition" and not d["conditions"]:
-        raise SignoffError("a 'condition' decision needs at least one condition or mitigant")
+    if d["residual_risk"] is not None:
+        d["residual_risk"] = d["residual_risk"].lower()
+        if d["residual_risk"] not in RESIDUAL:
+            raise SignoffError(f"residual_risk must be one of {', '.join(RESIDUAL)}")
+    if decision == "condition" and not (d["conditions"] or d["justification"]):
+        raise SignoffError("a 'condition' decision needs a compensating mitigant (conditions) or "
+                           "a justification for using the model with known limitations")
     if d["evidence_pack_uri"] and not URI.fullmatch(d["evidence_pack_uri"]):
         raise SignoffError("evidence_pack_uri must be a /Volumes/ path or an https:// URL")
     if role == "approver" and decision != "reject":
@@ -115,6 +137,9 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
             raise SignoffError("an approval needs the approved uses (E-23 Appendix 1)")
         if d["next_review_date"] is None:
             raise SignoffError("an approval needs a next review date")
+        if d["residual_risk"] is None:
+            raise SignoffError("an approval affirms the residual risk assessment: set "
+                               "residual_risk (E-23 3.4)")
     return d
 
 
@@ -132,9 +157,13 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
     me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
     if not me:
         raise SignoffError("Could not resolve the signed-in user", 403)
+    details = _details(inv)
     if _same(me, inv.get("owner")):
         raise SignoffError("Separation of duties: the model owner cannot review or approve "
                            "their own model.", 403)
+    if _same(me, details.get("developer")):
+        raise SignoffError("Independence: the model developer cannot review or approve the "
+                           "model (E-23 3.4).", 403)
     history, available = reader.optional(queries.MODEL_SIGNOFFS, model_key=d["model_key"])
     if not available:
         raise SignoffError("The sign-off table is not set up yet. Run the setup job.", 404)
@@ -151,13 +180,7 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
             raise SignoffError("An approval needs a reviewer recommendation of approve or "
                                "condition for this version first.", 409)
     if d["role"] == "approver" and not d["risk_rating"]:
-        details = inv.get("details")
-        if isinstance(details, str):
-            try:
-                details = json.loads(details)
-            except ValueError:
-                details = None
-        d["risk_rating"] = (details or {}).get("risk_tier") if isinstance(details, dict) else None
+        d["risk_rating"] = details.get("risk_tier")
     findings = reader.run(queries.MODEL_FINDINGS, model_key=d["model_key"])
     packs, _ = reader.optional(queries.RULE_PACK_VERSIONS)
     decision_id = str(uuid.uuid4())
@@ -178,6 +201,8 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         rule_pack_version=",".join(
             f"{p['pack']}@{p['pack_version']}" for p in packs if p.get("pack")) or None,
         next_review_date=d["next_review_date"].isoformat() if d["next_review_date"] else None,
+        residual_risk=d["residual_risk"],
+        justification=d["justification"],
     )
     return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
             "decision": d["decision"], "model_version": d["model_version"]}
