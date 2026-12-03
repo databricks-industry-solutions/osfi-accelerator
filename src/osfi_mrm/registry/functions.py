@@ -32,4 +32,39 @@ RETURN (
     WHERE dimension = list_models_by_gap.dimension
 )
 """
-    return [get_model_gaps_ddl.strip(), list_models_by_gap_ddl.strip()]
+    r = f"{catalog}.{registry_schema}"
+    # Native read paths for sign-off: callable from SQL, Genie, notebooks, a deployment job's
+    # approval gate, and the Databricks managed MCP server for UC functions.
+    is_approved_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.is_approved(model_key STRING, model_version STRING)
+RETURNS BOOLEAN
+COMMENT 'True when the given model version has a current approver decision of approve or condition (signoff_status approved or conditional). Use it to gate deployment: an unapproved, rejected, breached or overdue version returns false (E-23 3.4).'
+RETURN coalesce((
+    SELECT max(signoff_state IN ('approved', 'conditional'))
+    FROM {r}.signoff_status
+    WHERE model_key = is_approved.model_key AND model_version = is_approved.model_version
+), false)
+"""
+    get_signoff_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.get_signoff(model_key STRING)
+RETURNS STRING
+COMMENT 'Sign-off state of a model: state, approver decision, who decided and when, next review date, and whether a monitoring threshold is breached. Empty string if the model is not in the inventory.'
+RETURN (
+    SELECT coalesce(first(concat_ws(' | ', concat('version ', model_version),
+        concat('state ', signoff_state), concat('decision ', coalesce(decision, 'none')),
+        concat('by ', coalesce(decided_by, '-')), concat('next review ', coalesce(CAST(next_review_date AS STRING), '-')),
+        concat('breached ', CAST(coalesce(breached, false) AS STRING)))), '')
+    FROM {r}.signoff_status WHERE model_key = get_signoff.model_key
+)
+"""
+    due_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.list_models_due_for_review()
+RETURNS STRING
+COMMENT 'Newline-joined model_key: state for every model waiting for a decision or due for review (pending or review_due), for the review queue (E-23 3.4).'
+RETURN (
+    SELECT coalesce(array_join(collect_list(concat(model_key, ': ', signoff_state)), '\n'), '')
+    FROM {r}.signoff_status WHERE signoff_state IN ('pending', 'review_due')
+)
+"""
+    return [get_model_gaps_ddl.strip(), list_models_by_gap_ddl.strip(), is_approved_ddl.strip(),
+            get_signoff_ddl.strip(), due_ddl.strip()]

@@ -331,6 +331,23 @@ def write_rule_catalog(spark, catalog: str, registry_schema: str, rows: list[dic
         f"{catalog}.{registry_schema}.rule_catalog")
 
 
+def write_tier_policy(spark, catalog: str, registry_schema: str, rows: list[dict],
+                      loaded_at: str) -> None:
+    """Replace ``tier_policy`` with the risk-tier policy of the packs evaluated this run."""
+    from pyspark.sql.types import IntegerType, StringType, StructField, StructType, TimestampType
+
+    names = ("pack", "pack_version", "guideline", "tier", "review_interval_days",
+             "approver_group", "reviewer_group", "description")
+    schema = StructType(
+        [StructField(n, IntegerType() if n == "review_interval_days" else StringType(), True)
+         for n in names] + [StructField("loaded_at", TimestampType(), True)])
+    ts = _ts(loaded_at)
+    df = spark.createDataFrame([{**{n: r.get(n) for n in names}, "loaded_at": ts} for r in rows],
+                               schema=schema)
+    df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(
+        f"{catalog}.{registry_schema}.tier_policy")
+
+
 def write_rule_candidates(spark, catalog: str, registry_schema: str, rows: list[dict]) -> None:
     """Upsert ``rule_candidates`` by ``candidate_id`` (a re-proposal replaces its old row,
     except that a candidate a person already reviewed keeps its review)."""

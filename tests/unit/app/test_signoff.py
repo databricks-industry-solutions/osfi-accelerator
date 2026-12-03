@@ -185,3 +185,37 @@ def test_residual_risk_and_justification_are_stored():
     assert r.status_code == 201, r.get_json()
     row = inserted(ex)
     assert row["residual_risk"] == "medium" and row["justification"].startswith("Known")
+
+
+def test_versionless_external_model_can_be_reviewed():
+    inv = [{"model_key": "cat.ext.vendor", "model_version": None, "owner": "biz-owner",
+            "details": '{"origin":"vendor"}'}]
+    payload = body(model_key="cat.ext.vendor")
+    payload.pop("model_version")
+    r, ex = post(payload, responses(inv=inv))
+    assert r.status_code == 201, r.get_json()
+    assert inserted(ex)["model_version"] is None
+
+
+
+def test_tier_policy_enforces_group_and_review_interval():
+    pol = [{"tier": "tier_1", "review_interval_days": 365, "approver_group": "mrm-committee",
+            "reviewer_group": None}]
+    resp = responses(me="approver-one", history=[REVIEW])
+    resp["TIER_POLICY"] = pol
+    resp["IS_GROUP_MEMBER"] = [{"member": False}]
+    r, ex = post(approval(), resp)
+    assert r.status_code == 403 and "mrm-committee" in r.get_json()["message"]
+    assert inserted(ex) is None
+    resp["IS_GROUP_MEMBER"] = [{"member": True}]
+    r, ex = post(approval(next_review_date="2029-01-01"), resp)
+    assert r.status_code == 400 and "365 days" in r.get_json()["message"]
+    r, ex = post(approval(next_review_date="2027-06-01"), resp)
+    assert r.status_code == 201, r.get_json()
+    assert [p["group_name"] for n, p in ex.calls if n == "IS_GROUP_MEMBER"] == ["mrm-committee"]
+
+
+def test_decommissioned_model_cannot_be_approved():
+    inv = [{**INV[0], "details": '{"status":"decommissioned","developer":"builder-one"}'}]
+    r, ex = post(approval(), responses(me="approver-one", history=[REVIEW], inv=inv))
+    assert r.status_code == 409 and inserted(ex) is None

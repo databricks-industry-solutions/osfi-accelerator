@@ -61,12 +61,26 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class TierPolicy:
+    """How intensely a risk tier is governed (E-23 2.3): the rating drives review frequency and
+    the authority needed to approve. Groups are Unity Catalog / account groups; ``None`` means
+    any reviewer or approver may decide (separation of duties still applies)."""
+
+    tier: str
+    review_interval_days: int
+    approver_group: str | None = None
+    reviewer_group: str | None = None
+    description: str = ""
+
+
+@dataclass(frozen=True)
 class RulePack:
     pack: str
     version: str
     guideline: str
     title: str
     rules: tuple[Rule, ...]
+    tier_policy: tuple[TierPolicy, ...] = ()
 
     def active(self) -> list[Rule]:
         return [r for r in self.rules if r.status == "active"]
@@ -172,7 +186,48 @@ def parse_pack(doc: dict) -> RulePack:
     if dupes:
         raise PackError(f"duplicate rule ids: {dupes}")
     return RulePack(str(doc["pack"]), str(doc["version"]), str(doc["guideline"]),
-                    str(doc["title"]), rules)
+                    str(doc["title"]), rules, parse_tier_policy(doc.get("tier_policy")))
+
+
+_TIER = re.compile(r"^[A-Za-z0-9_.-]{1,40}$")
+_GROUP = re.compile(r"^[A-Za-z0-9 _.@-]{1,128}$")
+
+
+def parse_tier_policy(raw: Any) -> tuple[TierPolicy, ...]:
+    """Validate the optional ``tier_policy`` list of a pack."""
+    if raw is None:
+        return ()
+    if not isinstance(raw, list):
+        raise PackError("tier_policy must be a list")
+    out, seen = [], set()
+    for i, t in enumerate(raw):
+        w = f"tier_policy[{i}]"
+        if not isinstance(t, dict) or set(t) - {"tier", "review_interval_days", "approver_group",
+                                                "reviewer_group", "description"}:
+            raise PackError(f"{w}: must be a mapping of tier, review_interval_days, "
+                            "approver_group, reviewer_group, description")
+        tier = t.get("tier")
+        if not isinstance(tier, str) or not _TIER.fullmatch(tier) or tier in seen:
+            raise PackError(f"{w}: tier must be a unique name matching {_TIER.pattern}")
+        days = t.get("review_interval_days")
+        if not isinstance(days, int) or not 30 <= days <= 3650:
+            raise PackError(f"{w}: review_interval_days must be an integer from 30 to 3650")
+        for g in ("approver_group", "reviewer_group"):
+            if t.get(g) is not None and (not isinstance(t[g], str) or not _GROUP.fullmatch(t[g])):
+                raise PackError(f"{w}: {g} must be a group name or null")
+        seen.add(tier)
+        out.append(TierPolicy(tier, days, t.get("approver_group"), t.get("reviewer_group"),
+                              str(t.get("description") or "")))
+    return tuple(out)
+
+
+def tier_policy_rows(packs: tuple[RulePack, ...] | None = None) -> list[dict]:
+    """One ``tier_policy`` row per pack and tier (without ``loaded_at``)."""
+    return [{"pack": p.pack, "pack_version": p.version, "guideline": p.guideline,
+             "tier": t.tier, "review_interval_days": t.review_interval_days,
+             "approver_group": t.approver_group, "reviewer_group": t.reviewer_group,
+             "description": t.description or None}
+            for p in (packs or default_packs()) for t in p.tier_policy]
 
 
 def load_pack(path: str | Path) -> RulePack:

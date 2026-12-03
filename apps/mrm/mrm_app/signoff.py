@@ -97,6 +97,29 @@ def _details(inv: dict) -> dict:
     return details if isinstance(details, dict) else {}
 
 
+def _check_tier_policy(reader, d: dict, inv: dict, today: dt.date | None) -> None:
+    """E-23 2.3: the risk tier sets the approval authority and the maximum review interval."""
+    from mrm_app.services import tier_policy_for
+
+    policies, _ = reader.optional(queries.TIER_POLICY)
+    policy = tier_policy_for(policies, inv)
+    if not policy:
+        return
+    group = policy.get(f"{d['role']}_group")
+    if group:
+        rows = reader.run(queries.IS_GROUP_MEMBER, group_name=group)
+        if not (rows and rows[0].get("member")):
+            raise SignoffError(f"Approval authority: a {policy['tier']} model needs a {d['role']} "
+                               f"in the group '{group}' (E-23 2.3).", 403)
+    days = policy.get("review_interval_days")
+    if days and d["next_review_date"]:
+        today = today or dt.datetime.now(dt.UTC).date()
+        latest = today + dt.timedelta(days=int(days))
+        if d["next_review_date"] > latest:
+            raise SignoffError(f"A {policy['tier']} model must be reviewed at least every {days} "
+                               f"days: set the next review date on or before {latest} (E-23 2.3).")
+
+
 def validate(body: dict, today: dt.date | None = None) -> dict:
     """Shape-check a request body. Pure, so it is unit tested without a warehouse."""
     if not isinstance(body, dict):
@@ -110,7 +133,8 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
         raise SignoffError(f"decision must be one of {', '.join(DECISIONS)}")
     d = {
         "model_key": _text(body, "model_key", required=True, limit=512),
-        "model_version": _text(body, "model_version", required=True, limit=64),
+        # None for a versionless (metadata-only, e.g. vendor) model.
+        "model_version": _text(body, "model_version", limit=64),
         "role": role,
         "decision": decision,
         "rationale": _text(body, "rationale", required=True),
@@ -150,7 +174,7 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
     if not inv:
         raise SignoffError("Model not found in the registry", 404)
     inv = inv[0]
-    if (inv.get("model_version") or "") != d["model_version"]:
+    if (inv.get("model_version") or None) != d["model_version"]:
         raise SignoffError(
             "The model's harvested version has changed. Reload the page and decide on the "
             "current version.", 409)
@@ -164,11 +188,16 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
     if _same(me, details.get("developer")):
         raise SignoffError("Independence: the model developer cannot review or approve the "
                            "model (E-23 3.4).", 403)
+    if details.get("status") == "decommissioned" and d["decision"] != "reject":
+        raise SignoffError("The model is decommissioned (mrm_status). Reactivate it before "
+                           "approving it again.", 409)
+    _check_tier_policy(reader, d, inv, today)
     history, available = reader.optional(queries.MODEL_SIGNOFFS, model_key=d["model_key"])
     if not available:
         raise SignoffError("The sign-off table is not set up yet. Run the setup job.", 404)
     reviews = [h for h in history
-               if h.get("role") == "reviewer" and h.get("model_version") == d["model_version"]]
+               if h.get("role") == "reviewer"
+               and (h.get("model_version") or None) == d["model_version"]]
     if d["role"] == "approver":
         if any(_same(me, h.get("decided_by")) for h in reviews):
             raise SignoffError("Separation of duties: the reviewer of this version cannot also "

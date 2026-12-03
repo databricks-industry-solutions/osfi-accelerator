@@ -109,9 +109,9 @@
     <thead><tr><th>Item / stage</th><th>E-23 expects</th><th>Accelerator helps</th></tr></thead>
     <tbody>
       <tr class="group"><td colspan="3">Across every model</td></tr>
-      <tr class="row"><td>Inventory &amp; information tracking<span class="p">Principle 2.1 · Appendix 1</span></td><td class="exp">A complete, current inventory of every model.</td><td>One inventory, with owner, version, status and risk tier.</td></tr>
+      <tr class="row"><td>Inventory &amp; information tracking<span class="p">Principle 2.1 · Appendix 1</span></td><td class="exp">A complete, current inventory of every model.</td><td>One inventory, with owner, version, status and risk tier, plus a list of the models not yet in it.</td></tr>
       <tr class="row"><td>Roles &amp; accountability<span class="p">Principle 1.1</span></td><td class="exp">Clear owners, reviewers and approvers.</td><td>Records each model's owner, developer and origin, and who reviewed and approved each version.</td></tr>
-      <tr class="row"><td>Controls scaled to risk<span class="p">Principle 2.3</span></td><td class="exp">Oversight scaled to each model's risk.</td><td>Keeps the risk tier beside the evidence and findings.</td></tr>
+      <tr class="row"><td>Controls scaled to risk<span class="p">Principle 2.3</span></td><td class="exp">Oversight scaled to each model's risk.</td><td>The tier sets the review interval and who may approve, enforced at sign-off.</td></tr>
       <tr class="row"><td>Reporting to senior management<span class="p">Principle 1.2</span></td><td class="exp">Consistent reporting of model risk.</td><td>One registry behind the app and the assistant.</td></tr>
       <tr class="group"><td colspan="3">Model lifecycle</td></tr>
       <tr class="row"><td>Design &amp; development<span class="p">Principles 3.2, 3.3</span></td><td class="exp">Documented rationale, suitable data, reproducible build.</td><td>Records training data and dependencies per version.</td></tr>
@@ -119,8 +119,8 @@
       <tr class="row"><td>Review<span class="p">Principle 3.4</span></td><td class="exp">Independent review and effective challenge.</td><td>One printable evidence pack per model. Optional, cited pre-validation against the guideline text.</td></tr>
       <tr class="row"><td>Approval<span class="p">Principles 2.3, 3.4</span></td><td class="exp">Documented sign-off before use.</td><td>Records approve, condition or reject with the residual risk, keeping review independent of development. Flags models with no production version.</td></tr>
       <tr class="row"><td>Deployment<span class="p">Principle 3.5</span></td><td class="exp">Controlled deployment with a risk assessment.</td><td>Records served models, agents and dependencies.</td></tr>
-      <tr class="row"><td>Monitoring<span class="p">Principle 3.6</span></td><td class="exp">Ongoing monitoring and change thresholds.</td><td>Confirms monitors are live and agents are evaluated.</td></tr>
-      <tr class="row"><td>Decommission<span class="p">Principle 3.6</span></td><td class="exp">Responsible retirement; keep fallback models.</td><td>Keeps a record of each retired model: last version, version history and dependencies.</td></tr>
+      <tr class="row"><td>Monitoring<span class="p">Principle 3.6</span></td><td class="exp">Ongoing monitoring and change thresholds.</td><td>Confirms monitors are live and agents evaluated; breach thresholds are SQL alerts.</td></tr>
+      <tr class="row"><td>Decommission<span class="p">Principle 3.6</span></td><td class="exp">Responsible retirement; keep fallback models.</td><td>One call retires a model; it stays in the inventory, and its record is kept when deleted.</td></tr>
     </tbody>
   </table>
   <div class="refs">References: <a href="https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027">OSFI Guideline E-23, Model Risk Management (2027)</a>, published September 11, 2025. Principle numbers follow the guideline; the full mapping is in <span style="font-family:var(--mono)">docs/e23-mapping.md</span>.</div>

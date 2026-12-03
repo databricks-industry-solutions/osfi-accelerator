@@ -59,6 +59,42 @@ def _liveness(spark, monitors: list[dict]) -> list[dict] | None:
 
 
 ORIGINS = ("internal", "vendor", "open_source", "third_party_data")
+STATUSES = ("active", "decommissioned")
+
+
+def _lifecycle(details: dict, *tag_dicts) -> None:
+    """Native lifecycle tags (E-23 3.6), set on the UC registered model or version.
+
+    * ``mrm_status``: ``active`` (default) or ``decommissioned``. A decommissioned model stays in
+      the inventory (E-23 2.1: "inclusive of decommissioned models") until it is deleted.
+    * ``mrm_retain_until``: when a decommissioned model may be deleted (benchmark / fallback).
+    * ``mrm_fallback``: the contingency for unavailability or failure (a model URI or procedure).
+    """
+    status = (tags.first("status", *tag_dicts) or "active").strip().lower()
+    details["status"] = status if status in STATUSES else f"other:{status[:40]}"
+    for key in ("retain_until", "decommission_reason", "fallback"):
+        value = tags.first(key, *tag_dicts)
+        if value:
+            details[key] = value[:500]
+
+
+def alerts_for(alerts: list[dict], names: list, tables: list, monitors: list | None) -> list[dict]:
+    """The SQL alerts that watch this model: its name, its tables, or its monitor metric tables.
+
+    Matching is on the alert's query text and description (case-insensitive), so an alert written
+    against ``<table>_profile_metrics`` or naming the model counts. Returns ``[{name, state}]``.
+    """
+    needles = {str(n).lower() for n in names if n}
+    needles |= {str(t).lower() for t in tables if t}
+    for m in monitors or []:
+        needles |= {str(m.get(k)).lower() for k in ("profile_metrics_table", "drift_metrics_table")
+                    if m.get(k)}
+    out = []
+    for a in alerts:
+        text = (a.get("text") or "").lower()
+        if any(n and n in text for n in needles):
+            out.append({"name": a.get("name"), "state": a.get("state"), "id": a.get("id")})
+    return out
 
 
 def _appendix1(details: dict, registry, run, serving, *tag_dicts) -> None:
@@ -95,7 +131,7 @@ def monitors_for(w, candidates: list[str], cache: dict[str, dict | None]) -> lis
 
 def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
                    monitor_cache: dict[str, dict | None],
-                   endpoints: dict[str, str]) -> dict:
+                   endpoints: dict[str, str], alerts: list[dict] | None = None) -> dict:
     """Harvest one discovered target into ``{"inventory", "edges", "snapshots"}``."""
     catalog, schema = target["catalog"], target["schema"]
     mk = target_key(target)
@@ -145,6 +181,16 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
         if value:
             inventory["details"][key] = value
     _appendix1(inventory["details"], registry, run, serving, ver_tags, reg_tags, run_tags)
+    _lifecycle(inventory["details"], ver_tags, reg_tags, run_tags)
+    mine = alerts_for(alerts or [], [mk, target.get("registered_model_name")],
+                      [inference_table, *declared_monitored_tables(ver_tags, reg_tags, run_tags)],
+                      owned)
+    if mine:
+        inventory["details"]["alerts"] = mine
+        breached = sorted({a["name"] or a["id"] for a in mine if a.get("state") == "TRIGGERED"})
+        if breached:
+            inventory["details"]["breached_alerts"] = breached
+    inventory["details"]["alert_count"] = len(mine)
     edges = assemble.build_lineage_edges(model_key=mk, run=run, resources=resources,
                                          registry_tags=reg_tags, harvested_at=harvested_at)
     snapshots = assemble.build_monitoring_snapshots(
@@ -174,12 +220,14 @@ def harvest_targets(client, w, targets: list[dict], harvested_at: str, spark=Non
     if not targets:
         return []
     endpoints = readers.endpoint_index(w)
+    alerts = readers.alert_index(w)
     monitor_cache: dict[str, dict | None] = {}
     records = []
     for t in targets:
         try:
             records.append(harvest_target(client, w, t, harvested_at, spark=spark,
-                                          monitor_cache=monitor_cache, endpoints=endpoints))
+                                          monitor_cache=monitor_cache, endpoints=endpoints,
+                                          alerts=alerts))
         except Exception as e:  # noqa: BLE001 # one bad model must not abort the refresh
             mk = target_key(t)
             print(f"WARNING: harvest skipped {mk}: {type(e).__name__}: {e}")

@@ -32,7 +32,10 @@ sequence that moves an institution from awareness to a working deployment:
 
 A two-page **solution brief** for customers summarizes the accelerator against E-23:
 [docs/solution-brief.pdf](docs/solution-brief.pdf) (source: [docs/solution-brief.html](docs/solution-brief.html);
-re-render with `scripts/render_brief.sh`).
+re-render with `scripts/render_brief.sh`). An **interactive guide** walks E-23 section by section,
+boxing each requirement's passage beside how the accelerator meets it:
+[docs/e23-guide.html](docs/e23-guide.html). The same guide is the app's **E-23 guide** link, where
+it draws the box on your loaded copy of E-23 and links to the live evidence.
 
 1. **Blog — awareness, for everyone.** A short, public explainer of how Databricks helps federally
    regulated institutions govern model risk under E-23. It sets the context for a broad audience and
@@ -166,6 +169,25 @@ into a pack through Git:
 ```bash
 databricks bundle run mrm_propose_rules --var catalog=<your_catalog>
 ```
+
+## Governing models with native Unity Catalog
+
+Everything is Unity Catalog objects and tags; each action is one call, and the same can be done
+from Catalog Explorer, the MLflow API or Terraform.
+
+| Task | One call | E-23 |
+|---|---|---|
+| Inventory a vendor or off-platform model | `osfi_mrm.actions.register_external_model(name, description, origin="vendor", ...)`: a metadata-only UC registered model | 2.1, Appendix 1 |
+| Approve, condition or reject | **Record a decision** on the app's Model page, or `POST /api/signoff/decisions` | 3.4 |
+| Check approval (deployment gate, Genie, MCP) | UC function `is_approved(model_key, version)`; also `get_signoff(model_key)`, `list_models_due_for_review()` | 3.4, 3.5 |
+| Decommission | `osfi_mrm.actions.decommission_model(name, reason, retain_until=...)`: sets `mrm_status=decommissioned`; the model stays in UC and in the inventory | 3.6, 2.1 |
+| Breach thresholds | A Databricks SQL alert on the model's inference or monitor metric tables. A `TRIGGERED` alert is a high finding and sends the model back to review | 3.6, 3.4 |
+| Contingency | The `mrm_fallback` tag (a fallback model URI or procedure) | 3.6 |
+| Risk-based intensity | `tier_policy` in the rule pack: review interval and the reviewer / approver group per tier, enforced at sign-off with `is_account_group_member()` | 2.3 |
+
+The refresh also writes `coverage_gaps` (every UC model you can see that is not inventoried, with
+the reason: the survey of E-23 2.1) and appends `findings_history` and `scorecard_history` for
+point-in-time reporting (1.2).
 
 ## Agentic pre-validation (optional)
 

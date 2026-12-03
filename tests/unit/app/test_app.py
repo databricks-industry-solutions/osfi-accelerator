@@ -125,7 +125,7 @@ def test_overview_kpis_and_signoff_join():
     c, _ = client({"SCORECARD": SCORECARD, "SIGNOFF_STATUS": status})
     body = c.get("/api/registry/overview", headers=OBO).get_json()
     assert body["kpis"] == {"models": 2, "served": 1, "high_gaps": 1, "pending_signoff": 1,
-                            "retired": 0}
+                            "retired": 0, "not_inventoried": 0, "decommissioned": 0}
     states = {m["model_key"]: m["signoff_state"] for m in body["models"]}
     assert states == {"cat.s.credit": "approved", "cat.s.glm": "pending"}
     assert body["signoff_available"] is True
@@ -158,7 +158,7 @@ def test_model_document_shape():
     body = c.get("/api/registry/models/cat.s.credit", headers=OBO).get_json()
     assert set(body) == {"inventory", "lineage", "monitoring", "findings", "signoffs",
                          "signoff_status", "signoff_available", "prevalidation",
-                         "documentation", "documentation_available", "guidance"}
+                         "documentation", "documentation_available", "guidance", "tier_policy"}
     assert body["findings"][0]["requirement"] == "3.6"
     assert body["signoffs"][0]["decision"] == "condition"
 
@@ -342,3 +342,26 @@ def test_overview_tolerates_missing_retired_table():
     c, _ = client({"SCORECARD": SCORECARD, "RETIRED_MODELS": missing_table("retired_models")})
     body = c.get("/api/registry/overview", headers=OBO).get_json()
     assert body["retired"] == [] and body["kpis"]["retired"] == 0
+
+
+
+def test_tier_policy_for_matches_the_models_tier():
+    from mrm_app.services import tier_policy_for
+
+    pol = [{"tier": "tier_1", "review_interval_days": 365}, {"tier": "tier_2"}]
+    assert tier_policy_for(pol, {"details": '{"risk_tier":"TIER_1"}'})["review_interval_days"] == 365
+    assert tier_policy_for(pol, {"details": "{}"}) is None
+
+
+def test_guideline_locate_binds_the_phrase():
+    c, ex = client({"GUIDELINE_LOCATE": [{"element_id": 42, "page_id": 3}]})
+    g = "CA_OSFI_E-23_Model-Risk-Management_2027"
+    r = c.get(f"/api/guidelines/locate?guideline={g}&q=inclusive%20of%20decommissioned%25",
+              headers=OBO)
+    assert r.status_code == 200 and r.get_json()["element_id"] == 42
+    _, params = next(x for x in ex.calls if x[0] == "GUIDELINE_LOCATE")
+    assert params["phrase"] == "inclusive of decommissioned" and params["guideline"] == g
+    assert c.get(f"/api/guidelines/locate?guideline={g}&q=ab", headers=OBO).status_code == 400
+    c2, _ = client({"GUIDELINE_LOCATE": []})
+    assert c2.get(f"/api/guidelines/locate?guideline={g}&q=nothing%20here",
+                  headers=OBO).status_code == 404

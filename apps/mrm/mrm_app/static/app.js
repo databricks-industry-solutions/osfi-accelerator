@@ -70,15 +70,23 @@
       { label: 'Version', render: (r) => val(r.champion_version ? `${r.model_version} (champion ${r.champion_version})` : r.model_version) },
       { label: 'Served', render: (r) => (r.endpoint_name ? pill('served', 'ok') : dash) },
       { label: 'Gaps', render: (r) => `${esc(r.gap_count ?? 0)} ${r.max_severity ? pill(r.max_severity) : ''}` },
+      { label: 'Status', render: (r) => (r.status && r.status !== 'active' ? pill(r.status, 'warn') : '<span class="muted">active</span>') },
       { label: 'Sign-off', render: (r) => pill(r.signoff_state) },
     ];
     app.innerHTML = `
       <div class="hero"><h1>Model risk, <span class="accent">evidenced</span>.</h1>
         <p>Every model in scope, the evidence harvested from Unity Catalog and MLflow, the rule-pack findings, and where each model stands in sign-off.</p></div>
-      <div class="kpis">${kpi('Models', k.models)}${kpi('Served', k.served)}${kpi('High-severity gaps', k.high_gaps, k.high_gaps > 0)}${kpi('Pending sign-off', k.pending_signoff, k.pending_signoff > 0)}</div>
+      <div class="kpis">${kpi('Models', k.models)}${kpi('Served', k.served)}${kpi('High-severity gaps', k.high_gaps, k.high_gaps > 0)}${kpi('Pending sign-off', k.pending_signoff, k.pending_signoff > 0)}${kpi('Not in inventory', k.not_inventoried, k.not_inventoried > 0)}</div>
       ${d.signoff_available ? '' : '<div class="note warn">Sign-off status is not available yet (the <code>signoff_status</code> view is missing). Re-run the setup job.</div>'}
       <section class="block"><h2>Model inventory</h2><p class="info">Sorted by worst gap severity. Select a model to open its evidence pack.</p>
       ${table(cols, d.models, { onRow: true, empty: 'No models yet. Run the refresh job.' })}</section>
+      ${(d.coverage || []).length ? `<section class="block"><h2>Not in the inventory</h2><p class="info">Unity Catalog models you can see that the registry does not track (E-23 2.1 asks for every model to be identified). Triage each: add its schema to a discovery scope, or tag it <code>mrm_exclude=true</code> with a reason if it carries negligible model risk.</p>
+      ${table([
+        { label: 'Model', render: (r) => `<span class="mono">${esc(r.model_name)}</span>${r.comment ? `<div class="muted">${esc(r.comment)}</div>` : ''}` },
+        { label: 'Owner', key: 'owner' },
+        { label: 'Why', render: (r) => pill(r.reason === 'outside_scope' ? 'outside scope' : 'in scope, not inventoried', 'warn') },
+        { label: 'Checked', render: (r) => when(r.checked_at) },
+      ], d.coverage)}</section>` : ''}
       ${(d.retired || []).length ? `<section class="block"><h2>Retired models</h2><p class="info">Models that left scope. Their last inventory record, versions and declared dependencies are kept (E-23 3.6).</p>
       ${table([
         { label: 'Model', render: (r) => `${esc(r.use_case || r.model_key)}<div class="muted mono">${esc(r.model_key)}</div>` },
@@ -412,7 +420,9 @@
           ${fact('Materiality', val(details.materiality))}${fact('Complexity', val(details.complexity))}
           ${fact('Review status', val(details.review_status))}${fact('Owner', val(i.owner))}
           ${fact('Developer', val(details.developer))}${fact('Origin', val(details.origin))}
-          ${fact('Deployed to production', val(details.deployed_at))}
+          ${fact('Deployed to production', val(details.deployed_at))}${fact('Lifecycle status', pill(details.status || 'active', details.status === 'decommissioned' ? 'warn' : 'ok'))}
+          ${fact('Contingency (fallback)', val(details.fallback))}${fact('Breach alerts', (details.alerts || []).length ? details.alerts.map((a) => `${esc(a.name || a.id)} ${pill(String(a.state || '').toLowerCase(), a.state === 'TRIGGERED' ? 'high' : 'ok')}`).join('<br>') : dash)}
+          ${details.status === 'decommissioned' ? fact('Retain until', val(details.retain_until)) + fact('Decommission reason', val(details.decommission_reason)) : ''}
           ${fact('Serving endpoint', val(i.endpoint_name))}${fact('Inference table', val(i.inference_table))}
           ${fact('Monitored tables', list(i.monitor_tables))}${fact('Experiment / run', val([i.experiment_id, i.run_id].filter(Boolean).join(' / ')))}
           ${fact('Harvested', when(i.harvested_at))}
@@ -446,7 +456,7 @@
           { label: 'Residual risk', render: (r) => val(r.residual_risk) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
         ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
-        ${d.signoff_available && i.model_version ? decisionForm(i, details) : ''}`, gd)}
+        ${d.signoff_available && details.status !== 'decommissioned' ? decisionForm(i, details, d.tier_policy) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
     bindDecisionForm(key);
@@ -552,12 +562,15 @@
   }
 
   // ---------- recording a decision ----------
-  function decisionForm(i, details) {
+  function decisionForm(i, details, policy) {
     const tier = (details && details.risk_tier) || '';
+    const days = policy && policy.review_interval_days;
+    const due = days ? new Date(Date.now() + days * 864e5).toISOString().slice(0, 10) : '';
+    const rules = policy ? `<div class="note">Tier policy for <strong>${esc(policy.tier)}</strong> (E-23 2.3): review at least every ${esc(days)} days${policy.approver_group ? `; approver must be in <code>${esc(policy.approver_group)}</code>` : ''}${policy.reviewer_group ? `; reviewer must be in <code>${esc(policy.reviewer_group)}</code>` : ''}.</div>` : '';
     return `<details class="decision no-print" id="decisionBox"><summary><strong>Record a decision</strong>
-        <span class="muted">for version ${esc(i.model_version)}, as you. Independence is enforced: the model owner and developer cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
-      <form id="decisionForm" class="decision-form">
-        <input type="hidden" name="model_version" value="${esc(i.model_version)}">
+        <span class="muted">for ${i.model_version ? `version ${esc(i.model_version)}` : 'this model (no versions: metadata only)'}, as you. Independence is enforced: the model owner and developer cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
+      ${rules}<form id="decisionForm" class="decision-form">
+        <input type="hidden" name="model_version" value="${esc(i.model_version || '')}">
         <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option></select></label>
         <label>Decision<select name="decision"><option value="approve">Approve</option><option value="condition">Approve with conditions</option><option value="reject">Reject</option></select></label>
         <label class="wide">Rationale<textarea name="rationale" rows="3" maxlength="4000" required></textarea></label>
@@ -567,7 +580,7 @@
         <label>Affirmed risk rating<input name="risk_rating" maxlength="64" value="${esc(tier)}"></label>
         <label>Residual risk <span class="muted">(required for an approval)</span><select name="residual_risk"><option value="">—</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
         <label class="wide">Justification <span class="muted">(for using the model with known limitations; or give conditions above)</span><textarea name="justification" rows="2" maxlength="4000"></textarea></label>
-        <label>Next review date<input name="next_review_date" type="date"></label>
+        <label>Next review date<input name="next_review_date" type="date" value="${esc(due)}"${due ? ` max="${esc(due)}"` : ''}></label>
         <label class="wide">Evidence pack <span class="muted">(/Volumes/ path or https:// link to the printed pack)</span><input name="evidence_pack_uri" maxlength="1000"></label>
         <div class="wide"><button type="submit" class="btn">Record decision</button> <span id="decisionMsg" role="status"></span></div>
       </form></details>`;
@@ -583,7 +596,7 @@
       const lines = (n) => String(f.get(n) || '').split('\n').map((x) => x.trim()).filter(Boolean);
       const opt = (n) => (String(f.get(n) || '').trim() || null);
       const payload = {
-        model_key: key, model_version: f.get('model_version'), role: f.get('role'),
+        model_key: key, model_version: opt('model_version'), role: f.get('role'),
         decision: f.get('decision'), rationale: opt('rationale'), conditions: lines('conditions'),
         approved_uses: lines('approved_uses'), limitations: lines('limitations'),
         risk_rating: opt('risk_rating'), next_review_date: opt('next_review_date'),
@@ -607,7 +620,7 @@
   async function signoff(state) {
     loading('Loading the sign-off queue');
     const d = await api('/api/signoff/queue' + (state ? `?state=${encodeURIComponent(state)}` : ''));
-    const states = ['review_due', 'pending', 'rejected', 'conditional', 'approved'];
+    const states = ['review_due', 'pending', 'rejected', 'conditional', 'approved', 'decommissioned'];
     const chips = [`<button class="chip${state ? '' : ' on'}" data-state="">All</button>`]
       .concat(states.map((s) => `<button class="chip${state === s ? ' on' : ''}" data-state="${s}">${esc(s.replace('_', ' '))} (${esc(d.counts[s] || 0)})</button>`)).join('');
     app.innerHTML = `

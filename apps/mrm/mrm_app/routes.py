@@ -159,6 +159,23 @@ class Guidelines(Resource):
         return _reader().guidelines()
 
 
+@guidelines_ns.route("/locate")
+class GuidelineLocate(Resource):
+    @guidelines_ns.param("guideline", "Guideline key")
+    @guidelines_ns.param("q", "A short phrase from the guideline (4-200 characters)")
+    def get(self):
+        guideline = _guideline_arg()
+        phrase = " ".join((request.args.get("q") or "").split())
+        if not 4 <= len(phrase) <= 200:
+            abort(400, "q must be a phrase of 4 to 200 characters")
+        phrase = phrase.replace("%", "").replace("_", " ")
+        row = _reader().locate(guideline, phrase)
+        if not row:
+            abort(404, "Phrase not found in the loaded guideline")
+        return {"guideline": guideline, "element_id": row.get("element_id"),
+                "page_id": row.get("page_id")}
+
+
 @guidelines_ns.route("/element")
 class GuidelineElement(Resource):
     @guidelines_ns.param("guideline", "Guideline key")

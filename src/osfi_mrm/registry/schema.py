@@ -184,6 +184,27 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     cited BOOLEAN,
     assessed_at TIMESTAMP
 ) USING DELTA""",
+        # Point-in-time history (E-23 1.2 reporting): appended by every gap analysis; never purged.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.findings_history (
+    snapshot_at TIMESTAMP,
+    model_key STRING,
+    dimension STRING,
+    severity STRING,
+    message STRING,
+    rule_id STRING,
+    guideline STRING,
+    requirement STRING
+) USING DELTA""",
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.scorecard_history (
+    snapshot_at TIMESTAMP,
+    model_key STRING,
+    model_version STRING,
+    risk_tier STRING,
+    status STRING,
+    gap_count BIGINT,
+    max_severity STRING,
+    signoff_state STRING
+) USING DELTA""",
         # Decommission record (E-23 3.6): a model's last inventory row, versions and lineage,
         # archived when it leaves scope. Append only; never purged.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.retired_models (

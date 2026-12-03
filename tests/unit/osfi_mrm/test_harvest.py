@@ -170,3 +170,30 @@ def test_liveness_skips_metric_tables_not_yet_created():
                                "drift_metrics_table": "c.s.t_drift_metrics"}])
     assert snaps == [{"source": "monitor_profile", "metrics": {"profile_metrics_rows": 7}}]
     assert _liveness(spark, [{"profile_metrics_table": "c.s.missing"}]) == []
+
+
+def test_alerts_for_matches_tables_metric_tables_and_model_name():
+    from osfi_mrm.harvest.harvest import alerts_for
+
+    alerts = [
+        {"id": "1", "name": "auc", "state": "TRIGGERED", "text": "SELECT * FROM C.S.PD_PROFILE_METRICS"},
+        {"id": "2", "name": "vol", "state": "OK", "text": "select count(*) from c.s.payload"},
+        {"id": "3", "name": "named", "state": "OK", "text": "Watches c.s.m for drift"},
+        {"id": "4", "name": "other", "state": "TRIGGERED", "text": "select 1 from x.y.z"},
+    ]
+    got = alerts_for(alerts, ["c.s.m"], ["c.s.payload", None],
+                     [{"profile_metrics_table": "c.s.pd_profile_metrics"}])
+    assert [a["id"] for a in got] == ["1", "2", "3"]
+
+
+def test_lifecycle_tags():
+    from osfi_mrm.harvest.harvest import _lifecycle
+
+    d = {}
+    _lifecycle(d, {"mrm_status": "Decommissioned", "mrm_retain_until": "2028-12-31"},
+               {"mrm_fallback": "models:/c.s.m_v1/1"})
+    assert d == {"status": "decommissioned", "retain_until": "2028-12-31",
+                 "fallback": "models:/c.s.m_v1/1"}
+    d = {}
+    _lifecycle(d, {})
+    assert d == {"status": "active"}

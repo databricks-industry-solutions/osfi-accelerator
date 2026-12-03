@@ -97,6 +97,14 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   3.4). An approver's approval needs the approved uses, a next review date (Appendix 1) and the
   residual risk (`low`, `medium`, `high`), because E-23 says approval affirms "the assigned model
   risk rating and residual risk assessment". The affirmed risk rating defaults to the risk tier.
+- **Risk-based authority (E-23 2.3).** The pack's `tier_policy` sets, per risk tier, the longest
+  review interval and, optionally, the Unity Catalog groups whose members may review or approve.
+  The next review date cannot be later than the interval allows, and membership is checked as the
+  user with `is_account_group_member()`.
+- **Decommissioned models** (`mrm_status=decommissioned`) can be rejected but not approved until
+  they are reactivated.
+- **Versionless models** (a vendor model registered as metadata only) are decided on without a
+  version.
 - **Current version only.** The request names the harvested version it decides on. If the
   registry has moved on, the app answers `409` and asks the user to reload.
 - **Append only.** The app only inserts. It never updates or deletes a decision; correct one by
