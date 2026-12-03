@@ -114,11 +114,11 @@
       <tr class="row"><td>Controls scaled to risk<span class="p">Principle 2.3</span></td><td class="exp">Oversight scaled to each model's risk.</td><td>The tier sets the review interval and who may approve, enforced at sign-off.</td></tr>
       <tr class="row"><td>Reporting to senior management<span class="p">Principle 1.2</span></td><td class="exp">Consistent reporting of model risk.</td><td>One registry behind the app and the assistant.</td></tr>
       <tr class="group"><td colspan="3">Model lifecycle</td></tr>
-      <tr class="row"><td>Design &amp; development<span class="p">Principles 3.2, 3.3</span></td><td class="exp">Documented rationale, suitable data, reproducible build.</td><td>Records training data and dependencies per version.</td></tr>
+      <tr class="row"><td>Design &amp; development<span class="p">Principles 3.2, 3.3</span></td><td class="exp">Documented rationale, suitable data, reproducible build.</td><td>Records training data per version; checks the documentation each tier requires.</td></tr>
       <tr class="row"><td>Confirm risk rating<span class="p">Principle 2.2</span></td><td class="exp">Rating confirmed before use, revisited on change.</td><td>Captures each model's risk tier; the approver affirms it at sign-off.</td></tr>
-      <tr class="row"><td>Review<span class="p">Principle 3.4</span></td><td class="exp">Independent review and effective challenge.</td><td>One printable evidence pack per model. Optional, cited pre-validation against the guideline text.</td></tr>
+      <tr class="row"><td>Review<span class="p">Principle 3.4</span></td><td class="exp">Independent review and effective challenge.</td><td>One evidence pack per model. Returns to review on a new version, a breach, a data change or a due date.</td></tr>
       <tr class="row"><td>Approval<span class="p">Principles 2.3, 3.4</span></td><td class="exp">Documented sign-off before use.</td><td>Records approve, condition or reject with the residual risk, keeping review independent of development. Flags models with no production version.</td></tr>
-      <tr class="row"><td>Deployment<span class="p">Principle 3.5</span></td><td class="exp">Controlled deployment with a risk assessment.</td><td>Records served models, agents and dependencies.</td></tr>
+      <tr class="row"><td>Deployment<span class="p">Principle 3.5</span></td><td class="exp">Controlled deployment with a risk assessment.</td><td>Records served models and dependencies; checks MLflow deployment jobs as change control.</td></tr>
       <tr class="row"><td>Monitoring<span class="p">Principle 3.6</span></td><td class="exp">Ongoing monitoring and change thresholds.</td><td>Confirms monitors are live and agents evaluated; breach thresholds are SQL alerts.</td></tr>
       <tr class="row"><td>Decommission<span class="p">Principle 3.6</span></td><td class="exp">Responsible retirement; keep fallback models.</td><td>One call retires a model; it stays in the inventory, and its record is kept when deleted.</td></tr>
     </tbody>
@@ -162,7 +162,7 @@
   <h2 style="margin-top:14px">What leaders see</h2>
   <div class="cards">
     <div class="card"><h3>Model inventory</h3><p>One list of every registered and opted-in model, with its risk tier, status, scorecard and sign-off state. Retired models stay on record.</p></div>
-    <div class="card"><h3>Evidence scorecard</h3><p>Per model, seven checks, with missing evidence named and each gap ranked by severity. Two approval checks can be switched on once sign-off is in use.</p><div class="chips"><i></i><i></i><i class="w"></i><i></i><i></i><i class="h"></i><i></i></div></div>
+    <div class="card"><h3>Evidence scorecard</h3><p>Per model, eight checks, with missing evidence named and each gap ranked by severity. Two approval checks can be switched on once sign-off is in use.</p><div class="chips"><i></i><i></i><i class="w"></i><i></i><i></i><i class="h"></i><i></i></div></div>
     <div class="card"><h3>Evidence pack &amp; sign-off</h3><p>A printable evidence pack per model. Reviewers and approvers record approve, condition or reject, and the residual risk, as themselves; the owner and developer cannot review or approve, and the reviewer cannot approve what they reviewed. Every decision is kept with the findings it was made on.</p></div>
     <div class="card"><h3>Plain-language assistant</h3><p>Ask the registry in plain English. Answers show the query behind them.</p><p class="eg">e.g. “Which tier 1 models have high-severity gaps?”</p></div>
   </div>

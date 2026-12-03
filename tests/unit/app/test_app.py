@@ -236,7 +236,7 @@ def test_signoff_queue_counts_and_filter():
 
 def test_only_ask_and_signoff_decisions_accept_writes():
     app = make_app(FakeExecutor())
-    allowed = {"/api/ask", "/api/signoff/decisions"}
+    allowed = {"/api/ask", "/api/signoff/decisions", "/api/signoff/exemptions"}
     for rule in app.url_map.iter_rules():
         if rule.rule.startswith("/api/") and rule.rule not in allowed:
             assert not (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}), rule.rule

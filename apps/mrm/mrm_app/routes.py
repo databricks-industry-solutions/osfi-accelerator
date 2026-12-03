@@ -111,6 +111,23 @@ class SignoffDecisions(Resource):
             abort(e.status, str(e))
 
 
+exemption_model = signoff_ns.model("Exemption", {
+    "model_name": fields.String(required=True, description="A model in coverage_gaps"),
+    "rationale": fields.String(required=True, description="Why its inherent risk is negligible"),
+})
+
+
+@signoff_ns.route("/exemptions")
+class Exemptions(Resource):
+    @signoff_ns.expect(exemption_model)
+    def post(self):
+        """Approve a negligible-risk exemption (E-23 2.2), as the signed-in user."""
+        try:
+            return signoff.record_exemption(_reader(), request.get_json(silent=True)), 201
+        except signoff.SignoffError as e:
+            abort(e.status, str(e))
+
+
 ask_model = ask_ns.model("AskRequest", {
     "question": fields.String(required=True, description="A question about the registry"),
     "conversation_id": fields.String(required=False, description="Continue a conversation"),

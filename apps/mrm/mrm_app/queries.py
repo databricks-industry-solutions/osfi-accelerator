@@ -35,7 +35,8 @@ LIMIT 500
 
 SIGNOFF_STATUS = f"""
 SELECT model_key, model_version, signoff_state, decision, decided_by, decided_at,
-       next_review_date, conditions, reviewer_decision, reviewer_decided_at
+       next_review_date, conditions, reviewer_decision, reviewer_decided_at, review_trigger,
+       rating_status, confirmed_rating
 FROM {_t('signoff_status')}
 LIMIT 5000
 """
@@ -81,7 +82,8 @@ ORDER BY decided_at DESC
 
 MODEL_SIGNOFF_STATUS = f"""
 SELECT model_version, signoff_state, decision, decided_by, decided_at, next_review_date,
-       conditions, reviewer_decision, reviewer_decided_at
+       conditions, reviewer_decision, reviewer_decided_at, review_trigger, rating_status,
+       confirmed_rating
 FROM {_t('signoff_status')}
 WHERE model_key = :model_key
 """
@@ -113,7 +115,8 @@ LIMIT 500
 SIGNOFF_QUEUE = f"""
 SELECT st.model_key, st.model_version, st.signoff_state, st.decision, st.decided_by,
        st.decided_at, st.next_review_date, st.conditions, st.reviewer_decision,
-       st.reviewer_decided_at, i.use_case, i.owner, i.model_type, i.endpoint_name,
+       st.reviewer_decided_at, st.review_trigger, st.rating_status,
+       i.use_case, i.owner, i.model_type, i.endpoint_name,
        i.details:risk_tier::string AS risk_tier
 FROM {_t('signoff_status')} st
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = st.model_key
@@ -229,10 +232,31 @@ ORDER BY tier
 """
 
 COVERAGE_GAPS = f"""
-SELECT model_name, catalog, `schema`, owner, comment, reason, checked_at
-FROM {_t('coverage_gaps')}
-ORDER BY reason, model_name
+SELECT c.model_name, c.catalog, c.`schema`, c.owner, c.comment, c.reason, c.checked_at,
+       (SELECT max_by(d.decided_by, d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE d.model_key = c.model_name AND d.decision = 'exempt') AS exempted_by,
+       (SELECT max(d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE d.model_key = c.model_name AND d.decision = 'exempt') AS exempted_at,
+       (SELECT max_by(d.rationale, d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE d.model_key = c.model_name AND d.decision = 'exempt') AS exemption_rationale
+FROM {_t('coverage_gaps')} c
+ORDER BY c.reason, c.model_name
 LIMIT 2000
+"""
+
+COVERAGE_ITEM = f"""
+SELECT model_name, owner, reason
+FROM {_t('coverage_gaps')}
+WHERE model_name = :model_name
+"""
+
+# A negligible-risk exemption (E-23 2.2): an approver decision on a model that is not inventoried.
+INSERT_EXEMPTION = f"""
+INSERT INTO {_t('signoff_decisions')}
+  (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
+   risk_rating, findings_snapshot)
+SELECT :decision_id, :model_name, NULL, 'approver', 'exempt', current_user(),
+       current_timestamp(), :rationale, 'negligible', :reason
 """
 
 RULE_PACK_VERSIONS = f"""
@@ -246,13 +270,13 @@ INSERT_SIGNOFF = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
    conditions, approved_uses, limitations, risk_rating, evidence_pack_uri, findings_snapshot,
-   rule_pack_version, next_review_date, residual_risk, justification)
+   rule_pack_version, next_review_date, residual_risk, justification, data_fingerprint)
 SELECT :decision_id, :model_key, :model_version, :role, :decision, current_user(),
        current_timestamp(), :rationale,
        from_json(:conditions, 'ARRAY<STRING>'), from_json(:approved_uses, 'ARRAY<STRING>'),
        from_json(:limitations, 'ARRAY<STRING>'), :risk_rating, :evidence_pack_uri,
        :findings_snapshot, :rule_pack_version, CAST(:next_review_date AS DATE),
-       :residual_risk, :justification
+       :residual_risk, :justification, :data_fingerprint
 """
 
 ALL = {

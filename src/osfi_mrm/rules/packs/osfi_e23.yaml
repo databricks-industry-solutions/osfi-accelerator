@@ -18,22 +18,27 @@ title: OSFI Guideline E-23 — Model Risk Management (effective 2027-05-01)
 # lets any approver decide (separation of duties still applies). The sign-off write path enforces
 # these: the next review date can be no later than review_interval_days ahead, and the approver
 # must be a member of approver_group (checked natively with is_account_group_member()).
+# required_documentation (E-23 2.3 "documentation requirements"; 3.3) lists what the model's
+# harvested documentation must contain for its tier; missing elements are a finding.
 tier_policy:
   - tier: tier_1
     review_interval_days: 365
     approver_group: null
     reviewer_group: null
     description: High inherent risk. Annual review; approval typically by the model risk committee.
+    required_documentation: [model_description, version_description, notebook, params, metrics, signature, data_dependencies]
   - tier: tier_2
     review_interval_days: 730
     approver_group: null
     reviewer_group: null
     description: Moderate inherent risk. Review at least every two years.
+    required_documentation: [model_description, version_description, metrics, data_dependencies]
   - tier: tier_3
     review_interval_days: 1095
     approver_group: null
     reviewer_group: null
     description: Low inherent risk. Review at least every three years.
+    required_documentation: [model_description]
 
 rules:
   - id: e23.inventory.registration
@@ -203,6 +208,56 @@ rules:
       - severity: high
         message: Model is tagged decommissioned but is still served.
         detail: "Endpoint {endpoint_name!r} still serves it. Retire the endpoint or set mrm_status=active."
+
+  # --- Documentation by tier (2.3, 3.3) and deployment change control (3.5).
+  - id: e23.development.documentation
+    title: Documentation meets the tier's requirements
+    dimension: documentation
+    requirement: "3.3"
+    requirement_title: Model development standards for performance and documentation
+    when:
+      all:
+        - {field: details.missing_documentation, op: truthy}
+        - {field: details.status, op: ne, value: decommissioned}
+    outcomes:
+      - when: {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        severity: high
+        message: Documentation required for a high-risk model is missing.
+        detail: See details.missing_documentation; the tier_policy in the rule pack lists what each tier requires.
+      - severity: warn
+        message: Documentation required for this model's tier is missing.
+        detail: See details.missing_documentation; the tier_policy in the rule pack lists what each tier requires.
+
+  - id: e23.deployment.change_control
+    title: Served model is deployed through a controlled process
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deployment with quality and change control processes
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: registered_model_name, op: not_null}
+        - {field: details.has_deployment_job, op: eq, value: false}
+        - {field: details.status, op: ne, value: decommissioned}
+    outcomes:
+      - when: {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        severity: warn
+        message: No deployment job governs this high-risk served model.
+        detail: Attach an MLflow 3 deployment job (evaluate, approve, deploy) to the registered model.
+      - severity: info
+        message: No deployment job governs this served model.
+        detail: Attach an MLflow 3 deployment job (evaluate, approve, deploy) to the registered model.
+
+  - id: e23.deployment.job_failed
+    title: The version's deployment job did not fail
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deployment with quality and change control processes
+    when: {field: details.deployment_state, op: eq, value: failed}
+    outcomes:
+      - severity: high
+        message: The deployment job for this version failed.
+        detail: The production version did not pass its controlled deployment (evaluation, approval or deploy task).
 
   # --- Sign-off (proposed): evaluated only once the sign-off workflow records decisions. -------
   # Promote to `active` when signoff_decisions is populated; until then every served model would

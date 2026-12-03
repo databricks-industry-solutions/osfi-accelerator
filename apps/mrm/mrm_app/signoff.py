@@ -97,6 +97,46 @@ def _details(inv: dict) -> dict:
     return details if isinstance(details, dict) else {}
 
 
+def record_exemption(reader, body: dict) -> dict:
+    """Approve a negligible-risk exemption (E-23 2.2) for a model listed in ``coverage_gaps``.
+
+    An approver decision with ``decision = 'exempt'``, recorded as the signed-in user, append
+    only; the model owner cannot exempt their own model. The tier policy for ``negligible`` (if
+    the pack has one) sets the approver group. Pair it with the native ``mrm_exclude`` tag.
+    """
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    name = _text(body, "model_name", required=True, limit=512)
+    rationale = _text(body, "rationale", required=True)
+    rows, available = reader.optional(queries.COVERAGE_ITEM, model_name=name)
+    if not available:
+        raise SignoffError("The coverage report is not set up yet. Run the refresh job.", 404)
+    if not rows:
+        raise SignoffError("Only a model in the 'Not in the inventory' list can be exempted.", 404)
+    item = rows[0]
+    me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
+    if not me:
+        raise SignoffError("Could not resolve the signed-in user", 403)
+    if _same(me, item.get("owner")):
+        raise SignoffError("Separation of duties: the model owner cannot exempt their own model.",
+                           403)
+    from mrm_app.services import tier_policy_for
+
+    policies, _ = reader.optional(queries.TIER_POLICY)
+    policy = tier_policy_for(policies, {"details": {"risk_tier": "negligible"}})
+    group = (policy or {}).get("approver_group")
+    if group:
+        ok = reader.run(queries.IS_GROUP_MEMBER, group_name=group)
+        if not (ok and ok[0].get("member")):
+            raise SignoffError(f"Approval authority: exemptions need an approver in '{group}'.",
+                               403)
+    decision_id = str(uuid.uuid4())
+    reader.run(queries.INSERT_EXEMPTION, decision_id=decision_id, model_name=name,
+               rationale=rationale, reason=json.dumps({"coverage_reason": item.get("reason")}))
+    return {"decision_id": decision_id, "model_name": name, "decided_by": me,
+            "decision": "exempt"}
+
+
 def _check_tier_policy(reader, d: dict, inv: dict, today: dt.date | None) -> None:
     """E-23 2.3: the risk tier sets the approval authority and the maximum review interval."""
     from mrm_app.services import tier_policy_for
@@ -232,6 +272,8 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         next_review_date=d["next_review_date"].isoformat() if d["next_review_date"] else None,
         residual_risk=d["residual_risk"],
         justification=d["justification"],
+        # The data the approval was made on (E-23 3.4): a later schema change is a review trigger.
+        data_fingerprint=details.get("data_fingerprint"),
     )
     return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
             "decision": d["decision"], "model_version": d["model_version"]}

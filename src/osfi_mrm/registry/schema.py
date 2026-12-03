@@ -147,7 +147,8 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     rule_pack_version STRING,
     next_review_date DATE,
     residual_risk STRING,
-    justification STRING
+    justification STRING,
+    data_fingerprint STRING
 ) USING DELTA""",
         # Written by the optional pre-validation job: one row per model x guideline run.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (
@@ -232,7 +233,8 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
 # Columns added after a table's first release, per table. ``run_setup`` adds any that an older
 # registry lacks (Delta ADD COLUMNS), so an upgrade only needs the setup job re-run.
 ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
-    "signoff_decisions": [("residual_risk", "STRING"), ("justification", "STRING")],
+    "signoff_decisions": [("residual_risk", "STRING"), ("justification", "STRING"),
+                          ("data_fingerprint", "STRING")],
 }
 
 

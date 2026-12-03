@@ -44,6 +44,11 @@ INVENTORY_FIELDS: dict[str, str] = {
     "details.fallback": "Contingency for unavailability or failure (mrm_fallback tag)",
     "details.alert_count": "Databricks SQL alerts watching the model (its tables or name)",
     "details.breached_alerts": "Names of those alerts whose last evaluation is TRIGGERED",
+    "details.deployment_job_id": "MLflow 3 deployment job governing the model (change control)",
+    "details.has_deployment_job": "True when the registered model has an MLflow 3 deployment job",
+    "details.deployment_state": "Last deployment-job run state of the version: succeeded, failed, running, pending",
+    "details.data_fingerprint": "Hash of the lineage data tables' schemas (a change is a review trigger)",
+    "details.missing_documentation": "Documentation elements the tier requires that are absent",
 }
 
 COLLECTIONS: dict[str, dict[str, str]] = {

@@ -334,13 +334,21 @@ def write_rule_catalog(spark, catalog: str, registry_schema: str, rows: list[dic
 def write_tier_policy(spark, catalog: str, registry_schema: str, rows: list[dict],
                       loaded_at: str) -> None:
     """Replace ``tier_policy`` with the risk-tier policy of the packs evaluated this run."""
-    from pyspark.sql.types import IntegerType, StringType, StructField, StructType, TimestampType
+    from pyspark.sql.types import (
+        ArrayType,
+        IntegerType,
+        StringType,
+        StructField,
+        StructType,
+        TimestampType,
+    )
 
     names = ("pack", "pack_version", "guideline", "tier", "review_interval_days",
-             "approver_group", "reviewer_group", "description")
+             "approver_group", "reviewer_group", "description", "required_documentation")
+    types = {"review_interval_days": IntegerType(), "required_documentation": ArrayType(StringType())}
     schema = StructType(
-        [StructField(n, IntegerType() if n == "review_interval_days" else StringType(), True)
-         for n in names] + [StructField("loaded_at", TimestampType(), True)])
+        [StructField(n, types.get(n, StringType()), True) for n in names]
+        + [StructField("loaded_at", TimestampType(), True)])
     ts = _ts(loaded_at)
     df = spark.createDataFrame([{**{n: r.get(n) for n in names}, "loaded_at": ts} for r in rows],
                                schema=schema)
