@@ -31,9 +31,10 @@ def test_e23_active_and_proposed_rules():
     pack = _e23()
     assert [r.dimension for r in pack.active()] == [
         "registration", "champion_alias", "ownership", "model_type", "data_lineage",
-        "monitoring", "eval_evidence", "monitoring", "monitoring", "monitoring", "monitoring"]
-    # Still seven evidence dimensions (the brief's "seven checks").
-    assert len({r.dimension for r in pack.active()}) == 7
+        "monitoring", "eval_evidence", "monitoring", "monitoring", "monitoring", "monitoring",
+        "documentation", "champion_alias", "champion_alias"]
+    # Eight evidence dimensions (the brief's "eight checks").
+    assert len({r.dimension for r in pack.active()}) == 8
     assert {r.id for r in pack.rules if r.status == "proposed"} == {
         "e23.approval.current_version", "e23.approval.rejected"}
 
@@ -126,3 +127,16 @@ def test_breach_thresholds_contingency_and_decommission_rules():
     got = _rec(status="decommissioned", alert_count=0)
     assert got["e23.decommission.still_served"] == "high"
     assert "e23.monitoring.thresholds" not in got
+
+
+
+def test_documentation_and_deployment_rules():
+    got = _rec(risk_tier="tier_1", alert_count=1, fallback="v1",
+               missing_documentation=["notebook"], has_deployment_job=False)
+    assert got["e23.development.documentation"] == "high"
+    assert got["e23.deployment.change_control"] == "warn"
+    got = _rec(risk_tier="tier_2", alert_count=1, missing_documentation=[],
+               has_deployment_job=True, deployment_job_id="123", deployment_state="failed")
+    assert "e23.development.documentation" not in got
+    assert "e23.deployment.change_control" not in got
+    assert got["e23.deployment.job_failed"] == "high"

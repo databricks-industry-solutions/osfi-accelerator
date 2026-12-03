@@ -89,9 +89,16 @@ def run_setup(
     """
     _require_ownable(w, "registry_schema", settings.registry)
     _require_ownable(w, "samples_schema", settings.samples)
+    migrated = False
     for stmt in setup_statements(settings, app_principal):
+        # Columns added since a table's first release must exist before a view uses them
+        # (an upgraded registry has the old table): migrate right before the first view.
+        if not migrated and stmt.startswith("CREATE OR REPLACE VIEW"):
+            migrate_columns(spark, settings)
+            migrated = True
         spark.sql(stmt)
-    migrate_columns(spark, settings)
+    if not migrated:
+        migrate_columns(spark, settings)
     if not warehouse_id:
         return None
     recorded = recorded_genie_space_id(w, settings.registry)

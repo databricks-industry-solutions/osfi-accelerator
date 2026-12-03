@@ -78,6 +78,90 @@ def _lifecycle(details: dict, *tag_dicts) -> None:
             details[key] = value[:500]
 
 
+def _run_state(raw: str | None) -> str | None:
+    """Normalize an MLflow deployment-job run state to succeeded / failed / running / pending."""
+    s = (raw or "").upper()
+    if not s or s == "NONE":
+        return None
+    for word, out in (("FAIL", "failed"), ("ERROR", "failed"), ("CANCEL", "failed"),
+                      ("SUCCE", "succeeded"), ("APPROV", "pending_approval"),
+                      ("RUN", "running"), ("PEND", "pending")):
+        if word in s:
+            return out
+    return s.lower()[:40]
+
+
+def _deployment(details: dict, registry: dict | None) -> None:
+    """MLflow 3 deployment jobs: the native change-control process for a UC model (E-23 3.5)."""
+    reg = registry or {}
+    if registry is not None:
+        details["has_deployment_job"] = bool(reg.get("deployment_job_id"))
+    if reg.get("deployment_job_id"):
+        details["deployment_job_id"] = str(reg["deployment_job_id"])
+    state = reg.get("deployment_state") or {}
+    run_state = _run_state(state.get("run_state"))
+    if run_state:
+        details["deployment_state"] = run_state
+        if state.get("task"):
+            details["deployment_task"] = str(state["task"])[:100]
+
+
+def data_fingerprint(w, edges: list[dict], cache: dict) -> str | None:
+    """A short hash of the schemas of the model's lineage data tables (E-23 3.4 trigger).
+
+    The approval stores it; when a source table's columns or types change (new data source,
+    altered definitions), ``signoff_status`` returns the approved model to review. Tables that
+    cannot be read are left out; with none readable, there is no fingerprint.
+    """
+    import hashlib
+
+    tables = sorted({e["target"] for e in edges if e.get("edge_type") == "data" and e.get("target")})
+    parts = []
+    for t in tables:
+        if t not in cache:
+            cache[t] = None
+            try:
+                info = w.tables.get(t)
+                cols = sorted(f"{c.name}:{c.type_text}" for c in (info.columns or []))
+                cache[t] = f"{t}({','.join(cols)})"
+            except Exception:  # noqa: BLE001 - a table we cannot read is not evidence
+                cache[t] = None
+        if cache[t]:
+            parts.append(cache[t])
+    if not parts:
+        return None
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
+
+
+def missing_documentation(doc: dict, risk_tier: str | None) -> list[str] | None:
+    """Documentation elements the model's tier requires (tier_policy) that are absent.
+
+    ``None`` when the tier has no requirement (or the model has no tier); ``[]`` when complete.
+    """
+    from osfi_mrm.rules.pack import default_packs
+
+    if not risk_tier:
+        return None
+    required: list[str] = []
+    for p in default_packs():
+        for t in p.tier_policy:
+            if t.tier.lower() == str(risk_tier).lower():
+                required += [d for d in t.required_documentation if d not in required]
+    if not required:
+        return None
+    present = {
+        "model_description": bool(doc.get("model_description")),
+        "version_description": bool(doc.get("version_description")),
+        "run_description": bool(doc.get("run_description")),
+        "notebook": bool(doc.get("notebook")),
+        "params": bool(doc.get("params")),
+        "metrics": bool(doc.get("metrics")),
+        "signature": bool((doc.get("artifacts") or {}).get("signature")),
+        "data_dependencies": bool(doc.get("data_dependencies")),
+    }
+    return [d for d in required if not present.get(d)]
+
+
 def alerts_for(alerts: list[dict], names: list, tables: list, monitors: list | None) -> list[dict]:
     """The SQL alerts that watch this model: its name, its tables, or its monitor metric tables.
 
@@ -131,7 +215,8 @@ def monitors_for(w, candidates: list[str], cache: dict[str, dict | None]) -> lis
 
 def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
                    monitor_cache: dict[str, dict | None],
-                   endpoints: dict[str, str], alerts: list[dict] | None = None) -> dict:
+                   endpoints: dict[str, str], alerts: list[dict] | None = None,
+                   schema_cache: dict | None = None) -> dict:
     """Harvest one discovered target into ``{"inventory", "edges", "snapshots"}``."""
     catalog, schema = target["catalog"], target["schema"]
     mk = target_key(target)
@@ -198,6 +283,14 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
         harvested_at=harvested_at)
     doc = documentation.collect(client, w, model_key=mk, registry=registry, run=run,
                                 mlmodel=mlmodel, harvested_at=harvested_at)
+    details = inventory["details"]
+    _deployment(details, registry)
+    fp = data_fingerprint(w, edges, schema_cache if schema_cache is not None else {})
+    if fp:
+        details["data_fingerprint"] = fp
+    missing = missing_documentation(doc, details.get("risk_tier"))
+    if missing is not None:
+        details["missing_documentation"] = missing
     return {"inventory": inventory, "edges": edges, "snapshots": snapshots,
             "documentation": doc}
 
@@ -222,12 +315,13 @@ def harvest_targets(client, w, targets: list[dict], harvested_at: str, spark=Non
     endpoints = readers.endpoint_index(w)
     alerts = readers.alert_index(w)
     monitor_cache: dict[str, dict | None] = {}
+    schema_cache: dict[str, str | None] = {}
     records = []
     for t in targets:
         try:
             records.append(harvest_target(client, w, t, harvested_at, spark=spark,
                                           monitor_cache=monitor_cache, endpoints=endpoints,
-                                          alerts=alerts))
+                                          alerts=alerts, schema_cache=schema_cache))
         except Exception as e:  # noqa: BLE001 # one bad model must not abort the refresh
             mk = target_key(t)
             print(f"WARNING: harvest skipped {mk}: {type(e).__name__}: {e}")

@@ -68,6 +68,7 @@ def read_registry(client, model_name: str, w=None) -> dict:
     model_id = None
     source = None
     developer = None
+    deployment_state = None
     version_tags: dict = {}
 
     if champion_version is not None:
@@ -78,6 +79,13 @@ def read_registry(client, model_name: str, w=None) -> dict:
         # E-23 Appendix 1 "model developer": the identity that created the version.
         developer = getattr(mv, "user_id", None) or None
         version_tags = dict(mv.tags) if mv.tags else {}
+        # MLflow 3 deployment job (native change control, E-23 3.5): this version's run state.
+        st = getattr(mv, "deployment_job_state", None)
+        if st is not None and (getattr(st, "job_id", None) or getattr(st, "run_state", None)):
+            deployment_state = {"job_id": getattr(st, "job_id", None),
+                                "run_id": getattr(st, "run_id", None),
+                                "run_state": str(getattr(st, "run_state", None) or ""),
+                                "task": getattr(st, "current_task_name", None)}
 
     # Owner: available from the UC Models SDK (not from MlflowClient).
     owner: str | None = None
@@ -98,6 +106,8 @@ def read_registry(client, model_name: str, w=None) -> dict:
         "source": source,
         "owner": owner,
         "developer": developer,
+        "deployment_job_id": getattr(rm, "deployment_job_id", None) or None,
+        "deployment_state": deployment_state,
     }
 
 

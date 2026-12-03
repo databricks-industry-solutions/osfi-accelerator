@@ -114,48 +114,78 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
     """CREATE OR REPLACE VIEW DDL for ``signoff_status``: one row per inventory model.
 
     ``signoff_state`` comes from the latest *approver* decision for the harvested version:
-    ``approved`` / ``conditional`` / ``rejected``; ``review_due`` when that decision's
-    ``next_review_date`` has passed or a monitoring threshold is breached (E-23 3.4 trigger);
-    ``pending`` when there is no approver decision; ``decommissioned`` for a model tagged
-    ``mrm_status=decommissioned``.
+    ``approved`` / ``conditional`` / ``rejected``; ``pending`` with no approver decision;
+    ``decommissioned`` for a model tagged ``mrm_status=decommissioned``; and ``review_due`` when
+    an E-23 3.4 review trigger fires after approval. ``review_trigger`` names it:
+
+    * ``overdue``: the decision's ``next_review_date`` has passed (scheduled periodic review);
+    * ``breach``: a monitoring threshold (SQL alert) is breached;
+    * ``data_changed``: the schemas of the model's lineage data tables changed since approval;
+    * ``rating_changed``: the model's risk tier is no longer the rating the approver affirmed.
+
+    ``rating_status`` is ``provisional`` (no approval yet), ``confirmed`` (the approver affirmed
+    the current tier), or ``changed`` (2.1/2.2: the tier moved after approval).
     """
     r = f"{catalog}.{registry_schema}"
+    approved = "a.decision IN ('approve', 'condition')"
     return (
         f"CREATE OR REPLACE VIEW {r}.signoff_status AS\n"
         "WITH ranked AS (\n"
         "    SELECT *, row_number() OVER (\n"
         "        PARTITION BY model_key, model_version, role ORDER BY decided_at DESC) AS rn\n"
-        f"    FROM {r}.signoff_decisions\n"
-        ")\n"
+        f"    FROM {r}.signoff_decisions WHERE decision <> 'exempt'\n"
+        "), base AS (\n"
         "SELECT\n"
         "    i.model_key,\n"
         "    i.model_version,\n"
-        "    CASE\n"
-        "        WHEN i.details:status::string = 'decommissioned' THEN 'decommissioned'\n"
-        "        WHEN a.decision IS NULL THEN 'pending'\n"
-        "        WHEN a.decision = 'reject' THEN 'rejected'\n"
-        "        WHEN a.next_review_date < current_date() THEN 'review_due'\n"
-        "        WHEN b.model_key IS NOT NULL THEN 'review_due'\n"
-        "        WHEN a.decision = 'condition' THEN 'conditional'\n"
-        "        ELSE 'approved'\n"
-        "    END AS signoff_state,\n"
+        "    i.details:status::string AS status,\n"
+        "    i.details:risk_tier::string AS risk_tier,\n"
         "    a.decision,\n"
         "    a.decided_by,\n"
         "    a.decided_at,\n"
         "    a.next_review_date,\n"
         "    a.conditions,\n"
+        "    a.risk_rating AS confirmed_rating,\n"
         "    v.decision AS reviewer_decision,\n"
         "    v.decided_at AS reviewer_decided_at,\n"
-        "    b.model_key IS NOT NULL AS breached\n"
+        "    b.model_key IS NOT NULL AS breached,\n"
+        "    CASE\n"
+        f"        WHEN NOT coalesce({approved}, false) THEN NULL\n"
+        "        WHEN a.next_review_date < current_date() THEN 'overdue'\n"
+        "        WHEN b.model_key IS NOT NULL THEN 'breach'\n"
+        "        WHEN a.data_fingerprint IS NOT NULL\n"
+        "             AND NOT (a.data_fingerprint <=> i.details:data_fingerprint::string)\n"
+        "             THEN 'data_changed'\n"
+        "        WHEN a.risk_rating IS NOT NULL\n"
+        "             AND NOT (lower(a.risk_rating) <=> lower(i.details:risk_tier::string))\n"
+        "             THEN 'rating_changed'\n"
+        "    END AS review_trigger\n"
         f"FROM {r}.model_inventory i\n"
         "LEFT JOIN ranked a ON a.model_key = i.model_key AND a.model_version <=> i.model_version\n"
         "    AND a.role = 'approver' AND a.rn = 1\n"
         "LEFT JOIN ranked v ON v.model_key = i.model_key AND v.model_version <=> i.model_version\n"
         "    AND v.role = 'reviewer' AND v.rn = 1\n"
-        "-- E-23 3.4 review trigger: a monitoring breach sends an approved model back to review.\n"
         "LEFT JOIN (SELECT DISTINCT model_key FROM "
         f"{r}.gap_findings WHERE rule_id = 'e23.monitoring.breach') b\n"
-        "    ON b.model_key = i.model_key"
+        "    ON b.model_key = i.model_key\n"
+        ")\n"
+        "SELECT\n"
+        "    model_key, model_version,\n"
+        "    CASE\n"
+        "        WHEN status = 'decommissioned' THEN 'decommissioned'\n"
+        "        WHEN decision IS NULL THEN 'pending'\n"
+        "        WHEN decision = 'reject' THEN 'rejected'\n"
+        "        WHEN review_trigger IS NOT NULL THEN 'review_due'\n"
+        "        WHEN decision = 'condition' THEN 'conditional'\n"
+        "        ELSE 'approved'\n"
+        "    END AS signoff_state,\n"
+        "    decision, decided_by, decided_at, next_review_date, conditions,\n"
+        "    reviewer_decision, reviewer_decided_at, breached, review_trigger,\n"
+        "    confirmed_rating,\n"
+        "    CASE WHEN confirmed_rating IS NULL THEN 'provisional'\n"
+        "         WHEN lower(confirmed_rating) <=> lower(risk_tier) THEN 'confirmed'\n"
+        "         ELSE 'changed' END AS rating_status\n"
+        "FROM base"
     )
 
 

@@ -80,12 +80,12 @@
       ${d.signoff_available ? '' : '<div class="note warn">Sign-off status is not available yet (the <code>signoff_status</code> view is missing). Re-run the setup job.</div>'}
       <section class="block"><h2>Model inventory</h2><p class="info">Sorted by worst gap severity. Select a model to open its evidence pack.</p>
       ${table(cols, d.models, { onRow: true, empty: 'No models yet. Run the refresh job.' })}</section>
-      ${(d.coverage || []).length ? `<section class="block"><h2>Not in the inventory</h2><p class="info">Unity Catalog models you can see that the registry does not track (E-23 2.1 asks for every model to be identified). Triage each: add its schema to a discovery scope, or tag it <code>mrm_exclude=true</code> with a reason if it carries negligible model risk.</p>
+      ${(d.coverage || []).length ? `<section class="block"><h2>Not in the inventory</h2><p class="info">Unity Catalog models you can see that the registry does not track (E-23 2.1 asks for every model to be identified). Triage each: add its schema to a discovery scope, or, if its inherent model risk is negligible, approve an exemption (recorded as you, append-only) and tag it <code>mrm_exclude=true</code>.</p>
       ${table([
         { label: 'Model', render: (r) => `<span class="mono">${esc(r.model_name)}</span>${r.comment ? `<div class="muted">${esc(r.comment)}</div>` : ''}` },
         { label: 'Owner', key: 'owner' },
         { label: 'Why', render: (r) => pill(r.reason === 'outside_scope' ? 'outside scope' : 'in scope, not inventoried', 'warn') },
-        { label: 'Checked', render: (r) => when(r.checked_at) },
+        { label: 'Exemption (E-23 2.2)', render: (r) => (r.exempted_by ? `${pill('exempt', 'ok')}<div class="muted">${esc(r.exempted_by)} · ${when(r.exempted_at)}</div>` : `<button class="btn exempt" data-model="${esc(r.model_name)}">Approve exemption</button>`) },
       ], d.coverage)}</section>` : ''}
       ${(d.retired || []).length ? `<section class="block"><h2>Retired models</h2><p class="info">Models that left scope. Their last inventory record, versions and declared dependencies are kept (E-23 3.6).</p>
       ${table([
@@ -98,6 +98,15 @@
         { label: 'Retired', render: (r) => `${when(r.retired_at)}<div class="muted">${esc(String(r.reason || '').replace('_', ' '))}</div>` },
       ], d.retired)}</section>` : ''}`;
     bindRows(app, d.models, (r) => { location.hash = modelHref(r.model_key); });
+    app.querySelectorAll('button.exempt').forEach((b) => b.addEventListener('click', async () => {
+      const rationale = window.prompt(`Exempt ${b.dataset.model} from model lifecycle governance.\nWhy is its inherent model risk negligible?`);
+      if (!rationale || !rationale.trim()) return;
+      b.disabled = true;
+      try {
+        await api('/api/signoff/exemptions', { method: 'POST', body: JSON.stringify({ model_name: b.dataset.model, rationale }) });
+        route();
+      } catch (err) { b.disabled = false; window.alert(err.message); }
+    }));
   }
 
   // ---------- model ----------
@@ -421,7 +430,8 @@
           ${fact('Review status', val(details.review_status))}${fact('Owner', val(i.owner))}
           ${fact('Developer', val(details.developer))}${fact('Origin', val(details.origin))}
           ${fact('Deployed to production', val(details.deployed_at))}${fact('Lifecycle status', pill(details.status || 'active', details.status === 'decommissioned' ? 'warn' : 'ok'))}
-          ${fact('Contingency (fallback)', val(details.fallback))}${fact('Breach alerts', (details.alerts || []).length ? details.alerts.map((a) => `${esc(a.name || a.id)} ${pill(String(a.state || '').toLowerCase(), a.state === 'TRIGGERED' ? 'high' : 'ok')}`).join('<br>') : dash)}
+          ${fact('Contingency (fallback)', val(details.fallback))}${fact('Deployment job', details.deployment_job_id ? `${esc(details.deployment_job_id)} ${details.deployment_state ? pill(details.deployment_state, details.deployment_state === 'failed' ? 'high' : 'ok') : ''}` : dash)}
+          ${fact('Missing documentation (tier policy)', Array.isArray(details.missing_documentation) ? (details.missing_documentation.length ? list(details.missing_documentation) : pill('complete', 'ok')) : dash)}${fact('Breach alerts', (details.alerts || []).length ? details.alerts.map((a) => `${esc(a.name || a.id)} ${pill(String(a.state || '').toLowerCase(), a.state === 'TRIGGERED' ? 'high' : 'ok')}`).join('<br>') : dash)}
           ${details.status === 'decommissioned' ? fact('Retain until', val(details.retain_until)) + fact('Decommission reason', val(details.decommission_reason)) : ''}
           ${fact('Serving endpoint', val(i.endpoint_name))}${fact('Inference table', val(i.inference_table))}
           ${fact('Monitored tables', list(i.monitor_tables))}${fact('Experiment / run', val([i.experiment_id, i.run_id].filter(Boolean).join(' / ')))}
@@ -444,6 +454,7 @@
       ${section('signoff', `<div class="facts">
           ${fact('State', pill(st.signoff_state || (d.signoff_available ? 'pending' : null)))}${fact('Approver decision', pill(st.decision))}
           ${fact('Reviewer recommendation', pill(st.reviewer_decision))}${fact('Decided', when(st.decided_at))}
+          ${fact('Review trigger', st.review_trigger ? pill(String(st.review_trigger).replace('_', ' '), 'high') : dash)}${fact('Risk rating', st.rating_status ? `${val(details.risk_tier)} ${pill(st.rating_status, st.rating_status === 'confirmed' ? 'ok' : 'warn')}` : val(details.risk_tier))}
           ${fact('Next review', val(st.next_review_date))}${fact('Conditions', list(st.conditions))}
         </div><h3>Decision history</h3>${table([
           { label: 'Decided', render: (r) => when(r.decided_at) },
@@ -638,6 +649,8 @@
         { label: 'Reviewer', render: (r) => (r.reviewer_decision ? `${pill(r.reviewer_decision)}<div class="muted">${when(r.reviewer_decided_at)}</div>` : dash) },
         { label: 'Approver', render: (r) => (r.decision ? `${pill(r.decision)}<div class="muted">${esc(r.decided_by || '')} · ${when(r.decided_at)}</div>` : dash) },
         { label: 'Next review', key: 'next_review_date' },
+        { label: 'Trigger', render: (r) => (r.review_trigger ? pill(String(r.review_trigger).replace('_', ' '), 'high') : dash) },
+        { label: 'Rating', render: (r) => pill(r.rating_status, r.rating_status === 'confirmed' ? 'ok' : 'warn') },
         { label: 'Conditions', render: (r) => list(r.conditions) },
       ], d.items, { onRow: true, empty: 'No models in this state.' })}`;
     bindRows(app, d.items, (r) => { location.hash = modelHref(r.model_key); });

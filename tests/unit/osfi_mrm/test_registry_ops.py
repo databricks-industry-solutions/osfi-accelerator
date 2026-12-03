@@ -124,7 +124,8 @@ class _Rows:
 class _Spark:
     """Records statements. DESCRIBE answers with an up-to-date table (no migration needed)."""
 
-    def __init__(self, columns=("decision_id", "residual_risk", "justification")):
+    def __init__(self, columns=("decision_id", "residual_risk", "justification",
+                                "data_fingerprint")):
         self.statements = []
         self.columns = columns
 
@@ -275,3 +276,14 @@ def test_retire_statement_archives_inventory_versions_and_lineage():
 
 def test_retired_models_is_never_purged():
     assert all("retired_models" not in s for s in model_purge_statements("c", "r"))
+
+
+def test_signoff_status_review_triggers_and_rating_status():
+    from osfi_mrm.registry.ops import signoff_status_view_ddl
+
+    ddl = signoff_status_view_ddl("c", "r")
+    for trigger in ("overdue", "breach", "data_changed", "rating_changed"):
+        assert f"'{trigger}'" in ddl
+    for status in ("provisional", "confirmed", "changed"):
+        assert f"'{status}'" in ddl
+    assert "decision <> 'exempt'" in ddl and "{" not in ddl

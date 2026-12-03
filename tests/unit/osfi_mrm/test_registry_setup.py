@@ -92,7 +92,8 @@ class _Rows:
 class _Spark:
     """Records statements. DESCRIBE answers with an up-to-date table (no migration needed)."""
 
-    def __init__(self, columns=("decision_id", "residual_risk", "justification")):
+    def __init__(self, columns=("decision_id", "residual_risk", "justification",
+                                "data_fingerprint")):
         self.statements = []
         self.columns = columns
 
@@ -130,5 +131,23 @@ def test_migrate_columns_adds_only_missing_signoff_columns():
 
     spark = _Spark(columns=("decision_id", "residual_risk", "# Partition Information"))
     done = migrate_columns(spark, S)
-    assert done == ["ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS (justification STRING)"]
+    assert done == [("ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS "
+                     "(justification STRING, data_fingerprint STRING)")]
     assert migrate_columns(_Spark(), S) == []
+
+
+def test_run_setup_migrates_columns_before_creating_views():
+    from osfi_mrm.registry.setup import run_setup
+
+    class _Order(_Spark):
+        def sql(self, stmt):
+            if stmt.startswith("DESCRIBE TABLE"):
+                self.statements.append("DESCRIBE")
+                return _Rows([{"col_name": "decision_id"}])
+            self.statements.append(stmt)
+
+    spark = _Order()
+    run_setup(spark, _CountingW({"cat.reg": {"osfi_mrm.managed": "true"}, "cat.smp": None}), S, None)
+    first_view = next(i for i, s in enumerate(spark.statements) if s.startswith("CREATE OR REPLACE VIEW"))
+    alter = next(i for i, s in enumerate(spark.statements) if s.startswith("ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS"))
+    assert alter < first_view

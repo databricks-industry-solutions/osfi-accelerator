@@ -148,7 +148,7 @@ def test_insert_is_append_only_sql():
     for verb in ("UPDATE ", "DELETE ", "MERGE "):
         assert verb not in sql
     for name, stmt in queries.ALL.items():
-        if name != "INSERT_SIGNOFF":
+        if name not in ("INSERT_SIGNOFF", "INSERT_EXEMPTION"):
             assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
 
 
@@ -219,3 +219,31 @@ def test_decommissioned_model_cannot_be_approved():
     inv = [{**INV[0], "details": '{"status":"decommissioned","developer":"builder-one"}'}]
     r, ex = post(approval(), responses(me="approver-one", history=[REVIEW], inv=inv))
     assert r.status_code == 409 and inserted(ex) is None
+
+
+def _exempt(me="approver-one", item=None, policy=None, member=True):
+    resp = {"COVERAGE_ITEM": [item] if item else [], "WHOAMI": [{"user": me}],
+            "TIER_POLICY": policy or [], "IS_GROUP_MEMBER": [{"member": member}],
+            "INSERT_EXEMPTION": []}
+    ex = FakeExecutor(resp)
+    c = make_app(ex).test_client()
+    r = c.post("/api/signoff/exemptions", json={"model_name": "cat.s.toy", "rationale": "Toy model."},
+               headers=OBO)
+    return r, [p for n, p in ex.calls if n == "INSERT_EXEMPTION"]
+
+
+def test_exemption_is_recorded_for_a_coverage_item():
+    r, ins = _exempt(item={"model_name": "cat.s.toy", "owner": "dev-one", "reason": "outside_scope"})
+    assert r.status_code == 201 and r.get_json()["decision"] == "exempt"
+    assert ins[0]["model_name"] == "cat.s.toy" and "outside_scope" in ins[0]["reason"]
+
+
+def test_exemption_rules():
+    item = {"model_name": "cat.s.toy", "owner": "dev-one", "reason": "outside_scope"}
+    r, ins = _exempt(item=None)
+    assert r.status_code == 404 and not ins
+    r, ins = _exempt(me="dev-one", item=item)
+    assert r.status_code == 403 and not ins
+    r, ins = _exempt(item=item, policy=[{"tier": "negligible", "approver_group": "mrm-committee"}],
+                     member=False)
+    assert r.status_code == 403 and "mrm-committee" in r.get_json()["message"] and not ins

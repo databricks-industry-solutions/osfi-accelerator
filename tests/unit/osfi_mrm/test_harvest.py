@@ -197,3 +197,37 @@ def test_lifecycle_tags():
     d = {}
     _lifecycle(d, {})
     assert d == {"status": "active"}
+
+
+def test_deployment_state_and_missing_documentation_by_tier():
+    from osfi_mrm.harvest.harvest import _deployment, missing_documentation
+
+    d = {}
+    _deployment(d, {"deployment_job_id": 42, "deployment_state": {
+        "run_state": "DEPLOYMENT_JOB_RUN_STATE_FAILED", "task": "approval"}})
+    assert d == {"has_deployment_job": True, "deployment_job_id": "42",
+                 "deployment_state": "failed", "deployment_task": "approval"}
+    d = {}
+    _deployment(d, {})
+    assert d == {"has_deployment_job": False}
+    doc = {"model_description": "x", "metrics": {"auc": 0.8}, "artifacts": {"signature": None}}
+    assert missing_documentation(doc, "tier_3") == []
+    assert set(missing_documentation(doc, "TIER_1")) == {
+        "version_description", "notebook", "params", "signature", "data_dependencies"}
+    assert missing_documentation(doc, None) is None
+    assert missing_documentation(doc, "unknown_tier") is None
+
+
+def test_data_fingerprint_changes_when_a_source_schema_changes():
+    from types import SimpleNamespace as N
+
+    from osfi_mrm.harvest.harvest import data_fingerprint
+
+    cols = {"c.s.t": [N(name="a", type_text="int")]}
+    w = N(tables=N(get=lambda t: N(columns=cols[t])))
+    edges = [{"edge_type": "data", "target": "c.s.t"}, {"edge_type": "model", "target": "x"}]
+    fp1 = data_fingerprint(w, edges, {})
+    cols["c.s.t"] = [N(name="a", type_text="bigint")]
+    fp2 = data_fingerprint(w, edges, {})
+    assert fp1 and fp2 and fp1 != fp2
+    assert data_fingerprint(w, [{"edge_type": "model", "target": "x"}], {}) is None

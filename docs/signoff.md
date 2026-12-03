@@ -44,6 +44,7 @@ workflow writes to it. The harvester never writes to it, and pruning never purge
 | `next_review_date` | When the next review is due |
 | `residual_risk` | `low`, `medium` or `high`: the residual risk assessment the approval affirms (E-23 3.4) |
 | `justification` | Why the model may be used with known limitations, when there are no compensating mitigants |
+| `data_fingerprint` | Hash of the lineage data tables' schemas when the decision was made (set by the app from the inventory) |
 
 The `signoff_status` view has one row per inventory model. It takes the latest **approver**
 decision for the harvested version and derives `signoff_state`:
@@ -105,6 +106,16 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   they are reactivated.
 - **Versionless models** (a vendor model registered as metadata only) are decided on without a
   version.
+- **Review triggers (E-23 3.4).** After an approval, `signoff_status` moves the model to
+  `review_due` and names the `review_trigger`: `overdue` (next review date passed), `breach` (a SQL
+  alert on the model is triggered), `data_changed` (a lineage table's schema differs from the
+  approval's `data_fingerprint`), or `rating_changed` (the tier tag is no longer the affirmed
+  rating). `rating_status` is `provisional` before approval, `confirmed` after, `changed` if the
+  tier moved.
+- **Exemptions (E-23 2.2).** A model in the coverage report can be exempted as negligible risk:
+  **Approve exemption** on the Overview, or `POST /api/signoff/exemptions` with a rationale. It is
+  an approver decision `exempt`, recorded as the user, append-only; the owner cannot exempt their
+  own model, and `tier_policy` tier `negligible` can name the approver group.
 - **Current version only.** The request names the harvested version it decides on. If the
   registry has moved on, the app answers `409` and asks the user to reload.
 - **Append only.** The app only inserts. It never updates or deletes a decision; correct one by
