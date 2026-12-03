@@ -30,6 +30,7 @@ Design rules that apply to everything:
 | R1.2 | Survey for models not yet inventoried, and track exemptions | `coverage_gaps`; **Approve exemption** (`decision = exempt`) |
 | R1.3 | Keep decommissioned models in the inventory for a set period | `mrm_status=decommissioned` + `mrm_retain_until`; `retired_models` archive |
 | R1.4 | Record the Appendix 1 fields for every model | `model_inventory` + decisions; the **E-23 Appendix 1 record** checklist on the Model page |
+| R1.5 | Know who uses each model, and tell them when it is decommissioned (3.6 "alerting all relevant stakeholders", "monitoring downstream effects") | `model_consumers` from `system.serving.endpoint_usage`, `system.access.table_lineage` and Delta Sharing; one SQL alert per decommissioned model emails its users while use continues |
 
 ## R2 Evidence and findings (E-23 3.2–3.6)
 
@@ -40,6 +41,7 @@ Design rules that apply to everything:
 | R2.3 | Breach thresholds and contingency for served models | SQL alerts on the model's tables; `mrm_fallback` tag |
 | R2.4 | Controlled deployment | MLflow deployment jobs; `champion` alias |
 | R2.5 | Documentation required by tier | `tier_policy.required_documentation` |
+| R2.6 | Pre-deployment security and operational risk (3.5; OSFI B-13, E-21) | Endpoint access, AI Gateway guardrails, rate limits, inference logging and external provider harvested and checked by rules; a `security` attestation, required per tier (`tier_policy.security_attestation`: off, alert or block); the `mrm-security-assessment` skill drafts the assessment from `security_evidence()` |
 
 ## R3 Risk rating and intensity (E-23 2.2, 2.3)
 
@@ -78,6 +80,6 @@ Design rules that apply to everything:
 ## Out of scope (the institution's process)
 
 Resourcing and the board's own deliberation (1.1), setting the appetite itself (1.2), the rating
-methodology (2.2), cyber and operational-risk assessments before deployment (B-13, E-21), and
-stakeholder notice on decommission. The accelerator evidences these, and the plan adds agent-drafted,
-human-approved support for them in later phases.
+methodology (2.2), and the security function's own testing (penetration tests, threat modelling,
+vendor due diligence). The accelerator evidences, drafts and records; people decide. Consumers
+outside Databricks are visible only through Delta Sharing or as endpoint callers.

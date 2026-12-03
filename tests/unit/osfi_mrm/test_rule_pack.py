@@ -32,7 +32,8 @@ def test_e23_active_and_proposed_rules():
     assert [r.dimension for r in pack.active()] == [
         "registration", "champion_alias", "ownership", "model_type", "data_lineage",
         "monitoring", "eval_evidence", "monitoring", "monitoring", "monitoring", "monitoring",
-        "documentation", "champion_alias", "champion_alias"]
+        "documentation", "champion_alias", "champion_alias", "champion_alias", "champion_alias",
+        "champion_alias", "champion_alias"]
     # Eight evidence dimensions (the brief's "eight checks").
     assert len({r.dimension for r in pack.active()}) == 8
     assert {r.id for r in pack.rules if r.status == "proposed"} == {
@@ -140,3 +141,17 @@ def test_documentation_and_deployment_rules():
     assert "e23.development.documentation" not in got
     assert "e23.deployment.change_control" not in got
     assert got["e23.deployment.job_failed"] == "high"
+
+
+
+def test_security_rules():
+    got = _rec(risk_tier="tier_1", alert_count=1, fallback="v", has_deployment_job=True,
+               inference_logging=False, guardrails=False, broad_access=True,
+               external_provider="openai")
+    assert got["e23.deployment.inference_logging"] == "warn"
+    assert got["e23.deployment.guardrails"] == "warn"
+    assert got["e23.deployment.broad_access"] == "warn"
+    assert got["e23.deployment.security_attestation"] == "warn"
+    got = _rec(risk_tier="tier_3", alert_count=1, inference_logging=True, guardrails=False)
+    assert "e23.deployment.guardrails" not in got  # not GenAI
+    assert "e23.deployment.security_attestation" not in got

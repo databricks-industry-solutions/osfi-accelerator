@@ -114,6 +114,37 @@ RETURN (
       LIMIT 200)
 )
 """
+    security_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.security_evidence(model_key STRING)
+RETURNS STRING
+COMMENT 'Pre-deployment security and operational-risk evidence for one model (OSFI B-13, E-21; E-23 3.5): endpoint, AI Gateway guardrails (safety, PII), rate limits, inference logging, broad access, external provider, deployment job, contingency, breach alerts, its deployment findings and any security attestation. One line per fact. Read by the mrm-security-assessment skill.'
+RETURN (
+    SELECT concat_ws('\n',
+      (SELECT first(concat_ws('\n',
+          concat('model: ', i.model_key, ' version ', coalesce(i.model_version, '-'),
+                 ' tier ', coalesce(i.details:risk_tier::string, 'unrated'),
+                 ' type ', coalesce(i.model_type, '-')),
+          concat('endpoint: ', coalesce(i.endpoint_name, 'not served')),
+          concat('guardrails: ', coalesce(i.details:guardrails::string, 'unknown'),
+                 '; pii guardrail: ', coalesce(i.details:pii_guardrail::string, 'unknown')),
+          concat('rate limited: ', coalesce(i.details:rate_limited::string, 'unknown'),
+                 '; inference logging: ', coalesce(i.details:inference_logging::string, 'unknown')),
+          concat('queryable by all users: ', coalesce(i.details:broad_access::string, 'unknown')),
+          concat('external provider: ', coalesce(i.details:external_provider::string, 'none')),
+          concat('deployment job: ', coalesce(i.details:deployment_job_id::string, 'none'),
+                 ' ', coalesce(i.details:deployment_state::string, '')),
+          concat('contingency (fallback): ', coalesce(i.details:fallback::string, 'none')),
+          concat('breach alerts: ', coalesce(i.details:alert_count::string, '0'))))
+         FROM {r}.model_inventory i WHERE i.model_key = security_evidence.model_key),
+      (SELECT array_join(collect_list(concat('finding ', rule_id, ' (', severity, '): ', message)), '\n')
+         FROM {r}.gap_findings
+         WHERE model_key = security_evidence.model_key AND dimension = 'champion_alias'),
+      (SELECT array_join(collect_list(concat('security attestation: ', decision, ' by ', decided_by,
+                                             ' on ', CAST(decided_at AS DATE))), '\n')
+         FROM {r}.signoff_decisions
+         WHERE model_key = security_evidence.model_key AND role = 'security'))
+)
+"""
     return [get_model_gaps_ddl.strip(), list_models_by_gap_ddl.strip(), is_approved_ddl.strip(),
             get_signoff_ddl.strip(), due_ddl.strip(), appetite_ddl.strip(), board_ddl.strip(),
-            changes_ddl.strip()]
+            changes_ddl.strip(), security_ddl.strip()]

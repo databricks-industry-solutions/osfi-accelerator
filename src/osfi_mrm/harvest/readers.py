@@ -322,6 +322,34 @@ def read_serving(w, endpoint_name: str | None) -> dict | None:
         "inference_table": inference_table,
         "enabled": enabled,
         "deployed_at": deployed_at,
+        "security": _security(w, ep, ai_gateway, first_entity, bool(inference_table and enabled)),
+    }
+
+
+BROAD_GROUPS = {"users", "account users"}
+
+
+def _security(w, ep, ai_gateway, entity, logging_on: bool) -> dict:
+    """Pre-deployment security evidence for a served model (E-23 3.5; OSFI B-13): AI Gateway
+    guardrails and rate limits, inference logging, endpoint access, and an external provider."""
+    g = getattr(ai_gateway, "guardrails", None)
+    sides = [getattr(g, "input", None), getattr(g, "output", None)] if g else []
+    guardrails = any(getattr(p, "safety", None) or getattr(p, "pii", None)
+                     or getattr(p, "invalid_keywords", None) or getattr(p, "valid_topics", None)
+                     for p in sides if p is not None)
+    pii = any(getattr(getattr(p, "pii", None), "behavior", None) for p in sides if p is not None)
+    broad = None
+    with contextlib.suppress(Exception):  # permissions need CAN_MANAGE; unknown stays None
+        acl = w.serving_endpoints.get_permissions(ep.id).access_control_list or []
+        broad = any((getattr(a, "group_name", None) or "").lower() in BROAD_GROUPS for a in acl)
+    ext = getattr(entity, "external_model", None)
+    return {
+        "guardrails": bool(guardrails),
+        "pii_guardrail": bool(pii),
+        "rate_limited": bool(getattr(ai_gateway, "rate_limits", None)),
+        "inference_logging": logging_on,
+        "broad_access": broad,
+        "external_provider": str(getattr(ext, "provider", "") or "") or None,
     }
 
 

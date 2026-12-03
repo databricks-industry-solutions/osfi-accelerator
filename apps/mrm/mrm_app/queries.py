@@ -64,6 +64,14 @@ WHERE model_key = :model_key
 ORDER BY source, metric_name
 """
 
+MODEL_CONSUMERS = f"""
+SELECT consumer_type, consumer, via, events, last_seen, checked_at
+FROM {_t('model_consumers')}
+WHERE model_key = :model_key
+ORDER BY last_seen DESC NULLS LAST, consumer_type, consumer
+LIMIT 500
+"""
+
 MODEL_FINDINGS = f"""
 SELECT severity, dimension, requirement, rule_id, guideline, message, detail, analyzed_at
 FROM {_t('gap_findings')}
@@ -226,7 +234,7 @@ WHOAMI = "SELECT current_user() AS user"
 IS_GROUP_MEMBER = "SELECT is_account_group_member(:group_name) AS member"
 
 TIER_POLICY = f"""
-SELECT tier, review_interval_days, approver_group, reviewer_group, description
+SELECT *
 FROM {_t('tier_policy')}
 ORDER BY tier
 """

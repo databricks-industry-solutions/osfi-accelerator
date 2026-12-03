@@ -18,6 +18,12 @@ resources:
           environment_key: core
           notebook_task:
             notebook_path: ../notebooks/06_assess_e23_gaps.py
+        - task_key: model_consumers
+          depends_on:
+            - task_key: discover_and_harvest
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/12_model_consumers.py
         - task_key: risk_appetite
           depends_on:
             - task_key: assess_e23_gaps

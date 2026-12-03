@@ -84,6 +84,7 @@ class RegistryReader:
                           if pv_available else ([], False))
         docs, docs_available = self._optional(queries.MODEL_DOCUMENTATION, model_key=model_key)
         policies, _ = self._optional(queries.TIER_POLICY)
+        consumers, _ = self._optional(queries.MODEL_CONSUMERS, model_key=model_key)
         return {
             "inventory": inv[0],
             "documentation": decode_documentation(docs[0]) if docs else None,
@@ -97,6 +98,7 @@ class RegistryReader:
             "signoff_available": signoff_available,
             "prevalidation": {"available": pv_available, "runs": runs, "findings": pv_findings},
             "tier_policy": tier_policy_for(policies, details_of(inv[0]).get("risk_tier")),
+            "consumers": consumers,
         }
 
     # --- rules -----------------------------------------------------------------------------

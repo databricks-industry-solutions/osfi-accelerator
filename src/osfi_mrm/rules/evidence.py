@@ -49,6 +49,14 @@ INVENTORY_FIELDS: dict[str, str] = {
     "details.deployment_state": "Last deployment-job run state of the version: succeeded, failed, running, pending",
     "details.data_fingerprint": "Hash of the lineage data tables' schemas (a change is a review trigger)",
     "details.missing_documentation": "Documentation elements the tier requires that are absent",
+    "details.guardrails": "Served: AI Gateway guardrails (safety, PII, keywords or topics) are on",
+    "details.pii_guardrail": "Served: an AI Gateway PII guardrail is on",
+    "details.rate_limited": "Served: AI Gateway rate limits are set",
+    "details.inference_logging": "Served: the AI Gateway inference table is enabled",
+    "details.broad_access": "Served: all workspace or account users can query the endpoint",
+    "details.external_provider": "Served: the external model provider behind the endpoint",
+    "details.output_tables": "Tables the model writes its outputs to (mrm_output_tables tag)",
+    "details.decommissioned_on": "Date the model was decommissioned (mrm_decommissioned_on)",
 }
 
 COLLECTIONS: dict[str, dict[str, str]] = {

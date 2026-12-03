@@ -33,6 +33,8 @@ all in an app and a Genie space. It never changes the models it governs.
 | MRM app | Overview, printable evidence pack per model, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
 | Genie space | Instructions, example SQL and benchmarks over the registry and the `mrm_metrics` metric view |
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
+| Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
+| Security assessment | Deployment rules over AI Gateway and endpoint evidence, a `security` attestation required per tier, and the `mrm-security-assessment` skill that drafts the B-13 / E-21 assessment |
 | Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, citing every verdict. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
 | Samples | Four synthetic workloads: a served credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent |
 
@@ -47,6 +49,7 @@ all in an app and a Genie space. It never changes the models it governs.
 | Inventory a vendor or off-platform model | `osfi_mrm.actions.register_external_model(name, description, origin="vendor")` | 2.1 |
 | Decommission | `osfi_mrm.actions.decommission_model(name, reason, retain_until=...)` | 3.6 |
 | Approve the board pack | **Record approved board pack** on Risk appetite, or `POST /api/appetite/board-reports` | 1.1, 1.2 |
+| Attest a served model's security | **Record a decision** with role *Security attestation*, or `POST /api/signoff/decisions` with `"role": "security"` | 3.5 (B-13, E-21) |
 
 ## Prerequisites
 

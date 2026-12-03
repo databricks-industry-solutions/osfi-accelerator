@@ -436,7 +436,16 @@
           ${fact('Serving endpoint', val(i.endpoint_name))}${fact('Inference table', val(i.inference_table))}
           ${fact('Monitored tables', list(i.monitor_tables))}${fact('Experiment / run', val([i.experiment_id, i.run_id].filter(Boolean).join(' / ')))}
           ${fact('Harvested', when(i.harvested_at))}
-        </div>${appendix1(i, details, doc, d)}`, gd)}
+        </div>${appendix1(i, details, doc, d)}
+        <h3>Who uses this model <span class="muted">(last 90 days: endpoint callers, readers of its output tables, Delta Sharing recipients)</span></h3>
+        ${details.status === 'decommissioned' && (d.consumers || []).length ? '<div class="note warn">This model is decommissioned and still has users. They are emailed by the decommission notice alert while the use continues (E-23 3.6).</div>' : ''}
+        ${table([
+          { label: 'Type', render: (r) => pill(String(r.consumer_type || '').replace('_', ' '), 'ok') },
+          { label: 'Who', key: 'consumer' },
+          { label: 'Via', key: 'via' },
+          { label: 'Events', key: 'events' },
+          { label: 'Last seen', render: (r) => when(r.last_seen) },
+        ], d.consumers || [], { empty: 'No users recorded in the last 90 days.' })}`, gd)}
       ${section('findings', table([
           { label: 'Severity', render: (r) => pill(r.severity) },
           { label: 'Requirement', render: (r) => (r.requirement ? `<span class="req-id">${esc(r.requirement)}</span> <span class="muted">${esc(r.guideline || '')}</span>` : dash) },
@@ -582,7 +591,7 @@
         <span class="muted">for ${i.model_version ? `version ${esc(i.model_version)}` : 'this model (no versions: metadata only)'}, as you. Independence is enforced: the model owner and developer cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
       ${rules}<form id="decisionForm" class="decision-form">
         <input type="hidden" name="model_version" value="${esc(i.model_version || '')}">
-        <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option></select></label>
+        <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option><option value="security">Security attestation</option></select></label>
         <label>Decision<select name="decision"><option value="approve">Approve</option><option value="condition">Approve with conditions</option><option value="reject">Reject</option></select></label>
         <label class="wide">Rationale<textarea name="rationale" rows="3" maxlength="4000" required></textarea></label>
         <label class="wide">Conditions or mitigants <span class="muted">(one per line; required for conditional approval)</span><textarea name="conditions" rows="2"></textarea></label>

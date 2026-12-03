@@ -25,7 +25,9 @@ import uuid
 
 from mrm_app import queries
 
-ROLES = ("reviewer", "approver")
+# reviewer: independent review; approver: the approval; security: the pre-deployment security
+# and operational-risk attestation (OSFI B-13, E-21) for a served model.
+ROLES = ("reviewer", "approver", "security")
 DECISIONS = ("approve", "condition", "reject")
 RESIDUAL = ("low", "medium", "high")
 MAX_TEXT = 4000
@@ -203,6 +205,20 @@ def record_board_report(reader, body: dict) -> dict:
     return {"decision_id": decision_id, "period": period, "decided_by": me}
 
 
+def _check_security(reader, d: dict, details: dict, history: list[dict]) -> None:
+    """tier_policy.security_attestation = block: a served version needs a security attestation
+    (role security, approve or condition) before it can be approved (OSFI B-13, E-21)."""
+    policies, _ = reader.optional(queries.TIER_POLICY)
+    policy = tier_policy_for(policies, details.get("risk_tier")) or {}
+    if policy.get("security_attestation") != "block":
+        return
+    attested = any(h.get("role") == "security" and h.get("decision") in ("approve", "condition")
+                   and (h.get("model_version") or None) == d["model_version"] for h in history)
+    if not attested:
+        raise SignoffError(f"A {policy.get('tier')} served model needs a security attestation for "
+                           "this version first (role: security; OSFI B-13, E-21).", 409)
+
+
 def _check_tier_policy(reader, d: dict, inv: dict, today: dt.date | None) -> None:
     """E-23 2.3: the risk tier sets the approval authority and the maximum review interval."""
     policies, _ = reader.optional(queries.TIER_POLICY)
@@ -315,6 +331,8 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         ):
             raise SignoffError("An approval needs a reviewer recommendation of approve or "
                                "condition for this version first.", 409)
+        if d["decision"] != "reject" and inv.get("endpoint_name"):
+            _check_security(reader, d, details, history)
     if d["role"] == "approver" and not d["risk_rating"]:
         d["risk_rating"] = details.get("risk_tier")
     findings = reader.run(queries.MODEL_FINDINGS, model_key=d["model_key"])
