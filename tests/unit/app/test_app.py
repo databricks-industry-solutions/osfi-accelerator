@@ -359,7 +359,7 @@ def test_guideline_locate_binds_the_phrase():
     r = c.get(f"/api/guidelines/locate?guideline={g}&q=inclusive%20of%20decommissioned%25",
               headers=OBO)
     assert r.status_code == 200 and r.get_json()["element_id"] == 42
-    _, params = [x for x in ex.calls if x[0] == "GUIDELINE_LOCATE"][0]
+    _, params = next(x for x in ex.calls if x[0] == "GUIDELINE_LOCATE")
     assert params["phrase"] == "inclusive of decommissioned" and params["guideline"] == g
     assert c.get(f"/api/guidelines/locate?guideline={g}&q=ab", headers=OBO).status_code == 400
     c2, _ = client({"GUIDELINE_LOCATE": []})
