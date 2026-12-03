@@ -148,6 +148,10 @@ def test_insert_is_append_only_sql():
     for verb in ("UPDATE ", "DELETE ", "MERGE "):
         assert verb not in sql
     for name, stmt in queries.ALL.items():
+        if name == "MARK_CONDITION_MET":
+            # The contract's one allowed change: a condition marked met, once.
+            assert "AND MET_AT IS NULL" in stmt.upper() and "CURRENT_USER()" in stmt.upper()
+            continue
         if not name.startswith("INSERT_"):
             assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
 
@@ -180,6 +184,7 @@ def test_developer_cannot_review_or_approve():
 
 def test_residual_risk_and_justification_are_stored():
     r, ex = post(approval(decision="condition", conditions=["Quarterly backtest"],
+                          condition_owner="owner-one", condition_due_date="2027-06-30",
                           justification="Known limitation on thin-file applicants."),
                  responses(me="approver-one", history=[REVIEW]))
     assert r.status_code == 201, r.get_json()
@@ -336,3 +341,89 @@ def test_security_attestation_block_and_role():
     assert r.status_code == 201, r.get_json()
     r, ex = post(body(role="security"), responses(me="sec-one", inv=inv))
     assert r.status_code == 201 and inserted(ex)["role"] == "security"
+
+
+# --- sign-off data contract v0.1 (docs/signoff.md) ----------------------------------------------
+
+HASH_A, HASH_B = "a" * 64, "b" * 64
+
+
+def test_approver_conditions_need_an_owner_and_a_due_date():
+    with pytest.raises(signoff.SignoffError, match="owner and a due date"):
+        signoff.validate(approval(decision="condition", conditions=["Quarterly backtest"]), TODAY)
+    d = signoff.validate(approval(decision="condition", conditions=[
+        {"description": "Quarterly backtest", "owner": "owner-one", "due_date": "2027-03-31"}]),
+        TODAY)
+    assert d["condition_rows"][0]["owner"] == "owner-one"
+    # A reviewer's recommended conditions stay text: only the approver's decision binds.
+    assert signoff.validate(body(decision="condition", conditions=["x"]), TODAY)["conditions"]
+
+
+def test_condition_rows_are_written_with_the_decision():
+    r, ex = post(approval(decision="condition", conditions=["Quarterly backtest", "Cap at 5%"],
+                          condition_owner="owner-one", condition_due_date="2027-03-31"),
+                 responses(me="approver-one", history=[REVIEW]))
+    assert r.status_code == 201, r.get_json()
+    decision = inserted(ex)
+    rows = json.loads(next(p for n, p in ex.calls if n == "INSERT_CONDITIONS")["rows"])
+    assert [c["description"] for c in rows] == ["Quarterly backtest", "Cap at 5%"]
+    assert {c["decision_id"] for c in rows} == {decision["decision_id"]}
+    assert all(c["owner"] == "owner-one" and c["due_date"] == "2027-03-31" for c in rows)
+    assert json.loads(decision["conditions"]) == ["Quarterly backtest", "Cap at 5%"]
+
+
+def test_decision_carries_the_current_evidence_hash():
+    resp = responses(me="approver-one", history=[REVIEW])
+    resp["EVIDENCE_PACK"] = [{"evidence_hash": HASH_A, "evidence_format": "rs.evidence.pack/1",
+                              "evidence_pack_uri": "/Volumes/c/s/v/pack.json"}]
+    r, ex = post(approval(evidence_hash=HASH_A), resp)
+    assert r.status_code == 201, r.get_json()
+    row = inserted(ex)
+    assert row["evidence_hash"] == HASH_A and row["evidence_format"] == "rs.evidence.pack/1"
+    assert row["evidence_pack_uri"] == "/Volumes/c/s/v/pack.json"
+
+
+def test_decision_on_changed_evidence_is_refused():
+    resp = responses(me="approver-one", history=[REVIEW])
+    resp["EVIDENCE_PACK"] = [{"evidence_hash": HASH_B}]
+    r, ex = post(approval(evidence_hash=HASH_A), resp)
+    assert r.status_code == 409 and "evidence pack" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_submitter_cannot_decide():
+    r, ex = post(body(submitted_by="reviewer-one"), responses())
+    assert r.status_code == 403 and "submitted" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_writer_identity_is_current_user():
+    from mrm_app import queries
+
+    for name in ("INSERT_SIGNOFF", "INSERT_EXEMPTION", "INSERT_REMEDIATION", "INSERT_BOARD_REPORT"):
+        sql = getattr(queries, name)
+        assert "'current_user', 'mrm_app'" in sql and "current_user()" in sql, name
+
+
+def _met(payload, item, me="checker-one"):
+    ex = FakeExecutor({"CONDITION_ITEM": [item], "WHOAMI": [{"user": me}],
+                       "MARK_CONDITION_MET": []})
+    c = make_app(ex).test_client()
+    return c.post("/api/signoff/conditions/met", json=payload, headers=OBO), ex
+
+
+ITEM = {"condition_id": "c1", "owner": "owner-one", "met_at": None, "model_key": "cat.s.credit",
+        "model_owner": "dev-one", "developer": "builder-one"}
+
+
+def test_condition_is_marked_met_once_by_someone_independent():
+    r, ex = _met({"condition_id": "c1", "met_note": "Backtest Q1 attached."}, ITEM)
+    assert r.status_code == 201 and r.get_json()["met_by"] == "checker-one"
+    assert any(n == "MARK_CONDITION_MET" for n, _ in ex.calls)
+    for me in ("owner-one", "dev-one", "builder-one"):
+        r, ex = _met({"condition_id": "c1", "met_note": "done"}, ITEM, me=me)
+        assert r.status_code == 403 and not any(n == "MARK_CONDITION_MET" for n, _ in ex.calls)
+    r, _ = _met({"condition_id": "c1", "met_note": "again"}, {**ITEM, "met_at": "2027-01-01"})
+    assert r.status_code == 409
+    r, _ = _met({"condition_id": "c1"}, ITEM)
+    assert r.status_code == 400

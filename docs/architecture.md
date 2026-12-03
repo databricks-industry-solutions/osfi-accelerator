@@ -186,8 +186,15 @@ never the harvester, and pruning never purges it. Columns are listed in [signoff
 ### `signoff_status` (view)
 
 Per inventory model and version: `signoff_state` (`pending`, `approved`, `conditional`,
-`rejected`, `review_due`), taken from the latest approver decision, plus the latest reviewer
-decision.
+`rejected`, `stale`, `review_due`, `decommissioned`), taken from the latest approver decision, plus
+the latest reviewer decision, `review_trigger`, the decision's and the current `evidence_hash`, and
+`open_conditions_overdue`.
+
+### `signoff_conditions` and `evidence_packs`
+
+Sign-off data contract v0.1 ([signoff.md](signoff.md#data-contract)): one row per condition of an
+approver's `condition` decision (owner, due date, met once), and the current evidence pack hash per
+model version, published by whichever system builds packs.
 
 ### `guideline_elements` and `guideline_sections`
 

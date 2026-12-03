@@ -22,7 +22,8 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
         ``CREATE TABLE IF NOT EXISTS … USING DELTA`` strings in this order:
         ``model_inventory``, ``lineage_edges``, ``monitoring_snapshots``,
         ``gap_findings``, ``harvest_scopes``, ``model_documentation``, ``rule_catalog``, ``rule_candidates``,
-        ``signoff_decisions``, ``prevalidation_runs``, ``prevalidation_findings``.
+        ``signoff_decisions``, ``signoff_conditions``, ``evidence_packs``, ``prevalidation_runs``,
+        ``prevalidation_findings``.
     """
     return [
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.model_inventory (
@@ -148,7 +149,35 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     next_review_date DATE,
     residual_risk STRING,
     justification STRING,
-    data_fingerprint STRING
+    data_fingerprint STRING,
+    evidence_hash STRING,
+    evidence_format STRING,
+    submitted_by STRING,
+    identity_source STRING,
+    source_system STRING
+) USING DELTA""",
+        # Sign-off data contract v0.1 (docs/signoff.md): one row per condition of an approver's
+        # 'condition' decision, with an accountable owner and a due date. Marked met once.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_conditions (
+    condition_id STRING,
+    decision_id STRING,
+    description STRING,
+    owner STRING,
+    due_date DATE,
+    met_at TIMESTAMP,
+    met_by STRING,
+    met_note STRING
+) USING DELTA""",
+        # Sign-off data contract v0.1: the current evidence pack hash per model version, published
+        # by whichever system builds packs (the accelerator reads it; it does not build packs).
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.evidence_packs (
+    model_key STRING,
+    model_version STRING,
+    evidence_hash STRING,
+    evidence_format STRING,
+    pack_json STRING,
+    evidence_pack_uri STRING,
+    built_at TIMESTAMP
 ) USING DELTA""",
         # Written by the optional pre-validation job: one row per model x guideline run.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (
@@ -289,7 +318,9 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
 # registry lacks (Delta ADD COLUMNS), so an upgrade only needs the setup job re-run.
 ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "signoff_decisions": [("residual_risk", "STRING"), ("justification", "STRING"),
-                          ("data_fingerprint", "STRING")],
+                          ("data_fingerprint", "STRING"), ("evidence_hash", "STRING"),
+                          ("evidence_format", "STRING"), ("submitted_by", "STRING"),
+                          ("identity_source", "STRING"), ("source_system", "STRING")],
 }
 
 

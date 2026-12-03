@@ -108,7 +108,7 @@ def test_app_queries_have_no_literal_schema():
         if name in tableless:
             assert "FROM" not in text.upper(), name
             continue
-        refs = re.findall(r"\b(?:FROM|JOIN|INSERT\s+INTO)\s+(\S+)", text, flags=re.IGNORECASE)
+        refs = re.findall(r"\b(?:FROM|JOIN|INSERT\s+INTO|UPDATE)\s+(\S+)", text, flags=re.IGNORECASE)
         refs += re.findall(r"\bSCHEMA\s+EXTENDED\s+(\S+)", text, flags=re.IGNORECASE)
         assert refs, name
         assert all(r.startswith("IDENTIFIER(") for r in refs), (name, refs)

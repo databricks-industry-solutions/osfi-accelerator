@@ -38,7 +38,7 @@ RETURN (
     is_approved_ddl = f"""
 CREATE OR REPLACE FUNCTION {r}.is_approved(model_key STRING, model_version STRING)
 RETURNS BOOLEAN
-COMMENT 'True when the given model version has a current approver decision of approve or condition (signoff_status approved or conditional). Use it to gate deployment: an unapproved, rejected, breached or overdue version returns false (E-23 3.4).'
+COMMENT 'True when the given model version has a current approver decision of approve or condition (signoff_status approved or conditional). Use it to gate deployment: an unapproved, rejected, stale, breached or overdue version returns false (E-23 3.4).'
 RETURN coalesce((
     SELECT max(signoff_state IN ('approved', 'conditional'))
     FROM {r}.signoff_status
@@ -60,10 +60,10 @@ RETURN (
     due_ddl = f"""
 CREATE OR REPLACE FUNCTION {r}.list_models_due_for_review()
 RETURNS STRING
-COMMENT 'Newline-joined model_key: state for every model waiting for a decision or due for review (pending or review_due), for the review queue (E-23 3.4).'
+COMMENT 'Newline-joined model_key: state for every model waiting for a decision or due for review (pending, stale or review_due), for the review queue (E-23 3.4).'
 RETURN (
     SELECT coalesce(array_join(collect_list(concat(model_key, ': ', signoff_state)), '\n'), '')
-    FROM {r}.signoff_status WHERE signoff_state IN ('pending', 'review_due')
+    FROM {r}.signoff_status WHERE signoff_state IN ('pending', 'stale', 'review_due')
 )
 """
     appetite_ddl = f"""

@@ -31,7 +31,7 @@ FACT_FIELDS = {
     "model_type": "Algorithmic family",
     "status": "active or decommissioned",
     "served": "True when the model has a serving endpoint",
-    "signoff_state": "pending, approved, conditional, rejected, review_due, decommissioned",
+    "signoff_state": "pending, approved, conditional, rejected, stale, review_due, decommissioned",
     "review_trigger": "overdue, breach, data_changed, rating_changed (or null)",
     "rating_status": "provisional, confirmed or changed",
     "residual_risk": "Residual risk affirmed by the latest approval: low, medium, high (or null)",

@@ -36,7 +36,8 @@ LIMIT 500
 SIGNOFF_STATUS = f"""
 SELECT model_key, model_version, signoff_state, decision, decided_by, decided_at,
        next_review_date, conditions, reviewer_decision, reviewer_decided_at, review_trigger,
-       rating_status, confirmed_rating
+       rating_status, confirmed_rating, evidence_hash, current_evidence_hash,
+       open_conditions_overdue
 FROM {_t('signoff_status')}
 LIMIT 5000
 """
@@ -82,7 +83,8 @@ ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END, dimensi
 MODEL_SIGNOFFS = f"""
 SELECT decision_id, model_version, role, decision, decided_by, decided_at, rationale,
        conditions, approved_uses, limitations, risk_rating, residual_risk, justification,
-       evidence_pack_uri, rule_pack_version, next_review_date
+       evidence_pack_uri, rule_pack_version, next_review_date, evidence_hash, evidence_format,
+       submitted_by, identity_source, source_system
 FROM {_t('signoff_decisions')}
 WHERE model_key = :model_key
 ORDER BY decided_at DESC
@@ -91,7 +93,7 @@ ORDER BY decided_at DESC
 MODEL_SIGNOFF_STATUS = f"""
 SELECT model_version, signoff_state, decision, decided_by, decided_at, next_review_date,
        conditions, reviewer_decision, reviewer_decided_at, review_trigger, rating_status,
-       confirmed_rating
+       confirmed_rating, evidence_hash, current_evidence_hash, open_conditions_overdue
 FROM {_t('signoff_status')}
 WHERE model_key = :model_key
 """
@@ -123,12 +125,12 @@ LIMIT 500
 SIGNOFF_QUEUE = f"""
 SELECT st.model_key, st.model_version, st.signoff_state, st.decision, st.decided_by,
        st.decided_at, st.next_review_date, st.conditions, st.reviewer_decision,
-       st.reviewer_decided_at, st.review_trigger, st.rating_status,
+       st.reviewer_decided_at, st.review_trigger, st.rating_status, st.open_conditions_overdue,
        i.use_case, i.owner, i.model_type, i.endpoint_name,
        i.details:risk_tier::string AS risk_tier
 FROM {_t('signoff_status')} st
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = st.model_key
-ORDER BY CASE st.signoff_state WHEN 'review_due' THEN 0 WHEN 'pending' THEN 1
+ORDER BY CASE st.signoff_state WHEN 'review_due' THEN 0 WHEN 'stale' THEN 0 WHEN 'pending' THEN 1
               WHEN 'rejected' THEN 2 WHEN 'conditional' THEN 3 ELSE 4 END,
          st.model_key
 LIMIT 5000
@@ -304,9 +306,10 @@ WHERE limit_id = :limit_id
 INSERT_REMEDIATION = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
-   next_review_date)
+   next_review_date, identity_source, source_system)
 SELECT :decision_id, concat('appetite:', :limit_id), NULL, 'committee', 'remediate',
-       current_user(), current_timestamp(), :plan, CAST(:due_date AS DATE)
+       current_user(), current_timestamp(), :plan, CAST(:due_date AS DATE),
+       'current_user', 'mrm_app'
 """
 
 # --- board reporting (E-23 1.1, 1.2): the approved board pack is a committee decision -------
@@ -326,9 +329,9 @@ LIMIT 40
 INSERT_BOARD_REPORT = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
-   evidence_pack_uri)
+   evidence_pack_uri, identity_source, source_system)
 SELECT :decision_id, concat('board_report:', :period), NULL, 'committee', 'approve',
-       current_user(), current_timestamp(), :summary, :uri
+       current_user(), current_timestamp(), :summary, :uri, 'current_user', 'mrm_app'
 """
 
 COVERAGE_ITEM = f"""
@@ -341,9 +344,9 @@ WHERE model_name = :model_name
 INSERT_EXEMPTION = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
-   risk_rating, findings_snapshot)
+   risk_rating, findings_snapshot, identity_source, source_system)
 SELECT :decision_id, :model_name, NULL, 'approver', 'exempt', current_user(),
-       current_timestamp(), :rationale, 'negligible', :reason
+       current_timestamp(), :rationale, 'negligible', :reason, 'current_user', 'mrm_app'
 """
 
 RULE_PACK_VERSIONS = f"""
@@ -357,13 +360,60 @@ INSERT_SIGNOFF = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
    conditions, approved_uses, limitations, risk_rating, evidence_pack_uri, findings_snapshot,
-   rule_pack_version, next_review_date, residual_risk, justification, data_fingerprint)
+   rule_pack_version, next_review_date, residual_risk, justification, data_fingerprint,
+   evidence_hash, evidence_format, submitted_by, identity_source, source_system)
 SELECT :decision_id, :model_key, :model_version, :role, :decision, current_user(),
        current_timestamp(), :rationale,
        from_json(:conditions, 'ARRAY<STRING>'), from_json(:approved_uses, 'ARRAY<STRING>'),
        from_json(:limitations, 'ARRAY<STRING>'), :risk_rating, :evidence_pack_uri,
        :findings_snapshot, :rule_pack_version, CAST(:next_review_date AS DATE),
-       :residual_risk, :justification, :data_fingerprint
+       :residual_risk, :justification, :data_fingerprint,
+       :evidence_hash, :evidence_format, :submitted_by, 'current_user', 'mrm_app'
+"""
+
+# --- sign-off data contract v0.1 (docs/signoff.md) ----------------------------------------------
+# The version's current evidence pack hash, read at decision time (never cached).
+EVIDENCE_PACK = f"""
+SELECT evidence_hash, evidence_format, evidence_pack_uri, built_at
+FROM {_t('evidence_packs')}
+WHERE model_key = :model_key AND model_version <=> :model_version
+ORDER BY built_at DESC
+LIMIT 1
+"""
+
+# One row per condition of an approver's 'condition' decision; :rows is a JSON array.
+INSERT_CONDITIONS = f"""
+INSERT INTO {_t('signoff_conditions')}
+  (condition_id, decision_id, description, owner, due_date, met_at, met_by, met_note)
+SELECT inline(from_json(:rows, 'ARRAY<STRUCT<condition_id: STRING, decision_id: STRING,
+  description: STRING, owner: STRING, due_date: DATE, met_at: TIMESTAMP, met_by: STRING,
+  met_note: STRING>>'))
+"""
+
+MODEL_CONDITIONS = f"""
+SELECT c.condition_id, c.decision_id, c.description, c.owner, c.due_date, c.met_at, c.met_by,
+       c.met_note, d.model_version, d.decided_by,
+       c.met_at IS NULL AND c.due_date < current_date() AS overdue
+FROM {_t('signoff_conditions')} c
+JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
+WHERE d.model_key = :model_key
+ORDER BY c.met_at IS NULL DESC, c.due_date
+"""
+
+CONDITION_ITEM = f"""
+SELECT c.condition_id, c.owner, c.met_at, d.model_key, d.decided_by, i.owner AS model_owner,
+       i.details:developer::string AS developer
+FROM {_t('signoff_conditions')} c
+JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
+LEFT JOIN {_t('model_inventory')} i ON i.model_key = d.model_key
+WHERE c.condition_id = :condition_id
+"""
+
+# The one change the contract allows on a condition row: marking it met, once, as the user.
+MARK_CONDITION_MET = f"""
+UPDATE {_t('signoff_conditions')}
+SET met_at = current_timestamp(), met_by = current_user(), met_note = :met_note
+WHERE condition_id = :condition_id AND met_at IS NULL
 """
 
 ALL = {
