@@ -244,6 +244,63 @@ ORDER BY c.reason, c.model_name
 LIMIT 2000
 """
 
+# --- risk appetite (E-23 1.2, 2.2) ---------------------------------------------------------
+# A plan recorded since the current breach began, and not past its due date.
+_plan_where = ("d.model_key = concat('appetite:', s.limit_id) AND d.decision = 'remediate' "
+         "AND d.decided_at >= s.breached_since")
+_REMEDIATED = (f"EXISTS (SELECT 1 FROM {_t('signoff_decisions')} d WHERE {_plan_where} "
+               "AND (d.next_review_date IS NULL OR d.next_review_date >= current_date()))")
+
+APPETITE_STATUS = f"""
+SELECT s.appetite, s.appetite_version, s.limit_id, s.title, s.statement_ref, s.measure,
+       s.operator, s.threshold, s.mode, s.actual, s.numerator, s.denominator, s.headroom,
+       s.status, s.breached_since, s.evaluated_at, s.remediation_group,
+       (SELECT max_by(d.decided_by, d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE {_plan_where})
+         AS remediated_by,
+       (SELECT max(d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE {_plan_where})
+         AS remediated_at,
+       (SELECT max_by(d.rationale, d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE {_plan_where})
+         AS remediation_plan,
+       (SELECT max_by(d.next_review_date, d.decided_at) FROM {_t('signoff_decisions')} d
+         WHERE {_plan_where})
+         AS remediation_due,
+       s.status = 'breach' AND s.mode = 'block' AND NOT {_REMEDIATED} AS blocking
+FROM {_t('appetite_status')} s
+ORDER BY s.statement_ref
+"""
+
+APPETITE_HISTORY = f"""
+SELECT limit_id, snapshot_at, actual, status
+FROM {_t('appetite_history')}
+QUALIFY row_number() OVER (PARTITION BY limit_id ORDER BY snapshot_at DESC) <= 90
+ORDER BY limit_id, snapshot_at
+"""
+
+# Limits set to block that are breached, unremediated, and have this model in their scope.
+APPETITE_BLOCKS = f"""
+SELECT s.limit_id, s.title, s.statement_ref
+FROM {_t('appetite_status')} s
+JOIN {_t('appetite_scope')} sc ON sc.limit_id = s.limit_id
+WHERE sc.model_key = :model_key AND s.mode = 'block' AND s.status = 'breach'
+  AND NOT {_REMEDIATED}
+"""
+
+APPETITE_LIMIT = f"""
+SELECT limit_id, title, status, breached_since, remediation_group FROM {_t('appetite_status')}
+WHERE limit_id = :limit_id
+"""
+
+INSERT_REMEDIATION = f"""
+INSERT INTO {_t('signoff_decisions')}
+  (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
+   next_review_date)
+SELECT :decision_id, concat('appetite:', :limit_id), NULL, 'committee', 'remediate',
+       current_user(), current_timestamp(), :plan, CAST(:due_date AS DATE)
+"""
+
 COVERAGE_ITEM = f"""
 SELECT model_name, owner, reason
 FROM {_t('coverage_gaps')}

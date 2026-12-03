@@ -70,16 +70,16 @@ def _items(body: dict, key: str) -> list[str]:
     return out
 
 
-def _review_date(body: dict, today: dt.date) -> dt.date | None:
-    v = _text(body, "next_review_date", limit=10)
+def _review_date(body: dict, today: dt.date, key: str = "next_review_date") -> dt.date | None:
+    v = _text(body, key, limit=10)
     if v is None:
         return None
     try:
         d = dt.date.fromisoformat(v)
     except ValueError as e:
-        raise SignoffError("next_review_date must be YYYY-MM-DD") from e
+        raise SignoffError(f"{key} must be YYYY-MM-DD") from e
     if d <= today:
-        raise SignoffError("next_review_date must be in the future")
+        raise SignoffError(f"{key} must be in the future")
     return d
 
 
@@ -87,7 +87,8 @@ def _same(a: str | None, b: str | None) -> bool:
     return bool(a and b) and a.strip().lower() == b.strip().lower()
 
 
-def _details(inv: dict) -> dict:
+def details_of(inv: dict) -> dict:
+    """The inventory row's ``details`` (VARIANT, read as JSON text) as a dict."""
     details = inv.get("details")
     if isinstance(details, str):
         try:
@@ -95,6 +96,28 @@ def _details(inv: dict) -> dict:
         except ValueError:
             details = None
     return details if isinstance(details, dict) else {}
+
+
+def tier_policy_for(policies: list[dict], tier: str | None) -> dict | None:
+    """The tier_policy row for *tier* (case-insensitive), or None."""
+    if not tier:
+        return None
+    return next((p for p in policies if str(p.get("tier", "")).lower() == str(tier).lower()), None)
+
+
+def _me(reader) -> str:
+    me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
+    if not me:
+        raise SignoffError("Could not resolve the signed-in user", 403)
+    return me
+
+
+def _require_member(reader, group: str | None, message: str) -> None:
+    """Approval authority, checked natively as the user (is_account_group_member)."""
+    if group:
+        rows = reader.run(queries.IS_GROUP_MEMBER, group_name=group)
+        if not (rows and rows[0].get("member")):
+            raise SignoffError(message, 403)
 
 
 def record_exemption(reader, body: dict) -> dict:
@@ -114,22 +137,13 @@ def record_exemption(reader, body: dict) -> dict:
     if not rows:
         raise SignoffError("Only a model in the 'Not in the inventory' list can be exempted.", 404)
     item = rows[0]
-    me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
-    if not me:
-        raise SignoffError("Could not resolve the signed-in user", 403)
+    me = _me(reader)
     if _same(me, item.get("owner")):
         raise SignoffError("Separation of duties: the model owner cannot exempt their own model.",
                            403)
-    from mrm_app.services import tier_policy_for
-
     policies, _ = reader.optional(queries.TIER_POLICY)
-    policy = tier_policy_for(policies, {"details": {"risk_tier": "negligible"}})
-    group = (policy or {}).get("approver_group")
-    if group:
-        ok = reader.run(queries.IS_GROUP_MEMBER, group_name=group)
-        if not (ok and ok[0].get("member")):
-            raise SignoffError(f"Approval authority: exemptions need an approver in '{group}'.",
-                               403)
+    group = (tier_policy_for(policies, "negligible") or {}).get("approver_group")
+    _require_member(reader, group, f"Approval authority: exemptions need an approver in '{group}'.")
     decision_id = str(uuid.uuid4())
     reader.run(queries.INSERT_EXEMPTION, decision_id=decision_id, model_name=name,
                rationale=rationale, reason=json.dumps({"coverage_reason": item.get("reason")}))
@@ -137,20 +151,41 @@ def record_exemption(reader, body: dict) -> dict:
             "decision": "exempt"}
 
 
+def record_remediation(reader, body: dict, today: dt.date | None = None) -> dict:
+    """Record a remediation plan for an exceeded appetite limit (E-23 2.2): a committee decision
+    'remediate' with the plan and a due date, as the signed-in user, append-only. A limit set to
+    block stops blocking once a plan is recorded after the breach started."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    limit_id = _text(body, "limit_id", required=True, limit=64)
+    plan = _text(body, "plan", required=True)
+    due = _review_date(body, today or dt.datetime.now(dt.UTC).date(), "due_date")
+    if due is None:
+        raise SignoffError("due_date is required (YYYY-MM-DD, in the future)")
+    rows, available = reader.optional(queries.APPETITE_LIMIT, limit_id=limit_id)
+    if not available or not rows:
+        raise SignoffError("Unknown appetite limit. Run the refresh job.", 404)
+    if rows[0].get("status") != "breach":
+        raise SignoffError("This limit is within appetite: there is nothing to remediate.", 409)
+    me = _me(reader)
+    group = rows[0].get("remediation_group")
+    _require_member(reader, group, f"Only members of '{group}' can record a remediation plan.")
+    decision_id = str(uuid.uuid4())
+    reader.run(queries.INSERT_REMEDIATION, decision_id=decision_id, limit_id=limit_id, plan=plan,
+               due_date=due.isoformat())
+    return {"decision_id": decision_id, "limit_id": limit_id, "decided_by": me,
+            "due_date": due.isoformat()}
+
+
 def _check_tier_policy(reader, d: dict, inv: dict, today: dt.date | None) -> None:
     """E-23 2.3: the risk tier sets the approval authority and the maximum review interval."""
-    from mrm_app.services import tier_policy_for
-
     policies, _ = reader.optional(queries.TIER_POLICY)
-    policy = tier_policy_for(policies, inv)
+    policy = tier_policy_for(policies, details_of(inv).get("risk_tier"))
     if not policy:
         return
     group = policy.get(f"{d['role']}_group")
-    if group:
-        rows = reader.run(queries.IS_GROUP_MEMBER, group_name=group)
-        if not (rows and rows[0].get("member")):
-            raise SignoffError(f"Approval authority: a {policy['tier']} model needs a {d['role']} "
-                               f"in the group '{group}' (E-23 2.3).", 403)
+    _require_member(reader, group, f"Approval authority: a {policy['tier']} model needs a "
+                                   f"{d['role']} in the group '{group}' (E-23 2.3).")
     days = policy.get("review_interval_days")
     if days and d["next_review_date"]:
         today = today or dt.datetime.now(dt.UTC).date()
@@ -218,10 +253,8 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         raise SignoffError(
             "The model's harvested version has changed. Reload the page and decide on the "
             "current version.", 409)
-    me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
-    if not me:
-        raise SignoffError("Could not resolve the signed-in user", 403)
-    details = _details(inv)
+    me = _me(reader)
+    details = details_of(inv)
     if _same(me, inv.get("owner")):
         raise SignoffError("Separation of duties: the model owner cannot review or approve "
                            "their own model.", 403)
@@ -232,6 +265,14 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         raise SignoffError("The model is decommissioned (mrm_status). Reactivate it before "
                            "approving it again.", 409)
     _check_tier_policy(reader, d, inv, today)
+    if d["role"] == "approver" and d["decision"] in ("approve", "condition"):
+        blocks, _ = reader.optional(queries.APPETITE_BLOCKS, model_key=d["model_key"])
+        if blocks:
+            b = blocks[0]
+            raise SignoffError(
+                f"Out of risk appetite: limit {b['statement_ref']} '{b['title']}' is exceeded and "
+                "set to block approvals in its scope. Record a remediation plan on the Risk "
+                "appetite page first (E-23 1.2, 2.2).", 409)
     history, available = reader.optional(queries.MODEL_SIGNOFFS, model_key=d["model_key"])
     if not available:
         raise SignoffError("The sign-off table is not set up yet. Run the setup job.", 404)

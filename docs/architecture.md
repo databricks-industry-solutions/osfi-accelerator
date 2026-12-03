@@ -16,7 +16,6 @@ experiments, endpoints or monitors.
 | `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads |
 | `mrm_refresh` | OSFI MRM - refresh | Discovers models in scope, harvests evidence, writes the registry, evaluates the rule packs and writes `rule_catalog`. Scheduled, deployed paused |
 | `mrm_validate` | OSFI MRM - validate | Checks registry invariants (unique keys, valid dimensions and severities, referential integrity, scorecard completeness) |
-| `mrm_assistant` | OSFI MRM - assistant (optional) | Registers, evaluates and deploys the governance Q&A agent |
 | `mrm_load_guidelines` | OSFI MRM - load guidelines (optional) | Parses guideline PDFs from the `guidelines` volume into `guideline_elements` / `guideline_sections` and creates the guideline table functions |
 | `mrm_prevalidate` | OSFI MRM - pre-validate (optional) | Agentic pre-validation of models against a guideline; writes `prevalidation_runs` / `prevalidation_findings` ([agentic-evaluation.md](agentic-evaluation.md)) |
 | `mrm_propose_rules` | OSFI MRM - propose rules (optional) | Reads a parsed guideline section by section and writes rule candidates to `rule_candidates` |
@@ -241,7 +240,7 @@ Per model: `model_key`, `schema`, `use_case`, `model_type`, `registration_status
 ### Functions
 
 `get_model_gaps(model_key)` and `list_models_by_gap(dimension)` are the Unity Catalog functions the
-optional assistant calls as tools.
+Genie and the managed MCP server can call.
 
 ## Genie space
 

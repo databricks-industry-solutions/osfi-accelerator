@@ -150,19 +150,6 @@ left thin, so the contrast stays visible in the app. An on-demand run of the cla
 sample against US SR 26-2 finished in about 45 seconds over 4 domains, with all 27 requirements
 cited.
 
-## Genie Code skills
-
-`genie-code/` contains two skills that model developers can add to Genie Code (see
-`genie-code/README.md`):
-
-- **`mrm-notebook-scaffold`** lists the loaded guidelines and confirms one with the developer. It
-  then reads the guideline section by section and writes an MRM documentation notebook, with each
-  section cited by `element_id`. The scaffolded code logs exactly what the harvester, the rule
-  pack and the agent read.
-- **`mrm-model-gaps`** reads one model's rule findings, pre-validation verdicts and documentation,
-  and proposes the concrete change (a description, a tag or a logging call) that closes each one.
-
-Both are plain markdown, so an institution can edit them to fit its own documentation standards.
 
 ## Extending
 

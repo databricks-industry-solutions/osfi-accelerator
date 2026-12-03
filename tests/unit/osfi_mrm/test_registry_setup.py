@@ -17,20 +17,24 @@ def test_setup_order_without_principal():
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
     tables = ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
               "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-              "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "retired_models")
+              "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "retired_models")
     n = 2 + len(tables)
     assert [s.split("(")[0].strip() for s in stmts[2:n]] == [
         f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in tables]
     assert stmts[n].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.mrm_scorecard AS"
     assert stmts[n + 1].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.signoff_status AS"
-    assert stmts[n + 2].splitlines()[0] == (
+    assert stmts[n + 2].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.model_facts AS"
+    assert stmts[n + 3].splitlines()[:3] == [
+        "CREATE OR REPLACE VIEW cat.reg.mrm_metrics", "WITH METRICS", "LANGUAGE YAML"]
+    assert stmts[n + 4].splitlines()[0] == (
         "CREATE OR REPLACE VIEW cat.reg.prevalidation_latest AS")
-    assert stmts[n + 3].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_model_gaps(")
-    assert stmts[n + 4].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_by_gap(")
-    assert stmts[n + 5].startswith("CREATE OR REPLACE FUNCTION cat.reg.is_approved(")
-    assert stmts[n + 6].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_signoff(")
-    assert stmts[n + 7].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_due_for_review(")
-    assert stmts[n + 8:] == comment_statements("cat", "reg")
+    assert stmts[n + 5].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_model_gaps(")
+    assert stmts[n + 6].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_by_gap(")
+    assert stmts[n + 7].startswith("CREATE OR REPLACE FUNCTION cat.reg.is_approved(")
+    assert stmts[n + 8].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_signoff(")
+    assert stmts[n + 9].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_due_for_review(")
+    assert stmts[n + 10].startswith("CREATE OR REPLACE FUNCTION cat.reg.appetite_summary(")
+    assert stmts[n + 11:] == comment_statements("cat", "reg")
     assert [s.split()[0] for s in stmts].count("GRANT") == 0
 
 
@@ -58,9 +62,10 @@ def test_comments_cover_every_registry_object():
 
 def test_assistant_functions_reference_registry():
     ddl = assistant_function_ddl("cat", "reg")
-    assert len(ddl) == 5
+    assert len(ddl) == 6
     assert all("FROM cat.reg.gap_findings" in d for d in ddl[:2])
-    assert all("FROM cat.reg.signoff_status" in d for d in ddl[2:])
+    assert all("FROM cat.reg.signoff_status" in d for d in ddl[2:5])
+    assert "FROM cat.reg.appetite_status" in ddl[5]
     assert all("{" not in d for d in ddl)
 
 

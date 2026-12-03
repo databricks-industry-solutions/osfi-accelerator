@@ -1,4 +1,4 @@
-"""UC functions the MRM assistant agent calls as tools."""
+"""Read-only UC functions: callable from SQL, Genie, deployment jobs and the managed MCP server."""
 
 from __future__ import annotations
 
@@ -66,5 +66,17 @@ RETURN (
     FROM {r}.signoff_status WHERE signoff_state IN ('pending', 'review_due')
 )
 """
+    appetite_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.appetite_summary()
+RETURNS STRING
+COMMENT 'Risk appetite status (E-23 1.2, 2.2): one line per limit of the published model risk appetite, with the statement reference, actual vs limit, status (within, breach, no_data), mode (alert or block) and when a breach started. Empty string before the first refresh.'
+RETURN (
+    SELECT coalesce(array_join(collect_list(concat(
+        statement_ref, ' ', title, ': ', coalesce(CAST(round(actual, 3) AS STRING), 'n/a'), ' ',
+        operator, ' ', CAST(threshold AS STRING), ' -> ', status, ' [', mode, ']',
+        coalesce(concat(' since ', CAST(breached_since AS STRING)), ''))), '\n'), '')
+    FROM {r}.appetite_status
+)
+"""
     return [get_model_gaps_ddl.strip(), list_models_by_gap_ddl.strip(), is_approved_ddl.strip(),
-            get_signoff_ddl.strip(), due_ddl.strip()]
+            get_signoff_ddl.strip(), due_ddl.strip(), appetite_ddl.strip()]

@@ -236,7 +236,8 @@ def test_signoff_queue_counts_and_filter():
 
 def test_only_ask_and_signoff_decisions_accept_writes():
     app = make_app(FakeExecutor())
-    allowed = {"/api/ask", "/api/signoff/decisions", "/api/signoff/exemptions"}
+    allowed = {"/api/ask", "/api/signoff/decisions", "/api/signoff/exemptions",
+               "/api/appetite/remediations"}
     for rule in app.url_map.iter_rules():
         if rule.rule.startswith("/api/") and rule.rule not in allowed:
             assert not (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}), rule.rule
@@ -346,11 +347,12 @@ def test_overview_tolerates_missing_retired_table():
 
 
 def test_tier_policy_for_matches_the_models_tier():
-    from mrm_app.services import tier_policy_for
+    from mrm_app.signoff import details_of, tier_policy_for
 
     pol = [{"tier": "tier_1", "review_interval_days": 365}, {"tier": "tier_2"}]
-    assert tier_policy_for(pol, {"details": '{"risk_tier":"TIER_1"}'})["review_interval_days"] == 365
-    assert tier_policy_for(pol, {"details": "{}"}) is None
+    tier = details_of({"details": '{"risk_tier":"TIER_1"}'}).get("risk_tier")
+    assert tier_policy_for(pol, tier)["review_interval_days"] == 365
+    assert tier_policy_for(pol, details_of({"details": "{}"}).get("risk_tier")) is None
 
 
 def test_guideline_locate_binds_the_phrase():
@@ -365,3 +367,15 @@ def test_guideline_locate_binds_the_phrase():
     c2, _ = client({"GUIDELINE_LOCATE": []})
     assert c2.get(f"/api/guidelines/locate?guideline={g}&q=nothing%20here",
                   headers=OBO).status_code == 404
+
+
+def test_appetite_endpoint_groups_trend_and_counts():
+    limits = [{"limit_id": "a", "status": "breach", "blocking": True},
+              {"limit_id": "b", "status": "within", "blocking": False}]
+    hist = [{"limit_id": "a", "snapshot_at": "t1", "actual": 1.0, "status": "breach"}]
+    c, _ = client({"APPETITE_STATUS": limits, "APPETITE_HISTORY": hist})
+    body = c.get("/api/appetite", headers=OBO).get_json()
+    assert body["breached"] == 1 and body["blocking"] == 1
+    assert body["limits"][0]["trend"][0]["actual"] == 1.0 and body["limits"][1]["trend"] == []
+    c2, _ = client({"APPETITE_STATUS": missing_table("appetite_status")})
+    assert c2.get("/api/appetite", headers=OBO).get_json()["available"] is False

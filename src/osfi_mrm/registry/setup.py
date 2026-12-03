@@ -1,4 +1,4 @@
-"""Idempotent foundation: schemas, registry tables, view, assistant functions, comments, grants."""
+"""Idempotent foundation: schemas, registry tables, views, UC functions, comments, grants."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from osfi_mrm.registry.comments import comment_statements
 from osfi_mrm.registry.functions import assistant_function_ddl
 from osfi_mrm.registry.genie import upsert_space
 from osfi_mrm.registry.ops import (
+    metrics_view_ddl,
+    model_facts_view_ddl,
     prevalidation_latest_view_ddl,
     scorecard_view_ddl,
     signoff_status_view_ddl,
@@ -36,6 +38,8 @@ def setup_statements(settings: Settings, app_principal: str | None) -> list[str]
         *registry_ddl(c, r),
         scorecard_view_ddl(c, r),
         signoff_status_view_ddl(c, r),
+        model_facts_view_ddl(c, r),
+        metrics_view_ddl(c, r),
         prevalidation_latest_view_ddl(c, r),
         *assistant_function_ddl(c, r),
         *comment_statements(c, r),

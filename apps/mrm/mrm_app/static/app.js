@@ -627,6 +627,61 @@
     });
   }
 
+  // ---------- risk appetite (E-23 1.2, 2.2) ----------
+  const OPS = { lte: '≤', lt: '<', gte: '≥', gt: '>', eq: '=' };
+  function fmtVal(r, v) {
+    if (v === null || v === undefined) return dash;
+    return r.measure === 'share' ? `${(Number(v) * 100).toFixed(1)}%` : esc(Number(v).toFixed(Number(v) % 1 ? 2 : 0));
+  }
+  function spark(trend) {
+    const pts = (trend || []).filter((t) => t.actual !== null && t.actual !== undefined);
+    if (pts.length < 2) return '';
+    const vals = pts.map((t) => Number(t.actual));
+    const max = Math.max(...vals, 1e-9), w = 90, h = 22;
+    const xy = vals.map((v, i) => `${(i / (vals.length - 1)) * w},${h - (v / max) * (h - 2) - 1}`).join(' ');
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><polyline fill="none" stroke="var(--blue)" stroke-width="1.5" points="${xy}"/></svg>`;
+  }
+  async function appetiteView() {
+    loading('Measuring the risk appetite');
+    const d = await api('/api/appetite');
+    const a = (d.limits || [])[0] || {};
+    app.innerHTML = `
+      <div class="hero"><h1>Risk <span class="accent">appetite</span></h1>
+        <p>The published model risk appetite, measured against the approved inventory on every refresh (E-23 1.2). A limit set to <strong>block</strong> refuses approvals in its scope while it is exceeded, until a remediation plan is recorded; <strong>alert</strong> emails the recipients you configure.</p></div>
+      ${d.available ? '' : '<div class="note warn">No appetite measured yet. Run the refresh job (risk_appetite task).</div>'}
+      ${a.appetite ? `<div class="note">Statement: <strong>${esc(a.appetite)}</strong> version ${esc(a.appetite_version)} · measured ${when(a.evaluated_at)}. ${String(a.appetite).startsWith('sample') ? 'This is the <em>synthetic sample</em> shipped with the accelerator; replace it with your board-approved statement.' : ''}</div>` : ''}
+      <div class="kpis">${['Limits', 'Exceeded', 'Blocking approvals'].map((l, i) => {
+        const v = [(d.limits || []).length, d.breached, d.blocking][i];
+        return `<div class="kpi${i && v > 0 ? ' alert' : ''}"><div class="label">${esc(l)}</div><div class="value">${esc(v ?? 0)}</div></div>`;
+      }).join('')}</div>
+      ${table([
+        { label: 'Ref', key: 'statement_ref' },
+        { label: 'Limit', render: (r) => `${esc(r.title)}<div class="muted">${esc(r.numerator)} of ${esc(r.denominator)} models in scope</div>` },
+        { label: 'Actual', render: (r) => fmtVal(r, r.actual) },
+        { label: 'Appetite', render: (r) => `${esc(OPS[r.operator] || r.operator)} ${fmtVal(r, r.threshold)}` },
+        { label: 'Status', render: (r) => pill(r.status === 'breach' ? 'exceeded' : r.status, r.status === 'breach' ? 'high' : (r.status === 'within' ? 'ok' : 'warn')) },
+        { label: 'Mode', render: (r) => pill(r.mode, r.mode === 'block' ? (r.blocking ? 'high' : 'warn') : 'ok') + (r.blocking ? '<div class="muted">blocking approvals</div>' : '') },
+        { label: 'Trend', render: (r) => spark(r.trend) || dash },
+        { label: 'Exceeded since', render: (r) => when(r.breached_since) },
+        { label: 'Remediation', render: (r) => {
+          const plan = r.remediated_at ? `${esc(r.remediation_plan)}<div class="muted">${esc(r.remediated_by || '')} · due ${esc(r.remediation_due || '')}</div>` : '';
+          const button = r.status === 'breach' && (r.blocking || !r.remediated_at) ? `<button class="btn remediate" data-limit="${esc(r.limit_id)}">Record remediation</button>` : '';
+          return plan + button || dash;
+        } },
+      ], d.limits, { empty: 'No limits measured yet.' })}`;
+    app.querySelectorAll('button.remediate').forEach((b) => b.addEventListener('click', async () => {
+      const plan = window.prompt('Remediation plan for this exceeded limit (what, who):');
+      if (!plan || !plan.trim()) return;
+      const due = window.prompt('Due date (YYYY-MM-DD):', new Date(Date.now() + 90 * 864e5).toISOString().slice(0, 10));
+      if (!due) return;
+      b.disabled = true;
+      try {
+        await api('/api/appetite/remediations', { method: 'POST', body: JSON.stringify({ limit_id: b.dataset.limit, plan, due_date: due }) });
+        route();
+      } catch (err) { b.disabled = false; window.alert(err.message); }
+    }));
+  }
+
   // ---------- sign-off ----------
   async function signoff(state) {
     loading('Loading the sign-off queue');
@@ -729,6 +784,7 @@
       else if (path === '/coverage') { setActive('coverage'); await coverage(); }
       else if (path === '/signoff') { setActive('signoff'); await signoff(params.get('state')); }
       else if (path === '/ask') { setActive('ask'); askView(); }
+      else if (path === '/appetite') { setActive('appetite'); await appetiteView(); }
       else if (path === '/guidelines') { setActive('guidelines'); await guidelinesView(); }
       else { setActive('overview'); await overview(); }
     } catch (e) { failed(e); }

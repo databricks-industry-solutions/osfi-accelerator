@@ -128,6 +128,31 @@ class Exemptions(Resource):
             abort(e.status, str(e))
 
 
+appetite_ns = Namespace("appetite", description="Risk appetite limits vs the inventory (E-23 1.2)")
+remediation_model = appetite_ns.model("Remediation", {
+    "limit_id": fields.String(required=True),
+    "plan": fields.String(required=True, description="Remediation plan and owner"),
+    "due_date": fields.String(required=True, description="YYYY-MM-DD"),
+})
+
+
+@appetite_ns.route("")
+class Appetite(Resource):
+    def get(self):
+        return _reader().appetite()
+
+
+@appetite_ns.route("/remediations")
+class Remediations(Resource):
+    @appetite_ns.expect(remediation_model)
+    def post(self):
+        """Record a remediation plan for an exceeded limit, as the signed-in user."""
+        try:
+            return signoff.record_remediation(_reader(), request.get_json(silent=True)), 201
+        except signoff.SignoffError as e:
+            abort(e.status, str(e))
+
+
 ask_model = ask_ns.model("AskRequest", {
     "question": fields.String(required=True, description="A question about the registry"),
     "conversation_id": fields.String(required=False, description="Continue a conversation"),

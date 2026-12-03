@@ -59,6 +59,7 @@ Where several locations are listed, the first one that has the tag wins.
 | `mrm_status` | UC registered model, then version, then run | `active` (default) or `decommissioned` (E-23 3.6). Set it with `osfi_mrm.actions.decommission_model()`. A decommissioned model stays in the inventory; a rule flags it if it is still served | `status` |
 | `mrm_retain_until` | UC registered model | Date (`YYYY-MM-DD`) until which a decommissioned model is kept as a benchmark or fallback | `retain_until` |
 | `mrm_fallback` | UC model version, then registered model | Contingency for unavailability or failure: a fallback model URI or procedure. Required for high-risk served models | `fallback` |
+| `mrm_exposure` | UC model version, then registered model, then run | A number for exposure-weighted reporting and appetite (for example, the portfolio size the model drives); stored in `details.exposure` | `model_exposure` |
 | `mrm_schema` | Run, then experiment | `catalog.schema` where an experiment-only model lives, for scope matching. Default: the schema of the first logged input table | `schema` |
 | `mrm_monitored_tables` | UC model version, then registered model, then run | Comma-separated fully qualified tables whose data-quality monitors count as this model's monitoring evidence | `monitored_tables` |
 | `mrm_upstream_models` | Run, then registered model | Model URI of an upstream model; becomes an asserted `model` lineage edge (model of models) | `upstream_models` |

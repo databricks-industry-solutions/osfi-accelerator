@@ -14,6 +14,7 @@ jobs receive them as job parameters (notebook widgets).
 | `warehouse_id` | Lookup of the warehouse named "Shared Unity Catalog Serverless" | If your workspace has no warehouse with that name, set it on **every** bundle command (deploy, run, destroy, validate). Must be serverless or Pro (Genie requirement) |
 | `llm_endpoint` | `databricks-claude-sonnet-4-6` | If that foundation model endpoint is unavailable in your workspace |
 | `refresh_schedule` | `0 0 6 * * ?` (daily 06:00 UTC, Quartz cron) | To change the cadence of the refresh job |
+| `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails. Empty removes the alert. See [risk-appetite.md](risk-appetite.md) |
 
 `job_parameters` is internal plumbing that forwards the variables above to the jobs; you should not
 need to set it.

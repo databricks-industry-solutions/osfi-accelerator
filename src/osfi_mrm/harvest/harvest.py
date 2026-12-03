@@ -19,6 +19,7 @@ GOVERNED_TAGS = {
     "materiality": "model_materiality",
     "complexity": "model_complexity",
     "review_status": "model_review",
+    "exposure": "model_exposure",
 }
 
 def _find_eval_metrics(client, experiment_id: str) -> dict[str, float] | None:

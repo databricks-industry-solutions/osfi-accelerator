@@ -1,4 +1,4 @@
-"""UC COMMENTs on the registry — Genie and the assistant ground on these."""
+"""UC COMMENTs on the registry — Genie grounds on these."""
 
 from __future__ import annotations
 

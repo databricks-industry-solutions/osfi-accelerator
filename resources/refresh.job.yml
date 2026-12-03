@@ -18,6 +18,12 @@ resources:
           environment_key: core
           notebook_task:
             notebook_path: ../notebooks/06_assess_e23_gaps.py
+        - task_key: risk_appetite
+          depends_on:
+            - task_key: assess_e23_gaps
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/07_risk_appetite.py
       environments:
         - environment_key: core
           spec:
