@@ -79,7 +79,8 @@ def test_read_serving_falls_back_to_pending_config():
     eps = _Endpoints([], details={"new": _first_rollout("new", "c.s.pd", "3")})
     assert readers.read_serving(NS(serving_endpoints=eps), "new") == {
         "name": "new", "ready": "EndpointStateReady.NOT_READY", "entity_name": "c.s.pd",
-        "entity_version": "3", "inference_table": "c.s.pd_payload", "enabled": True}
+        "entity_version": "3", "inference_table": "c.s.pd_payload", "enabled": True,
+        "deployed_at": None}
 
 
 def test_read_serving_prefers_live_config_over_pending():
@@ -174,3 +175,31 @@ def test_read_resources_cleans_up_downloaded_artifact(monkeypatch, tmp_path):
 
     assert out == {"serving_endpoints": [{"name": "ep"}]}
     assert not os.path.exists(captured["dst_path"])  # TemporaryDirectory removed it
+
+
+
+def test_read_serving_reports_deployment_time_from_config_update():
+    from types import SimpleNamespace as N
+
+    ep = N(config=N(served_entities=[N(entity_name="c.s.m", entity_version="2")]),
+           pending_config=None, ai_gateway=None, state=N(ready="READY"),
+           last_updated_timestamp=1796083200000, creation_timestamp=1700000000000)
+    eps = N(get=lambda name: ep)
+    out = readers.read_serving(N(serving_endpoints=eps), "ep")
+    assert out["deployed_at"] == "2026-12-01T00:00:00+00:00"
+
+
+def test_appendix1_fields_prefer_tags_and_never_guess_origin():
+    from osfi_mrm.harvest.harvest import _appendix1
+
+    d = {}
+    _appendix1(d, {"developer": "maker-one"}, {"user_id": "run-one"},
+               {"deployed_at": "2026-12-01T00:00:00+00:00"}, {}, {}, {})
+    assert d == {"developer": "maker-one", "deployed_at": "2026-12-01T00:00:00+00:00"}
+    d = {}
+    _appendix1(d, None, {"user_id": "run-one"}, None,
+               {"mrm_model_origin": "Vendor", "mrm_deployed_on": "2026-11-30"}, {}, {})
+    assert d == {"developer": "run-one", "origin": "vendor", "deployed_at": "2026-11-30"}
+    d = {}
+    _appendix1(d, None, None, None, {"mrm_model_origin": "partner"}, {"mrm_developer": "team-a"})
+    assert d == {"developer": "team-a", "origin": "other:partner"}

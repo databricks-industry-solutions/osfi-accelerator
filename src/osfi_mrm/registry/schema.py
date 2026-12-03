@@ -145,7 +145,9 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     evidence_pack_uri STRING,
     findings_snapshot STRING,
     rule_pack_version STRING,
-    next_review_date DATE
+    next_review_date DATE,
+    residual_risk STRING,
+    justification STRING
 ) USING DELTA""",
         # Written by the optional pre-validation job: one row per model x guideline run.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (
@@ -204,3 +206,20 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
 ) USING DELTA""",
     ]
 
+
+
+# Columns added after a table's first release, per table. ``run_setup`` adds any that an older
+# registry lacks (Delta ADD COLUMNS), so an upgrade only needs the setup job re-run.
+ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
+    "signoff_decisions": [("residual_risk", "STRING"), ("justification", "STRING")],
+}
+
+
+def add_column_statements(catalog: str, schema: str, table: str,
+                          existing: set[str]) -> list[str]:
+    """ALTER TABLE ... ADD COLUMNS for the columns of *table* missing from *existing*."""
+    missing = [(c, t) for c, t in ADDED_COLUMNS.get(table, []) if c not in existing]
+    if not missing:
+        return []
+    cols = ", ".join(f"{c} {t}" for c, t in missing)
+    return [f"ALTER TABLE {catalog}.{schema}.{table} ADD COLUMNS ({cols})"]

@@ -58,6 +58,30 @@ def _liveness(spark, monitors: list[dict]) -> list[dict] | None:
     return snaps
 
 
+ORIGINS = ("internal", "vendor", "open_source", "third_party_data")
+
+
+def _appendix1(details: dict, registry, run, serving, *tag_dicts) -> None:
+    """E-23 Appendix 1 fields the platform can evidence: developer, origin, deployment date.
+
+    * ``developer``: ``mrm_developer`` tag, else the champion version's creator, else the run's.
+    * ``origin``: ``mrm_model_origin`` tag (internal, vendor, open_source, third_party_data).
+      Not guessed: left unset when untagged, so the gap is visible.
+    * ``deployed_at``: ``mrm_deployed_on`` tag (YYYY-MM-DD), else when the serving endpoint's
+      live config last changed. Unset for models that are not served.
+    """
+    developer = (tags.first("developer", *tag_dicts) or (registry or {}).get("developer")
+                 or (run or {}).get("user_id"))
+    if developer:
+        details["developer"] = developer
+    origin = (tags.first("model_origin", *tag_dicts) or "").strip().lower()
+    if origin:
+        details["origin"] = origin if origin in ORIGINS else f"other:{origin[:40]}"
+    deployed = tags.first("deployed_on", *tag_dicts) or (serving or {}).get("deployed_at")
+    if deployed:
+        details["deployed_at"] = deployed
+
+
 def monitors_for(w, candidates: list[str], cache: dict[str, dict | None]) -> list[dict]:
     """Monitors on *candidates* (in order, de-duplicated), looked up once per table."""
     owned = []
@@ -120,6 +144,7 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
             alias, ver_tags, reg_tags, run_tags)
         if value:
             inventory["details"][key] = value
+    _appendix1(inventory["details"], registry, run, serving, ver_tags, reg_tags, run_tags)
     edges = assemble.build_lineage_edges(model_key=mk, run=run, resources=resources,
                                          registry_tags=reg_tags, harvested_at=harvested_at)
     snapshots = assemble.build_monitoring_snapshots(

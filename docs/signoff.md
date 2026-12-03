@@ -42,6 +42,8 @@ workflow writes to it. The harvester never writes to it, and pruning never purge
 | `findings_snapshot` | JSON of the open `gap_findings` at decision time |
 | `rule_pack_version` | The pack version that produced those findings |
 | `next_review_date` | When the next review is due |
+| `residual_risk` | `low`, `medium` or `high`: the residual risk assessment the approval affirms (E-23 3.4) |
+| `justification` | Why the model may be used with known limitations, when there are no compensating mitigants |
 
 The `signoff_status` view has one row per inventory model. It takes the latest **approver**
 decision for the harvested version and derives `signoff_state`:
@@ -84,13 +86,17 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   `decided_by` is `current_user()` on the warehouse, not a request header, and Unity Catalog
   grants decide who can write. Grant `MODIFY` on `signoff_decisions` to the review and approval
   groups only; everyone else can still read the evidence.
-- **Separation of duties.** A reviewer or approver cannot be the model owner. The approver of a
-  version cannot be the person who reviewed it. An approval (`approve` or `condition`) needs a
+- **Separation of duties.** Review is independent from development: a reviewer or approver
+  cannot be the model owner or the model developer (`details.developer`: the `mrm_developer` tag,
+  else the identity that created the version). The approver of a version cannot be the person who
+  reviewed it. An approval (`approve` or `condition`) needs a
   reviewer recommendation of `approve` or `condition` for the same version first; a rejection
   does not.
-- **Complete decisions.** Every decision needs a rationale. `condition` needs at least one
-  condition or mitigant. An approver's approval needs the approved uses and a next review date
-  (E-23 Appendix 1). The affirmed risk rating defaults to the model's risk tier.
+- **Complete decisions.** Every decision needs a rationale. `condition` needs a compensating
+  mitigant (`conditions`) or a `justification` for using the model with known limitations (E-23
+  3.4). An approver's approval needs the approved uses, a next review date (Appendix 1) and the
+  residual risk (`low`, `medium`, `high`), because E-23 says approval affirms "the assigned model
+  risk rating and residual risk assessment". The affirmed risk rating defaults to the risk tier.
 - **Current version only.** The request names the harvested version it decides on. If the
   registry has moved on, the app answers `409` and asks the user to reload.
 - **Append only.** The app only inserts. It never updates or deletes a decision; correct one by
