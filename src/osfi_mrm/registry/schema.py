@@ -225,7 +225,7 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     status STRING,
     breached_since TIMESTAMP,
     evaluated_at TIMESTAMP,
-    remediation_group STRING
+    committee_group STRING
 ) USING DELTA""",
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.appetite_scope (
     limit_id STRING,

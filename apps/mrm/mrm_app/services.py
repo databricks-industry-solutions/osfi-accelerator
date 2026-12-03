@@ -135,7 +135,8 @@ class RegistryReader:
                 {"at": h.get("snapshot_at"), "actual": h.get("actual"), "status": h.get("status")})
         for lim in limits:
             lim["trend"] = trend.get(lim["limit_id"], [])
-        return {"available": available, "limits": limits,
+        reports, _ = self._optional(queries.BOARD_REPORTS)
+        return {"available": available, "limits": limits, "board_reports": reports,
                 "breached": sum(1 for x in limits if x.get("status") == "breach"),
                 "blocking": sum(1 for x in limits if x.get("blocking"))}
 

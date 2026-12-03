@@ -77,7 +77,7 @@ class Appetite:
     statement: str
     approved_on: str
     limits: tuple[Limit, ...]
-    remediation_group: str | None = None
+    committee_group: str | None = None
 
 
 def _field_ok(name: str) -> bool:
@@ -142,9 +142,9 @@ def parse_appetite(doc: Any) -> Appetite:
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
         raise AppetiteError(f"duplicate limit ids: {dupes}")
-    group = doc.get("remediation_group")
+    group = doc.get("committee_group")
     if group is not None and (not isinstance(group, str) or not group.strip()):
-        raise AppetiteError("remediation_group must be a group name or null")
+        raise AppetiteError("committee_group must be a group name or null")
     return Appetite(str(doc["appetite"]), str(doc["version"]), str(doc["title"]),
                     str(doc.get("statement") or ""), str(doc.get("approved_on") or ""), limits,
                     group)
@@ -208,7 +208,7 @@ def evaluate(appetites: tuple[Appetite, ...], facts: list[dict], previous: dict[
                 "actual": m["actual"], "numerator": m["numerator"],
                 "denominator": m["denominator"], "headroom": m["headroom"],
                 "status": m["status"], "breached_since": since, "evaluated_at": evaluated_at,
-                "remediation_group": a.remediation_group,
+                "committee_group": a.committee_group,
             })
             matched = set(m["match_keys"])
             scope += [{"limit_id": lim.id, "model_key": k, "matches": k in matched}

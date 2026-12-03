@@ -34,7 +34,9 @@ def test_setup_order_without_principal():
     assert stmts[n + 8].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_signoff(")
     assert stmts[n + 9].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_due_for_review(")
     assert stmts[n + 10].startswith("CREATE OR REPLACE FUNCTION cat.reg.appetite_summary(")
-    assert stmts[n + 11:] == comment_statements("cat", "reg")
+    assert stmts[n + 11].startswith("CREATE OR REPLACE FUNCTION cat.reg.board_summary(")
+    assert stmts[n + 12].startswith("CREATE OR REPLACE FUNCTION cat.reg.material_changes(")
+    assert stmts[n + 13:] == comment_statements("cat", "reg")
     assert [s.split()[0] for s in stmts].count("GRANT") == 0
 
 
@@ -62,7 +64,7 @@ def test_comments_cover_every_registry_object():
 
 def test_assistant_functions_reference_registry():
     ddl = assistant_function_ddl("cat", "reg")
-    assert len(ddl) == 6
+    assert len(ddl) == 8
     assert all("FROM cat.reg.gap_findings" in d for d in ddl[:2])
     assert all("FROM cat.reg.signoff_status" in d for d in ddl[2:5])
     assert "FROM cat.reg.appetite_status" in ddl[5]

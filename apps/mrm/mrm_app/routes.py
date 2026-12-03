@@ -153,6 +153,24 @@ class Remediations(Resource):
             abort(e.status, str(e))
 
 
+board_model = appetite_ns.model("BoardReport", {
+    "period": fields.String(required=True, description="e.g. 2026-Q4"),
+    "uri": fields.String(required=True, description="https:// or /Volumes/ link to the approved pack"),
+    "summary": fields.String(required=True, description="The pack's headline summary"),
+})
+
+
+@appetite_ns.route("/board-reports")
+class BoardReports(Resource):
+    @appetite_ns.expect(board_model)
+    def post(self):
+        """Record the committee's approval of a board pack, as the signed-in user."""
+        try:
+            return signoff.record_board_report(_reader(), request.get_json(silent=True)), 201
+        except signoff.SignoffError as e:
+            abort(e.status, str(e))
+
+
 ask_model = ask_ns.model("AskRequest", {
     "question": fields.String(required=True, description="A question about the registry"),
     "conversation_id": fields.String(required=False, description="Continue a conversation"),

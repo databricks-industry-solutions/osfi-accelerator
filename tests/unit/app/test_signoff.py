@@ -148,7 +148,7 @@ def test_insert_is_append_only_sql():
     for verb in ("UPDATE ", "DELETE ", "MERGE "):
         assert verb not in sql
     for name, stmt in queries.ALL.items():
-        if name not in ("INSERT_SIGNOFF", "INSERT_EXEMPTION", "INSERT_REMEDIATION"):
+        if not name.startswith("INSERT_"):
             assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
 
 
@@ -288,7 +288,7 @@ def test_block_applies_to_approvers_only():
 
 
 def test_remediation_needs_the_group_and_a_user():
-    row = {"limit_id": "tier1_high_residual", "status": "breach", "remediation_group": "brc"}
+    row = {"limit_id": "tier1_high_residual", "status": "breach", "committee_group": "brc"}
     resp = {"APPETITE_LIMIT": [row], "WHOAMI": [{"user": "cro-one"}],
             "IS_GROUP_MEMBER": [{"member": False}], "INSERT_REMEDIATION": []}
     ex = FakeExecutor(resp)
@@ -302,3 +302,21 @@ def test_remediation_needs_the_group_and_a_user():
     assert r.status_code == 403
     r = c.post("/api/appetite/remediations", json={**body_, "due_date": "2020-01-01"}, headers=OBO)
     assert "due_date" in r.get_json()["message"]
+
+
+def test_board_report_approval():
+    resp = {"WHOAMI": [{"user": "chair-one"}], "COMMITTEE_GROUP": [{"committee_group": "brc"}],
+            "IS_GROUP_MEMBER": [{"member": True}], "INSERT_BOARD_REPORT": []}
+    ex = FakeExecutor(resp)
+    c = make_app(ex).test_client()
+    body_ = {"period": "2026-Q4", "uri": "https://drive.example/pack", "summary": "Within appetite."}
+    r = c.post("/api/appetite/board-reports", json=body_, headers=OBO)
+    assert r.status_code == 201 and r.get_json()["period"] == "2026-Q4"
+    ins = next(p for n, p in ex.calls if n == "INSERT_BOARD_REPORT")
+    assert ins["uri"] == "https://drive.example/pack"
+    resp["IS_GROUP_MEMBER"] = [{"member": False}]
+    r = make_app(FakeExecutor(resp)).test_client().post("/api/appetite/board-reports", json=body_,
+                                                         headers=OBO)
+    assert r.status_code == 403
+    r = c.post("/api/appetite/board-reports", json={**body_, "uri": "ftp://x"}, headers=OBO)
+    assert r.status_code == 400

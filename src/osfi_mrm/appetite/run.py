@@ -9,7 +9,7 @@ from osfi_mrm.config import Settings
 
 STATUS_COLUMNS = ("appetite", "appetite_version", "limit_id", "title", "statement_ref", "measure",
                   "operator", "threshold", "mode", "actual", "numerator", "denominator",
-                  "headroom", "status", "breached_since", "evaluated_at", "remediation_group")
+                  "headroom", "status", "breached_since", "evaluated_at", "committee_group")
 ALERT_PREFIX = "MRM risk appetite breach"
 
 

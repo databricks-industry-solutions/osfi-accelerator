@@ -78,5 +78,42 @@ RETURN (
     FROM {r}.appetite_status
 )
 """
+    # Board reporting (E-23 1.1, 1.2): what the mrm-board-pack skill and Genie read.
+    board_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.board_summary()
+RETURNS STRING
+COMMENT 'Board / senior-management summary of model risk now: models by risk tier with approved, due for review, breached and high-severity findings; models by origin; open exemptions. One line per fact. Pair with appetite_summary() and material_changes(since).'
+RETURN (
+    SELECT concat_ws('\n',
+      (SELECT concat('models: ', count(*), '; approved: ', count_if(approved), '; due for review: ',
+                     count_if(review_trigger IS NOT NULL), '; breached: ', count_if(breached),
+                     '; high-severity findings: ', coalesce(sum(high_findings), 0))
+         FROM {r}.model_facts),
+      (SELECT array_join(collect_list(concat('tier ', t, ': ', n, ' models, ', a, ' approved')), '\n')
+         FROM (SELECT coalesce(risk_tier, 'unrated') AS t, count(*) AS n, count_if(approved) AS a
+               FROM {r}.model_facts GROUP BY 1 ORDER BY 1)),
+      (SELECT array_join(collect_list(concat('origin ', o, ': ', n)), '\n')
+         FROM (SELECT origin AS o, count(*) AS n FROM {r}.model_facts GROUP BY 1 ORDER BY 1)))
+)
+"""
+    changes_ddl = f"""
+CREATE OR REPLACE FUNCTION {r}.material_changes(since DATE)
+RETURNS STRING
+COMMENT 'What changed since a date, for the board pack: sign-off decisions (approvals, conditions, rejections, exemptions, remediation plans), models retired, and models whose sign-off state changed. One line per change, newest first.'
+RETURN (
+    SELECT coalesce(array_join(collect_list(line), '\n'), '')
+    FROM (
+      SELECT concat(CAST(decided_at AS DATE), ' ', decision, ' ', role, ' ', model_key,
+                    ' by ', decided_by) AS line, decided_at AS at
+        FROM {r}.signoff_decisions WHERE decided_at >= material_changes.since
+      UNION ALL
+      SELECT concat(CAST(retired_at AS DATE), ' retired ', model_key, ' (', reason, ')'),
+             retired_at
+        FROM {r}.retired_models WHERE retired_at >= material_changes.since
+      ORDER BY at DESC
+      LIMIT 200)
+)
+"""
     return [get_model_gaps_ddl.strip(), list_models_by_gap_ddl.strip(), is_approved_ddl.strip(),
-            get_signoff_ddl.strip(), due_ddl.strip(), appetite_ddl.strip()]
+            get_signoff_ddl.strip(), due_ddl.strip(), appetite_ddl.strip(), board_ddl.strip(),
+            changes_ddl.strip()]

@@ -65,6 +65,7 @@ Design rules that apply to everything:
 | R5.1 | Measure the published appetite against the approved inventory | Appetite limits (YAML) → `appetite_status` / `appetite_history`; `mrm_metrics` metric view |
 | R5.2 | Respond to exceedance: alert, or block approvals until a remediation plan is recorded | `mode: alert` (email via one SQL alert) or `block`; **Record remediation** |
 | R5.3 | Consistent reporting with point-in-time history | `mrm_metrics`, `findings_history`, `scorecard_history`, Genie space |
+| R5.4 | Board / senior-management reporting (1.1): an executive view, a drafted pack, and a recorded committee approval | MRM executive dashboard; `mrm-board-pack` Genie One skill over `board_summary()`, `appetite_summary()`, `material_changes()`; **Record approved board pack** (`POST /api/appetite/board-reports`) |
 
 ## R6 Explain and present
 
@@ -76,7 +77,7 @@ Design rules that apply to everything:
 
 ## Out of scope (the institution's process)
 
-Board reporting narrative and resourcing (1.1), setting the appetite itself (1.2), the rating
+Resourcing and the board's own deliberation (1.1), setting the appetite itself (1.2), the rating
 methodology (2.2), cyber and operational-risk assessments before deployment (B-13, E-21), and
 stakeholder notice on decommission. The accelerator evidences these, and the plan adds agent-drafted,
 human-approved support for them in later phases.
