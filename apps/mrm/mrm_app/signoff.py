@@ -168,13 +168,39 @@ def record_remediation(reader, body: dict, today: dt.date | None = None) -> dict
     if rows[0].get("status") != "breach":
         raise SignoffError("This limit is within appetite: there is nothing to remediate.", 409)
     me = _me(reader)
-    group = rows[0].get("remediation_group")
+    group = rows[0].get("committee_group")
     _require_member(reader, group, f"Only members of '{group}' can record a remediation plan.")
     decision_id = str(uuid.uuid4())
     reader.run(queries.INSERT_REMEDIATION, decision_id=decision_id, limit_id=limit_id, plan=plan,
                due_date=due.isoformat())
     return {"decision_id": decision_id, "limit_id": limit_id, "decided_by": me,
             "due_date": due.isoformat()}
+
+
+PERIOD = re.compile(r"[0-9A-Za-z][0-9A-Za-z _.-]{1,31}")
+
+
+def record_board_report(reader, body: dict) -> dict:
+    """Record the committee's approval of a board pack (E-23 1.1, 1.2): one decision with the
+    period, a link to the approved pack and its summary, as the signed-in user, append-only.
+    The appetite statement's committee_group, when set, decides who may approve."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    period = _text(body, "period", required=True, limit=32)
+    if not PERIOD.fullmatch(period):
+        raise SignoffError("period must be a short label such as 2026-Q4")
+    uri = _text(body, "uri", required=True, limit=1000)
+    if not URI.fullmatch(uri):
+        raise SignoffError("uri must be a /Volumes/ path or an https:// link to the approved pack")
+    summary = _text(body, "summary", required=True)
+    me = _me(reader)
+    rows, _ = reader.optional(queries.COMMITTEE_GROUP)
+    group = (rows[0] if rows else {}).get("committee_group")
+    _require_member(reader, group, f"Only members of '{group}' can approve the board pack.")
+    decision_id = str(uuid.uuid4())
+    reader.run(queries.INSERT_BOARD_REPORT, decision_id=decision_id, period=period, uri=uri,
+               summary=summary)
+    return {"decision_id": decision_id, "period": period, "decided_by": me}
 
 
 def _check_tier_policy(reader, d: dict, inv: dict, today: dt.date | None) -> None:

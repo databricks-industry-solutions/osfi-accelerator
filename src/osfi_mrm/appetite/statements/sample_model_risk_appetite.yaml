@@ -12,9 +12,10 @@ version: "2026.1"
 title: Example Financial Group — Model Risk Appetite (synthetic)
 statement: docs/samples/risk-appetite-statement.md
 approved_on: "2026-11-01"
-# Who may record a remediation plan (which lifts a block): a UC/account group, e.g. your board
-# risk committee. null lets anyone with MODIFY on signoff_decisions record one.
-remediation_group: null
+# The committee that records remediation plans (which lift a block) and approves the board pack:
+# a UC/account group, e.g. your board risk committee. null lets anyone with MODIFY on
+# signoff_decisions do it.
+committee_group: null
 limits:
   - id: tier1_unapproved_in_production
     title: Tier 1 models in production without a current approval

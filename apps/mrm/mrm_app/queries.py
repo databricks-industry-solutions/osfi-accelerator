@@ -254,7 +254,7 @@ _REMEDIATED = (f"EXISTS (SELECT 1 FROM {_t('signoff_decisions')} d WHERE {_plan_
 APPETITE_STATUS = f"""
 SELECT s.appetite, s.appetite_version, s.limit_id, s.title, s.statement_ref, s.measure,
        s.operator, s.threshold, s.mode, s.actual, s.numerator, s.denominator, s.headroom,
-       s.status, s.breached_since, s.evaluated_at, s.remediation_group,
+       s.status, s.breached_since, s.evaluated_at, s.committee_group,
        (SELECT max_by(d.decided_by, d.decided_at) FROM {_t('signoff_decisions')} d
          WHERE {_plan_where})
          AS remediated_by,
@@ -289,7 +289,7 @@ WHERE sc.model_key = :model_key AND s.mode = 'block' AND s.status = 'breach'
 """
 
 APPETITE_LIMIT = f"""
-SELECT limit_id, title, status, breached_since, remediation_group FROM {_t('appetite_status')}
+SELECT limit_id, title, status, breached_since, committee_group FROM {_t('appetite_status')}
 WHERE limit_id = :limit_id
 """
 
@@ -299,6 +299,28 @@ INSERT INTO {_t('signoff_decisions')}
    next_review_date)
 SELECT :decision_id, concat('appetite:', :limit_id), NULL, 'committee', 'remediate',
        current_user(), current_timestamp(), :plan, CAST(:due_date AS DATE)
+"""
+
+# --- board reporting (E-23 1.1, 1.2): the approved board pack is a committee decision -------
+COMMITTEE_GROUP = f"""
+SELECT max(committee_group) AS committee_group FROM {_t('appetite_status')}
+"""
+
+BOARD_REPORTS = f"""
+SELECT substring(model_key, 14) AS period, decided_by, decided_at, rationale AS summary,
+       evidence_pack_uri AS uri
+FROM {_t('signoff_decisions')}
+WHERE model_key LIKE 'board_report:%' AND decision = 'approve'
+ORDER BY decided_at DESC
+LIMIT 40
+"""
+
+INSERT_BOARD_REPORT = f"""
+INSERT INTO {_t('signoff_decisions')}
+  (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
+   evidence_pack_uri)
+SELECT :decision_id, concat('board_report:', :period), NULL, 'committee', 'approve',
+       current_user(), current_timestamp(), :summary, :uri
 """
 
 COVERAGE_ITEM = f"""

@@ -32,6 +32,7 @@ all in an app and a Genie space. It never changes the models it governs.
 | Risk appetite | Published limits measured on every refresh; each alerts by email or blocks approvals until remediated. A synthetic sample statement ships. See [docs/risk-appetite.md](docs/risk-appetite.md) |
 | MRM app | Overview, printable evidence pack per model, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
 | Genie space | Instructions, example SQL and benchmarks over the registry and the `mrm_metrics` metric view |
+| Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, citing every verdict. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
 | Samples | Four synthetic workloads: a served credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent |
 
@@ -45,6 +46,7 @@ all in an app and a Genie space. It never changes the models it governs.
 | Record an appetite remediation plan | **Record remediation** on Risk appetite, or `POST /api/appetite/remediations` | 2.2 |
 | Inventory a vendor or off-platform model | `osfi_mrm.actions.register_external_model(name, description, origin="vendor")` | 2.1 |
 | Decommission | `osfi_mrm.actions.decommission_model(name, reason, retain_until=...)` | 3.6 |
+| Approve the board pack | **Record approved board pack** on Risk appetite, or `POST /api/appetite/board-reports` | 1.1, 1.2 |
 
 ## Prerequisites
 
@@ -167,6 +169,8 @@ resources/            Jobs (install, setup, sample models, refresh, validate, lo
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown
+dashboards/           The MRM executive AI/BI dashboard
+skills/               Genie One skills (mrm-board-pack)
 samples/              Four synthetic sample workloads (credit PD is the fully documented E-23 example)
 guidelines/           Guideline catalog (MANIFEST.md); PDFs are downloaded, not committed
 apps/mrm/             Databricks App (Flask + a static single-page UI) and mrm_agent, the

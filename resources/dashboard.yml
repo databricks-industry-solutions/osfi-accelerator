@@ -1,0 +1,10 @@
+resources:
+  dashboards:
+    mrm_executive:
+      # The MRM executive view (E-23 1.2): KPIs, approvals by tier, findings trend, risk appetite.
+      # Queries use bare table names; the bundle supplies the registry catalog and schema.
+      display_name: "MRM executive (${var.catalog}.${var.registry_schema})"
+      file_path: ../dashboards/mrm_executive.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.registry_schema}

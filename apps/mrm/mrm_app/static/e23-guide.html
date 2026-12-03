@@ -134,9 +134,9 @@
       anchor: 'Effective reporting structures and proper resourcing',
       how: ['Roles are explicit per model: owner (Unity Catalog owner), developer, reviewer and approver.',
             'Approval authority by risk tier is a Unity Catalog group (tier_policy.approver_group), checked as the signed-in user with is_account_group_member().',
-            'Board and senior-management reporting reads one registry: the app, the Genie space and the history tables.'],
-      gap: 'Staffing, skills and the reporting line to the board are your institution\'s to set; the accelerator evidences who did what.',
-      native: ['UC owner', 'mrm_developer', 'is_account_group_member()', 'Genie space'], app: [['Sign-off queue', '#/signoff'], ['Ask MRM', '#/ask']] },
+            'Board reporting: the MRM executive dashboard, and the mrm-board-pack Genie One skill that drafts the quarterly pack from board_summary(), appetite_summary() and material_changes(); the committee records its approval in one call.'],
+      gap: 'Staffing, skills and the board\'s own deliberation are your institution\'s; the accelerator drafts and records, people decide.',
+      native: ['UC owner', 'is_account_group_member()', 'AI/BI dashboard', 'Genie One skill'], app: [['Board reports', '#/appetite'], ['Sign-off queue', '#/signoff']] },
 
     { section: 'B. Enterprise-wide MRM', ref: 'Principle 1.2', title: 'MRM framework and risk appetite', status: 'met',
       crumb: 'B.2 Model risk management framework', context: 'Institutions should establish an MRM framework that:',

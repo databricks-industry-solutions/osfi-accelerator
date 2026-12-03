@@ -668,7 +668,27 @@
           const button = r.status === 'breach' && (r.blocking || !r.remediated_at) ? `<button class="btn remediate" data-limit="${esc(r.limit_id)}">Record remediation</button>` : '';
           return plan + button || dash;
         } },
-      ], d.limits, { empty: 'No limits measured yet.' })}`;
+      ], d.limits, { empty: 'No limits measured yet.' })}
+      <section class="block"><h2>Board reports</h2><p class="info">The board pack is drafted by the <code>mrm-board-pack</code> Genie One skill from these figures; the committee approves the final version here (E-23 1.1, 1.2).</p>
+        <button class="btn" id="boardBtn">Record approved board pack</button>
+        ${table([
+          { label: 'Period', key: 'period' },
+          { label: 'Approved by', render: (r) => `${esc(r.decided_by)}<div class="muted">${when(r.decided_at)}</div>` },
+          { label: 'Summary', key: 'summary' },
+          { label: 'Pack', render: (r) => (r.uri ? `<span class="mono">${esc(r.uri)}</span>` : dash) },
+        ], d.board_reports || [], { empty: 'No board pack approved yet.' })}</section>`;
+    document.getElementById('boardBtn').addEventListener('click', async () => {
+      const period = window.prompt('Period (for example 2026-Q4):');
+      if (!period) return;
+      const uri = window.prompt('Link to the approved pack (https:// or /Volumes/ path):');
+      if (!uri) return;
+      const summary = window.prompt('One-paragraph summary of the approved pack:');
+      if (!summary) return;
+      try {
+        await api('/api/appetite/board-reports', { method: 'POST', body: JSON.stringify({ period, uri, summary }) });
+        route();
+      } catch (err) { window.alert(err.message); }
+    });
     app.querySelectorAll('button.remediate').forEach((b) => b.addEventListener('click', async () => {
       const plan = window.prompt('Remediation plan for this exceeded limit (what, who):');
       if (!plan || !plan.trim()) return;

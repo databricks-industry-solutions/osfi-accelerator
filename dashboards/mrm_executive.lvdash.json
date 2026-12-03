@@ -1,0 +1,470 @@
+{
+  "datasets": [
+    {
+      "name": "ds_tiers",
+      "displayName": "Models by risk tier",
+      "queryLines": [
+        "SELECT coalesce(risk_tier, 'unrated') AS risk_tier, count(*) AS models, ",
+        "sum(CASE WHEN approved THEN 1 ELSE 0 END) AS approved, ",
+        "sum(CASE WHEN review_trigger IS NOT NULL THEN 1 ELSE 0 END) AS due_for_review, ",
+        "sum(CASE WHEN breached THEN 1 ELSE 0 END) AS breached, sum(high_findings) AS high_findings ",
+        "FROM model_facts GROUP BY 1 ORDER BY 1"
+      ]
+    },
+    {
+      "name": "ds_appetite",
+      "displayName": "Risk appetite",
+      "queryLines": [
+        "SELECT statement_ref, title, actual, operator, threshold, status, mode, breached_since ",
+        "FROM appetite_status ORDER BY statement_ref"
+      ]
+    },
+    {
+      "name": "ds_trend",
+      "displayName": "Findings over time",
+      "queryLines": [
+        "SELECT date_trunc('DAY', snapshot_at) AS day, sum(gap_count) AS open_findings, ",
+        "sum(CASE WHEN max_severity = 'high' THEN 1 ELSE 0 END) AS models_with_high ",
+        "FROM scorecard_history GROUP BY 1 ORDER BY 1"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "executive",
+      "displayName": "Executive",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Model risk \u2014 executive view\n",
+                "\n",
+                "OSFI E-23 1.2: the model inventory, its approval state and the published risk appetite. Source: the MRM registry (refreshed by the refresh job)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-models",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tiers",
+                  "fields": [
+                    {
+                      "name": "sum(models)",
+                      "expression": "SUM(`models`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(models)",
+                  "displayName": "Models"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Models"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-approved",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tiers",
+                  "fields": [
+                    {
+                      "name": "sum(approved)",
+                      "expression": "SUM(`approved`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(approved)",
+                  "displayName": "Approved"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Approved"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-due",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tiers",
+                  "fields": [
+                    {
+                      "name": "sum(due_for_review)",
+                      "expression": "SUM(`due_for_review`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(due_for_review)",
+                  "displayName": "Due for review"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Due for review"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-high",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tiers",
+                  "fields": [
+                    {
+                      "name": "sum(high_findings)",
+                      "expression": "SUM(`high_findings`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(high_findings)",
+                  "displayName": "High-severity findings"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "High-severity findings"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "tiers-bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_tiers",
+                  "fields": [
+                    {
+                      "name": "risk_tier",
+                      "expression": "`risk_tier`"
+                    },
+                    {
+                      "name": "sum(models)",
+                      "expression": "SUM(`models`)"
+                    },
+                    {
+                      "name": "sum(approved)",
+                      "expression": "SUM(`approved`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "risk_tier",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Risk tier"
+                },
+                "y": {
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "fields": [
+                    {
+                      "fieldName": "sum(models)",
+                      "displayName": "Models"
+                    },
+                    {
+                      "fieldName": "sum(approved)",
+                      "displayName": "Approved"
+                    }
+                  ]
+                }
+              },
+              "mark": {
+                "layout": "group"
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Models and approvals by risk tier"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "findings-trend",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_trend",
+                  "fields": [
+                    {
+                      "name": "day",
+                      "expression": "`day`"
+                    },
+                    {
+                      "name": "sum(open_findings)",
+                      "expression": "SUM(`open_findings`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "day",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Day"
+                },
+                "y": {
+                  "fieldName": "sum(open_findings)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Open findings"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Open findings over time"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "appetite-table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_appetite",
+                  "fields": [
+                    {
+                      "name": "statement_ref",
+                      "expression": "`statement_ref`"
+                    },
+                    {
+                      "name": "title",
+                      "expression": "`title`"
+                    },
+                    {
+                      "name": "actual",
+                      "expression": "`actual`"
+                    },
+                    {
+                      "name": "operator",
+                      "expression": "`operator`"
+                    },
+                    {
+                      "name": "threshold",
+                      "expression": "`threshold`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "mode",
+                      "expression": "`mode`"
+                    },
+                    {
+                      "name": "breached_since",
+                      "expression": "`breached_since`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "statement_ref",
+                    "displayName": "Ref"
+                  },
+                  {
+                    "fieldName": "title",
+                    "displayName": "Limit"
+                  },
+                  {
+                    "fieldName": "actual",
+                    "displayName": "Actual"
+                  },
+                  {
+                    "fieldName": "operator",
+                    "displayName": "Op"
+                  },
+                  {
+                    "fieldName": "threshold",
+                    "displayName": "Appetite"
+                  },
+                  {
+                    "fieldName": "status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "mode",
+                    "displayName": "Mode"
+                  },
+                  {
+                    "fieldName": "breached_since",
+                    "displayName": "Exceeded since"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Risk appetite (published limits vs actual)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 6
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#FCFCFC",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#1D425C",
+        "#2272B4",
+        "#5ADBFF",
+        "#FFA600",
+        "#FF7054",
+        "#995495"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}
