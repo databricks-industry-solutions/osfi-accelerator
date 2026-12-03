@@ -2,7 +2,7 @@ from osfi_mrm.registry.schema import registry_ddl
 
 TABLES = ["model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
           "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-          "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models"]
+          "signoff_conditions", "evidence_packs", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models"]
 
 
 def test_ddl_covers_registry_tables_in_order():
@@ -57,3 +57,17 @@ def test_signoff_decisions_columns_use_e23_vocabulary():
     for c in ("conditions", "approved_uses", "limitations", "risk_rating", "evidence_pack_uri",
               "findings_snapshot", "rule_pack_version", "next_review_date"):
         assert c in cols
+
+
+def test_signoff_contract_v01_columns_and_tables():
+    """docs/signoff.md, sign-off data contract v0.1: the five new decision columns and two tables."""
+    ddl = registry_ddl("c", "s")
+    cols = [c.split()[0] for c in _columns(ddl[TABLES.index("signoff_decisions")])]
+    assert cols[-5:] == ["evidence_hash", "evidence_format", "submitted_by", "identity_source",
+                         "source_system"]
+    assert [c.split()[0] for c in _columns(ddl[TABLES.index("signoff_conditions")])] == [
+        "condition_id", "decision_id", "description", "owner", "due_date", "met_at", "met_by",
+        "met_note"]
+    assert [c.split()[0] for c in _columns(ddl[TABLES.index("evidence_packs")])] == [
+        "model_key", "model_version", "evidence_hash", "evidence_format", "pack_json",
+        "evidence_pack_uri", "built_at"]

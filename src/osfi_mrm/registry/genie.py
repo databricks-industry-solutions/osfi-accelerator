@@ -70,7 +70,7 @@ INSTRUCTIONS = (
     ("Sign-off: signoff_decisions has one row per decision; role is owner, reviewer or approver and "
     "decision is approve, condition (approved with conditions or compensating mitigants) or "
     "reject. signoff_status gives each model version's state from the latest approver decision: "
-    "pending, approved, conditional, rejected or review_due."),
+    "pending, approved, conditional, rejected, stale (the evidence changed after approval) or review_due."),
     ("model_documentation holds what the developer wrote and logged: descriptions, version "
     "history, run parameters and metrics, flavors and signature, data inputs and the training "
     "notebook (JSON columns). model_inventory.details is a VARIANT with risk_tier, materiality, "
@@ -171,7 +171,7 @@ SNIPPETS = (
      ("high severity", "critical gaps"), "gap_findings"),
     ("filters", "Served models", "model_inventory.endpoint_name IS NOT NULL",
      ("deployed", "in production", "served"), "model_inventory"),
-    ("filters", "Pending sign-off", "signoff_status.signoff_state IN ('pending', 'review_due')",
+    ("filters", "Pending sign-off", "signoff_status.signoff_state IN ('pending', 'stale', 'review_due')",
      ("awaiting approval", "not signed off"), "signoff_status"),
     ("filters", "Missing in pre-validation", "prevalidation_latest.verdict = 'missing'",
      ("missing evidence", "documentation gaps"), "prevalidation_latest"),

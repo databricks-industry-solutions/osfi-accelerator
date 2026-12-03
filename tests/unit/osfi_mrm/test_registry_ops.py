@@ -125,7 +125,8 @@ class _Spark:
     """Records statements. DESCRIBE answers with an up-to-date table (no migration needed)."""
 
     def __init__(self, columns=("decision_id", "residual_risk", "justification",
-                                "data_fingerprint")):
+                                "data_fingerprint", "evidence_hash", "evidence_format",
+                                "submitted_by", "identity_source", "source_system")):
         self.statements = []
         self.columns = columns
 
@@ -287,3 +288,18 @@ def test_signoff_status_review_triggers_and_rating_status():
     for status in ("provisional", "confirmed", "changed"):
         assert f"'{status}'" in ddl
     assert "decision <> 'exempt'" in ddl and "{" not in ddl
+
+
+def test_signoff_status_contract_v01_stale_and_overdue_conditions():
+    """Sign-off data contract v0.1: stale when the approval's evidence hash no longer matches the
+    version's current pack (both known); overdue unmet conditions counted per approval."""
+    from osfi_mrm.registry.ops import signoff_status_view_ddl
+
+    ddl = signoff_status_view_ddl("c", "r")
+    assert "LEFT JOIN c.r.evidence_packs p ON p.model_key = i.model_key" in ddl
+    assert "a.evidence_hash IS NOT NULL AND p.evidence_hash IS NOT NULL" in ddl
+    assert "WHEN stale THEN 'stale'" in ddl
+    # stale outranks the review triggers and the approved states, so is_approved() is false.
+    assert ddl.index("WHEN stale") < ddl.index("THEN 'review_due'") < ddl.index("'conditional'\n")
+    assert "c.r.signoff_conditions c WHERE c.decision_id = a.decision_id" in ddl
+    assert "open_conditions_overdue" in ddl.split("FROM base")[0].rsplit("SELECT", 1)[1]

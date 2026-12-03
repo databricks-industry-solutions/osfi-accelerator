@@ -17,7 +17,7 @@ def test_setup_order_without_principal():
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
     tables = ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
               "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-              "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models")
+              "signoff_conditions", "evidence_packs", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models")
     n = 2 + len(tables)
     assert [s.split("(")[0].strip() for s in stmts[2:n]] == [
         f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in tables]
@@ -101,7 +101,8 @@ class _Spark:
     """Records statements. DESCRIBE answers with an up-to-date table (no migration needed)."""
 
     def __init__(self, columns=("decision_id", "residual_risk", "justification",
-                                "data_fingerprint")):
+                                "data_fingerprint", "evidence_hash", "evidence_format",
+                                "submitted_by", "identity_source", "source_system")):
         self.statements = []
         self.columns = columns
 
@@ -140,7 +141,9 @@ def test_migrate_columns_adds_only_missing_signoff_columns():
     spark = _Spark(columns=("decision_id", "residual_risk", "# Partition Information"))
     done = migrate_columns(spark, S)
     assert done == [("ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS "
-                     "(justification STRING, data_fingerprint STRING)")]
+                     "(justification STRING, data_fingerprint STRING, evidence_hash STRING, "
+                     "evidence_format STRING, submitted_by STRING, identity_source STRING, "
+                     "source_system STRING)")]
     assert migrate_columns(_Spark(), S) == []
 
 

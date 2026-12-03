@@ -91,12 +91,20 @@ decision_model = signoff_ns.model("SignoffDecision", {
     "role": fields.String(required=True, enum=list(signoff.ROLES)),
     "decision": fields.String(required=True, enum=list(signoff.DECISIONS)),
     "rationale": fields.String(required=True),
-    "conditions": fields.List(fields.String, description="Required for 'condition'"),
+    "conditions": fields.List(fields.Raw, description=(
+        "Strings, or {description, owner, due_date}. For an approver 'condition', each needs an "
+        "owner and a due date (or condition_owner / condition_due_date); or give a justification")),
+    "condition_owner": fields.String(description="Default owner for each condition"),
+    "condition_due_date": fields.String(description="Default due date (YYYY-MM-DD)"),
     "approved_uses": fields.List(fields.String, description="Required for an approval"),
     "limitations": fields.List(fields.String),
     "risk_rating": fields.String(description="Affirmed rating; defaults to the risk tier"),
     "evidence_pack_uri": fields.String(description="/Volumes/ path or https:// URL"),
     "next_review_date": fields.String(description="YYYY-MM-DD; required for an approval"),
+    "residual_risk": fields.String(enum=list(signoff.RESIDUAL), description="Required for an approval"),
+    "justification": fields.String(),
+    "submitted_by": fields.String(description="Who requested the review (cannot decide)"),
+    "evidence_hash": fields.String(description="The pack hash you were shown; refused if changed"),
 })
 
 
@@ -107,6 +115,24 @@ class SignoffDecisions(Resource):
         """Append one decision, as the signed-in user (separation of duties enforced)."""
         try:
             return signoff.record(_reader(), request.get_json(silent=True)), 201
+        except signoff.SignoffError as e:
+            abort(e.status, str(e))
+
+
+condition_met_model = signoff_ns.model("ConditionMet", {
+    "condition_id": fields.String(required=True),
+    "met_note": fields.String(required=True, description="Evidence or explanation"),
+})
+
+
+@signoff_ns.route("/conditions/met")
+class ConditionMet(Resource):
+    @signoff_ns.expect(condition_met_model)
+    def post(self):
+        """Mark a condition met, once, as the signed-in user (not its owner, the model owner or
+        developer)."""
+        try:
+            return signoff.mark_condition_met(_reader(), request.get_json(silent=True)), 201
         except signoff.SignoffError as e:
             abort(e.status, str(e))
 

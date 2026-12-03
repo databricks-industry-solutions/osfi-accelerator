@@ -13,7 +13,7 @@ from mrm_app.sql import StatementError
 logger = logging.getLogger("mrm_app")
 
 SEVERITY_BY_RANK = {3: "high", 2: "warn", 1: "info"}
-SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "review_due",
+SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "stale", "review_due",
                   "decommissioned")
 
 
@@ -58,7 +58,7 @@ class RegistryReader:
             "served": sum(1 for m in models if m.get("endpoint_name")),
             "high_gaps": sum(1 for m in models if m.get("max_severity") == "high"),
             "pending_signoff": sum(
-                1 for m in models if m.get("signoff_state") in ("pending", "review_due")
+                1 for m in models if m.get("signoff_state") in ("pending", "stale", "review_due")
             ) if signoff_available else None,
         }
         coverage, coverage_available = self._optional(queries.COVERAGE_GAPS)
@@ -85,6 +85,9 @@ class RegistryReader:
         docs, docs_available = self._optional(queries.MODEL_DOCUMENTATION, model_key=model_key)
         policies, _ = self._optional(queries.TIER_POLICY)
         consumers, _ = self._optional(queries.MODEL_CONSUMERS, model_key=model_key)
+        conditions, _ = self._optional(queries.MODEL_CONDITIONS, model_key=model_key)
+        packs, _ = self._optional(queries.EVIDENCE_PACK, model_key=model_key,
+                                  model_version=inv[0].get("model_version"))
         return {
             "inventory": inv[0],
             "documentation": decode_documentation(docs[0]) if docs else None,
@@ -99,6 +102,8 @@ class RegistryReader:
             "prevalidation": {"available": pv_available, "runs": runs, "findings": pv_findings},
             "tier_policy": tier_policy_for(policies, details_of(inv[0]).get("risk_tier")),
             "consumers": consumers,
+            "conditions": conditions,
+            "evidence_pack": packs[0] if packs else None,
         }
 
     # --- rules -----------------------------------------------------------------------------

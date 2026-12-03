@@ -14,6 +14,10 @@ The write follows the contract in ``docs/signoff.md``:
   mitigants (``conditions``) or a stakeholder justification.
 - **Append only.** Decisions are inserted, never updated or deleted. Correct one by adding another.
 - **Evidence captured.** The open findings and the rule-pack version are stored with the decision.
+- **Sign-off data contract v0.1.** ``evidence_hash`` is the version's current hash in
+  ``evidence_packs``, read at decision time (a decision made on a pack that has since changed is
+  refused); an approver's conditions are also written to ``signoff_conditions`` with an owner and
+  a due date; ``identity_source`` is ``current_user`` and ``source_system`` is ``mrm_app``.
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ MAX_TEXT = 4000
 MAX_ITEM = 500
 MAX_ITEMS = 20
 URI = re.compile(r"(/Volumes/|https://)[^\s]{1,990}")
+HASH = re.compile(r"[0-9a-f]{64}")
 
 
 class SignoffError(Exception):
@@ -70,6 +75,34 @@ def _items(body: dict, key: str) -> list[str]:
     if any(len(x) > MAX_ITEM for x in out):
         raise SignoffError(f"each {key} item must be at most {MAX_ITEM} characters")
     return out
+
+
+def _conditions(body: dict, today: dt.date) -> list[dict]:
+    """``conditions`` as rows: each a string or ``{description, owner, due_date}``. A string, or an
+    object without them, takes ``condition_owner`` / ``condition_due_date`` from the body."""
+    v = body.get("conditions")
+    if v in (None, ""):
+        return []
+    if isinstance(v, str):
+        v = v.splitlines()
+    if not isinstance(v, list) or len(v) > MAX_ITEMS:
+        raise SignoffError(f"conditions must be a list of at most {MAX_ITEMS} items")
+    owner = _text(body, "condition_owner", limit=256)
+    due = _review_date(body, today, "condition_due_date")
+    rows = []
+    for x in v:
+        item = {"description": x} if isinstance(x, str) else x
+        if not isinstance(item, dict) or not isinstance(item.get("description"), str):
+            raise SignoffError("each condition must be a string or an object with a description")
+        desc = item["description"].strip()
+        if not desc:
+            continue
+        if len(desc) > MAX_ITEM:
+            raise SignoffError(f"each conditions item must be at most {MAX_ITEM} characters")
+        rows.append({"description": desc,
+                     "owner": _text(item, "owner", limit=256) or owner,
+                     "due_date": _review_date(item, today, "due_date") or due})
+    return rows
 
 
 def _review_date(body: dict, today: dt.date, key: str = "next_review_date") -> dt.date | None:
@@ -255,7 +288,7 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
         "role": role,
         "decision": decision,
         "rationale": _text(body, "rationale", required=True),
-        "conditions": _items(body, "conditions"),
+        "condition_rows": _conditions(body, today),
         "approved_uses": _items(body, "approved_uses"),
         "limitations": _items(body, "limitations"),
         "risk_rating": _text(body, "risk_rating", limit=64),
@@ -263,7 +296,14 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
         "next_review_date": _review_date(body, today),
         "residual_risk": _text(body, "residual_risk", limit=16),
         "justification": _text(body, "justification"),
+        "submitted_by": _text(body, "submitted_by", limit=256),
+        "evidence_hash": _text(body, "evidence_hash", limit=64),
     }
+    d["conditions"] = [c["description"] for c in d["condition_rows"]]
+    if d["evidence_hash"] is not None:
+        d["evidence_hash"] = d["evidence_hash"].lower()
+        if not HASH.fullmatch(d["evidence_hash"]):
+            raise SignoffError("evidence_hash must be a sha256 hex digest (64 characters)")
     if d["residual_risk"] is not None:
         d["residual_risk"] = d["residual_risk"].lower()
         if d["residual_risk"] not in RESIDUAL:
@@ -273,6 +313,13 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
                            "a justification for using the model with known limitations")
     if d["evidence_pack_uri"] and not URI.fullmatch(d["evidence_pack_uri"]):
         raise SignoffError("evidence_pack_uri must be a /Volumes/ path or an https:// URL")
+    if role == "approver" and decision == "condition":
+        # Contract v0.1 "complete conditions": every condition has an accountable owner and a due
+        # date. E-23 also allows a justification alone (approved with known limitations).
+        for c in d["condition_rows"]:
+            if not (c["owner"] and c["due_date"]):
+                raise SignoffError("each condition needs an owner and a due date (condition_owner "
+                                   "and condition_due_date, or per condition)")
     if role == "approver" and decision != "reject":
         if not d["approved_uses"]:
             raise SignoffError("an approval needs the approved uses (E-23 Appendix 1)")
@@ -303,6 +350,9 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
     if _same(me, details.get("developer")):
         raise SignoffError("Independence: the model developer cannot review or approve the "
                            "model (E-23 3.4).", 403)
+    if _same(me, d["submitted_by"]):
+        raise SignoffError("Separation of duties: the person who submitted the version for "
+                           "review cannot decide on it.", 403)
     if details.get("status") == "decommissioned" and d["decision"] != "reject":
         raise SignoffError("The model is decommissioned (mrm_status). Reactivate it before "
                            "approving it again.", 409)
@@ -335,6 +385,13 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
             _check_security(reader, d, details, history)
     if d["role"] == "approver" and not d["risk_rating"]:
         d["risk_rating"] = details.get("risk_tier")
+    # Bound to evidence (contract v0.1): the current pack hash, read now, not cached.
+    pack_rows, _ = reader.optional(queries.EVIDENCE_PACK, model_key=d["model_key"],
+                                   model_version=d["model_version"])
+    pack = pack_rows[0] if pack_rows else {}
+    if d["evidence_hash"] and d["evidence_hash"] != (pack.get("evidence_hash") or "").lower():
+        raise SignoffError("The evidence pack for this version has changed since you opened it. "
+                           "Reload the page and decide on the current evidence.", 409)
     findings = reader.run(queries.MODEL_FINDINGS, model_key=d["model_key"])
     packs, _ = reader.optional(queries.RULE_PACK_VERSIONS)
     decision_id = str(uuid.uuid4())
@@ -350,7 +407,7 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         approved_uses=json.dumps(d["approved_uses"]),
         limitations=json.dumps(d["limitations"]),
         risk_rating=d["risk_rating"],
-        evidence_pack_uri=d["evidence_pack_uri"],
+        evidence_pack_uri=d["evidence_pack_uri"] or pack.get("evidence_pack_uri"),
         findings_snapshot=json.dumps(findings, default=str),
         rule_pack_version=",".join(
             f"{p['pack']}@{p['pack_version']}" for p in packs if p.get("pack")) or None,
@@ -359,6 +416,45 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         justification=d["justification"],
         # The data the approval was made on (E-23 3.4): a later schema change is a review trigger.
         data_fingerprint=details.get("data_fingerprint"),
+        evidence_hash=pack.get("evidence_hash"),
+        evidence_format=pack.get("evidence_format"),
+        submitted_by=d["submitted_by"],
     )
+    conditions = []
+    if d["role"] == "approver" and d["decision"] == "condition" and d["condition_rows"]:
+        conditions = [{"condition_id": str(uuid.uuid4()), "decision_id": decision_id,
+                       "description": c["description"], "owner": c["owner"],
+                       "due_date": c["due_date"].isoformat(), "met_at": None, "met_by": None,
+                       "met_note": None} for c in d["condition_rows"]]
+        reader.run(queries.INSERT_CONDITIONS, rows=json.dumps(conditions))
     return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
-            "decision": d["decision"], "model_version": d["model_version"]}
+            "decision": d["decision"], "model_version": d["model_version"],
+            "evidence_hash": pack.get("evidence_hash"),
+            "condition_ids": [c["condition_id"] for c in conditions]}
+
+
+def mark_condition_met(reader, body: dict) -> dict:
+    """Mark one condition met, once, with a note (contract v0.1 "Track"), as the signed-in user.
+
+    Independent verification: the condition's owner, the model owner and the model developer
+    cannot mark it met."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    condition_id = _text(body, "condition_id", required=True, limit=64)
+    note = _text(body, "met_note", required=True)
+    rows, available = reader.optional(queries.CONDITION_ITEM, condition_id=condition_id)
+    if not available:
+        raise SignoffError("The conditions table is not set up yet. Run the setup job.", 404)
+    if not rows:
+        raise SignoffError("Unknown condition", 404)
+    c = rows[0]
+    if c.get("met_at"):
+        raise SignoffError("This condition is already marked met.", 409)
+    me = _me(reader)
+    for who, label in ((c.get("owner"), "condition owner"), (c.get("model_owner"), "model owner"),
+                       (c.get("developer"), "model developer")):
+        if _same(me, who):
+            raise SignoffError(f"Independence: the {label} cannot mark the condition met; "
+                               "another person verifies it.", 403)
+    reader.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note)
+    return {"condition_id": condition_id, "met_by": me, "model_key": c.get("model_key")}

@@ -465,7 +465,13 @@
           ${fact('Reviewer recommendation', pill(st.reviewer_decision))}${fact('Decided', when(st.decided_at))}
           ${fact('Review trigger', st.review_trigger ? pill(String(st.review_trigger).replace('_', ' '), 'high') : dash)}${fact('Risk rating', st.rating_status ? `${val(details.risk_tier)} ${pill(st.rating_status, st.rating_status === 'confirmed' ? 'ok' : 'warn')}` : val(details.risk_tier))}
           ${fact('Next review', val(st.next_review_date))}${fact('Conditions', list(st.conditions))}
-        </div><h3>Decision history</h3>${table([
+          ${fact('Overdue conditions', st.open_conditions_overdue ? pill(String(st.open_conditions_overdue), 'high') : dash)}${fact('Evidence hash', d.evidence_pack ? `<span class="mono" title="${esc(d.evidence_pack.evidence_hash)}">${esc(String(d.evidence_pack.evidence_hash).slice(0, 12))}…</span>${st.signoff_state === 'stale' ? ' ' + pill('changed since approval', 'high') : ''}` : dash)}
+        </div>${(d.conditions || []).length ? `<h3>Conditions</h3>${table([
+          { label: 'Condition', key: 'description' },
+          { label: 'Owner', key: 'owner' },
+          { label: 'Due', render: (r) => `${val(r.due_date)}${r.overdue ? ' ' + pill('overdue', 'high') : ''}` },
+          { label: 'Met', render: (r) => (r.met_at ? `${when(r.met_at)}<div class="muted">${esc(r.met_by || '')}: ${esc(r.met_note || '')}</div>` : `<button class="btn no-print" data-met="${esc(r.condition_id)}">Mark met</button>`) },
+        ], d.conditions)}` : ''}<h3>Decision history</h3>${table([
           { label: 'Decided', render: (r) => when(r.decided_at) },
           { label: 'Version', key: 'model_version' },
           { label: 'Role', key: 'role' },
@@ -476,10 +482,11 @@
           { label: 'Residual risk', render: (r) => val(r.residual_risk) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
         ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
-        ${d.signoff_available && details.status !== 'decommissioned' ? decisionForm(i, details, d.tier_policy) : ''}`, gd)}
+        ${d.signoff_available && details.status !== 'decommissioned' ? decisionForm(i, details, d.tier_policy, d.evidence_pack) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
     bindDecisionForm(key);
+    bindConditionMet();
     const run = document.getElementById('pvRun');
     if (run) run.addEventListener('click', () => runPrevalidation(key));
   }
@@ -582,7 +589,7 @@
   }
 
   // ---------- recording a decision ----------
-  function decisionForm(i, details, policy) {
+  function decisionForm(i, details, policy, pack) {
     const tier = (details && details.risk_tier) || '';
     const days = policy && policy.review_interval_days;
     const due = days ? new Date(Date.now() + days * 864e5).toISOString().slice(0, 10) : '';
@@ -591,10 +598,13 @@
         <span class="muted">for ${i.model_version ? `version ${esc(i.model_version)}` : 'this model (no versions: metadata only)'}, as you. Independence is enforced: the model owner and developer cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
       ${rules}<form id="decisionForm" class="decision-form">
         <input type="hidden" name="model_version" value="${esc(i.model_version || '')}">
+        <input type="hidden" name="evidence_hash" value="${esc((pack && pack.evidence_hash) || '')}">
         <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option><option value="security">Security attestation</option></select></label>
         <label>Decision<select name="decision"><option value="approve">Approve</option><option value="condition">Approve with conditions</option><option value="reject">Reject</option></select></label>
         <label class="wide">Rationale<textarea name="rationale" rows="3" maxlength="4000" required></textarea></label>
-        <label class="wide">Conditions or mitigants <span class="muted">(one per line; required for conditional approval)</span><textarea name="conditions" rows="2"></textarea></label>
+        <label class="wide">Conditions or mitigants <span class="muted">(one per line; for conditional approval, give conditions or a justification)</span><textarea name="conditions" rows="2"></textarea></label>
+        <label>Condition owner <span class="muted">(accountable; required with an approver's conditions)</span><input name="condition_owner" maxlength="256"></label>
+        <label>Conditions due<input name="condition_due_date" type="date"></label>
         <label class="wide">Approved uses <span class="muted">(one per line; required for an approval)</span><textarea name="approved_uses" rows="2"></textarea></label>
         <label class="wide">Limitations <span class="muted">(one per line)</span><textarea name="limitations" rows="2"></textarea></label>
         <label>Affirmed risk rating<input name="risk_rating" maxlength="64" value="${esc(tier)}"></label>
@@ -622,6 +632,8 @@
         risk_rating: opt('risk_rating'), next_review_date: opt('next_review_date'),
         residual_risk: opt('residual_risk'), justification: opt('justification'),
         evidence_pack_uri: opt('evidence_pack_uri'),
+        condition_owner: opt('condition_owner'), condition_due_date: opt('condition_due_date'),
+        evidence_hash: opt('evidence_hash'),
       };
       btn.disabled = true;
       msg.className = 'muted'; msg.textContent = 'Recording…';
@@ -634,6 +646,21 @@
         btn.disabled = false;
       }
     });
+  }
+
+  function bindConditionMet() {
+    app.querySelectorAll('[data-met]').forEach((b) => b.addEventListener('click', async () => {
+      const note = window.prompt('Evidence that the condition is met (recorded with your name):');
+      if (!note || !note.trim()) return;
+      b.disabled = true;
+      try {
+        await api('/api/signoff/conditions/met', { method: 'POST', body: JSON.stringify({ condition_id: b.dataset.met, met_note: note.trim() }) });
+        route();
+      } catch (err) {
+        alert(err.message);
+        b.disabled = false;
+      }
+    }));
   }
 
   // ---------- risk appetite (E-23 1.2, 2.2) ----------
@@ -715,7 +742,7 @@
   async function signoff(state) {
     loading('Loading the sign-off queue');
     const d = await api('/api/signoff/queue' + (state ? `?state=${encodeURIComponent(state)}` : ''));
-    const states = ['review_due', 'pending', 'rejected', 'conditional', 'approved', 'decommissioned'];
+    const states = ['review_due', 'stale', 'pending', 'rejected', 'conditional', 'approved', 'decommissioned'];
     const chips = [`<button class="chip${state ? '' : ' on'}" data-state="">All</button>`]
       .concat(states.map((s) => `<button class="chip${state === s ? ' on' : ''}" data-state="${s}">${esc(s.replace('_', ' '))} (${esc(d.counts[s] || 0)})</button>`)).join('');
     app.innerHTML = `
@@ -735,7 +762,7 @@
         { label: 'Next review', key: 'next_review_date' },
         { label: 'Trigger', render: (r) => (r.review_trigger ? pill(String(r.review_trigger).replace('_', ' '), 'high') : dash) },
         { label: 'Rating', render: (r) => pill(r.rating_status, r.rating_status === 'confirmed' ? 'ok' : 'warn') },
-        { label: 'Conditions', render: (r) => list(r.conditions) },
+        { label: 'Conditions', render: (r) => `${list(r.conditions)}${r.open_conditions_overdue ? ' ' + pill(`${r.open_conditions_overdue} overdue`, 'high') : ''}` },
       ], d.items, { onRow: true, empty: 'No models in this state.' })}`;
     bindRows(app, d.items, (r) => { location.hash = modelHref(r.model_key); });
     app.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {

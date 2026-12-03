@@ -16,23 +16,27 @@ proposed rules that you switch on once decisions are being recorded.
 
 | Term | Meaning |
 |---|---|
-| Model owner, model reviewer, model approver | The E-23 model stakeholder roles (`role` = `owner`, `reviewer` or `approver`) |
+| Model owner, model reviewer, model approver | The E-23 model stakeholder roles. Decisions are recorded as `role` = `reviewer` or `approver`; the owner is the model's `owner` and records no decision |
+| Security, committee | Two more deciding roles: `security` attests a served version (OSFI B-13, E-21); `committee` records appetite remediation plans and approved board packs |
 | `approve` | The model is suitable for its intended use as submitted |
 | `condition` | Approved with conditions or compensating mitigants (E-23: approved "despite identified weaknesses or limitations") |
 | `reject` | Not approved for use |
-| Evidence pack | The model's harvested evidence, findings and decision history at the time of the decision. The app's Model page prints it |
+| Evidence pack | The model's harvested evidence, findings and decision history at the time of the decision. The app's Model page prints it. A system that builds a canonical pack publishes its hash to `evidence_packs` |
+| Evidence hash | sha256 of the canonical evidence pack (64 hex characters): a changed input gives a different hash |
 
 ## Data contract
 
-`signoff_decisions` holds one row per decision. The setup job creates the table; the sign-off
+The tables follow the **sign-off data contract v0.1** shared with the FINS review app
+(`fins-ai-risk-signoff`), so both write the same decisions; [alignment and differences](#sign-off-data-contract-v01)
+are at the end of this page. `signoff_decisions` holds one row per decision. The setup job creates the table; the sign-off
 workflow writes to it. The harvester never writes to it, and pruning never purges it.
 
 | Column | Meaning |
 |---|---|
 | `decision_id` | Unique id of the decision |
 | `model_key`, `model_version` | The model and the version decided on |
-| `role` | `owner`, `reviewer` or `approver` |
-| `decision` | `approve`, `condition` or `reject` |
+| `role` | `reviewer` or `approver` for a model; `security` for the attestation; `committee` for remediation plans and board packs |
+| `decision` | `approve`, `condition` or `reject`; also `exempt` (approver, negligible-risk exemption) and `remediate` (committee) |
 | `decided_by`, `decided_at` | Who recorded the decision, and when |
 | `rationale` | Why |
 | `conditions` | Conditions of use or compensating mitigants (for `condition`) |
@@ -45,6 +49,20 @@ workflow writes to it. The harvester never writes to it, and pruning never purge
 | `residual_risk` | `low`, `medium` or `high`: the residual risk assessment the approval affirms (E-23 3.4) |
 | `justification` | Why the model may be used with known limitations, when there are no compensating mitigants |
 | `data_fingerprint` | Hash of the lineage data tables' schemas when the decision was made (set by the app from the inventory) |
+| `evidence_hash`, `evidence_format` | The version's current hash in `evidence_packs` when the decision was made, and the pack format (for example `rs.evidence.pack/1`). Null when no pack has been published |
+| `submitted_by` | Who requested the review that the decision answers (optional); they cannot decide |
+| `identity_source` | How `decided_by` was established; the app writes `current_user` |
+| `source_system` | Which system wrote the row: `mrm_app` for this app, for example `rs_review` for the review app |
+
+`signoff_conditions` holds one row per condition of an approver's `condition` decision:
+`condition_id`, `decision_id`, `description`, `owner` (accountable), `due_date`, and `met_at`,
+`met_by`, `met_note`, set once when someone marks it met. A condition is overdue when it is unmet
+after its due date. The `conditions` array on the decision keeps the descriptions for readers that
+do not join.
+
+`evidence_packs` holds the current pack per model version (`model_key`, `model_version`,
+`evidence_hash`, `evidence_format`, `pack_json` or `evidence_pack_uri`, `built_at`), replaced on
+each build by the system that builds packs. The accelerator reads it; it does not build packs.
 
 The `signoff_status` view has one row per inventory model. It takes the latest **approver**
 decision for the harvested version and derives `signoff_state`:
@@ -55,10 +73,18 @@ decision for the harvested version and derives `signoff_state`:
 | `approved` | Latest decision is `approve` |
 | `conditional` | Latest decision is `condition` |
 | `rejected` | Latest decision is `reject` |
-| `review_due` | The decision's `next_review_date` has passed |
+| `stale` | Latest decision is `approve` or `condition`, and its `evidence_hash` differs from the version's current hash in `evidence_packs` (both known) |
+| `review_due` | A review trigger fired after approval (`review_trigger`: `overdue`, `breach`, `data_changed`, `rating_changed`) |
+| `decommissioned` | The model is tagged `mrm_status=decommissioned` |
 
 The view also shows the latest reviewer decision, so that the queue can show models that a
-reviewer has passed but an approver has not yet decided on.
+reviewer has passed but an approver has not yet decided on, and `open_conditions_overdue`, the
+number of the approval's unmet conditions past their due date.
+
+**Deployment rule.** Gate deployment on `is_approved(model_key, version)`: true only when the
+state is `approved` or `conditional`, so a stale, overdue, breached, changed or decommissioned
+approval fails it. It reads `signoff_decisions` through the view, never a tag, because a tag can
+be set by anyone with the grant.
 
 ## Flow
 
@@ -95,7 +121,15 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   does not.
 - **Complete decisions.** Every decision needs a rationale. `condition` needs a compensating
   mitigant (`conditions`) or a `justification` for using the model with known limitations (E-23
-  3.4). An approver's approval needs the approved uses, a next review date (Appendix 1) and the
+  3.4). An approver's conditions each need an accountable owner and a due date (`condition_owner`
+  and `condition_due_date` on the form, or `{description, owner, due_date}` per condition), and are
+  written to `signoff_conditions`.
+- **Bound to evidence.** The app reads the version's current hash from `evidence_packs` at
+  decision time and stores it with the decision. If the request carries the hash the decider was
+  shown and the pack has changed since, the app answers `409`.
+- **Conditions tracked.** **Mark met** on the Model page, or `POST /api/signoff/conditions/met`
+  with a note, marks a condition met once, as the user. The condition's owner, the model owner and
+  the model developer cannot mark it met. An approver's approval needs the approved uses, a next review date (Appendix 1) and the
   residual risk (`low`, `medium`, `high`), because E-23 says approval affirms "the assigned model
   risk rating and residual risk assessment". The affirmed risk rating defaults to the risk tier.
 - **Risk-based authority (E-23 2.3).** The pack's `tier_policy` sets, per risk tier, the longest
@@ -123,8 +157,8 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   own model, and `tier_policy` tier `negligible` can name the approver group.
 - **Current version only.** The request names the harvested version it decides on. If the
   registry has moved on, the app answers `409` and asks the user to reload.
-- **Append only.** The app only inserts. It never updates or deletes a decision; correct one by
-  adding another.
+- **Append only.** The app only inserts decisions. It never updates or deletes one; correct one by
+  adding another. The single update is the contract's: marking a condition met, once.
 - **Evidence captured.** `findings_snapshot` (the open findings at decision time) and
   `rule_pack_version` are stored with each decision, so it can be replayed against the evidence
   the approver saw.
@@ -137,4 +171,33 @@ data contract and the properties above.
 -- Who can record decisions (run once, as the schema owner)
 GRANT MODIFY ON TABLE <catalog>.mrm_registry.signoff_decisions TO `mrm-reviewers`;
 GRANT MODIFY ON TABLE <catalog>.mrm_registry.signoff_decisions TO `mrm-approvers`;
+GRANT MODIFY ON TABLE <catalog>.mrm_registry.signoff_conditions TO `mrm-approvers`;
 ```
+
+## Sign-off data contract v0.1
+
+The FINS review app (`fins-ai-risk-signoff`) and this accelerator share one contract (draft 0.1,
+2026-12-03) for sign-off decisions in Unity Catalog. The accelerator implements it as follows.
+
+**Aligned:** the existing `signoff_decisions` columns and names; the five new columns
+(`evidence_hash`, `evidence_format`, `submitted_by`, `identity_source`, `source_system`);
+`signoff_conditions` and `evidence_packs`; the `stale` state and `open_conditions_overdue` in
+`signoff_status`; the writer rules (rationale required, separation of duties including
+`submitted_by`, complete conditions with an owner and due date, bound to the evidence read at
+decision time, current version only, append only); and `model_version` as STRING.
+
+**Differences, kept because E-23 needs them or the accelerator's design rules do:**
+
+| Contract v0.1 | Accelerator | Why |
+|---|---|---|
+| Roles `owner`, `reviewer`, `approver`; decisions `approve`, `condition`, `reject` | Also writes `security` and `committee` rows, and `exempt` and `remediate` decisions; remediation and board-pack rows use `appetite:<id>` / `board_report:<period>` keys with no version | B-13 / E-21 attestation (3.5), negligible-risk exemptions (2.2), appetite remediation (1.2) and board reporting (1.1). Readers of the contract filter `role IN ('reviewer', 'approver')` |
+| Reviewer step optional | An approval needs a reviewer recommendation of `approve` or `condition` for the version, by a different person | E-23 3.4 independent review. Enforced by the writer, not the view: a decision written by another system is shown as recorded |
+| `condition` has at least one condition row | `condition` with a `justification` and no conditions is accepted | E-23 3.4 allows approval with known limitations on a stakeholder justification. When conditions are given, each has an owner and a due date |
+| Separation of duties: not the owner or `submitted_by`; approver not the reviewer | Also not the model developer; tier-policy group membership; appetite block; security attestation per tier; no approval of a decommissioned model | E-23 3.4 independence, 2.3 intensity, 1.2 appetite, 3.5, 3.6 |
+| An approval's other fields optional | Approved uses, next review date and residual risk required | E-23 Appendix 1 and 3.4 ("affirms … residual risk assessment") |
+| Deployment rule: latest approver decision approves and its hash matches | `is_approved()`: also false on a review trigger (overdue, breach, data change, rating change) or decommission | E-23 3.4 review triggers. Stricter, and includes the contract's rule |
+| Writer sets `mrm_signoff_state`, `mrm_signoff_decision_id`, `mrm_signoff_evidence_hash` tags on the model version | Not written | The accelerator never changes the assets it governs, and the contract's own rule reads the table, not the tag. A deployment job can set them from `signoff_status` if a site wants them |
+| `identity_source` `current_user` or `app_proxy_header` | Always `current_user` | `decided_by` must be the warehouse's `current_user()` for separation of duties to hold; a header can be asserted by any writer with the grant |
+| `evidence_hash` null only for pre-contract decisions | Null when no pack has been published for the version; `stale` needs both hashes | The accelerator does not build packs. `data_fingerprint` and `findings_snapshot` still bind every decision to its data and findings |
+| Marking a condition met: who may is open | Not the condition's owner, the model owner or the developer | Independent verification of a mitigant |
+| One schema per deployment, same table names | Both writers use the accelerator's registry schema (`registry_schema`, default `mrm_registry`) | `signoff_status` reads the tables from that schema |

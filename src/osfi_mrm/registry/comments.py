@@ -38,10 +38,18 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         (f"COMMENT ON TABLE {r}.rule_candidates IS 'Rules proposed by the guideline agent from"
         " a regulation section, with validation errors and dry-run hits; a person accepts or"
         " rejects each one before it enters a rule pack.'"),
-        (f"COMMENT ON TABLE {r}.signoff_decisions IS 'Model sign-off decisions (E-23 3.4): one"
-        " row per decision by a model owner, reviewer or approver; decision approve, condition"
-        " or reject. Written by the sign-off workflow (the app, as the signed-in user); append"
-        " only.'"),
+        (f"COMMENT ON TABLE {r}.signoff_decisions IS 'Model sign-off decisions (E-23 3.4), sign-off"
+        " data contract v0.1: one row per decision; role reviewer, approver, security or"
+        " committee; decision approve, condition or reject (plus exempt and remediate)."
+        " evidence_hash binds a decision to the evidence pack it covered; source_system names the"
+        " writer. Written as the signed-in user; append only.'"),
+        (f"COMMENT ON TABLE {r}.signoff_conditions IS 'Conditions of an approver condition"
+        " decision (sign-off data contract v0.1): one row per condition with an accountable owner"
+        " and a due date; marked met once (met_at, met_by, met_note). Overdue when unmet after"
+        " due_date.'"),
+        (f"COMMENT ON TABLE {r}.evidence_packs IS 'Current evidence pack per model version (sign-off"
+        " data contract v0.1): evidence_hash is sha256 of the canonical pack. A changed hash after"
+        " an approval makes it stale in signoff_status.'"),
         (f"COMMENT ON TABLE {r}.retired_models IS 'Decommission record (E-23 3.6): the last"
         " inventory row, version history and declared dependencies of each model that left"
         " scope, archived before it was purged. Append only; never purged.'"),
@@ -55,7 +63,7 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         (f"COMMENT ON TABLE {r}.prevalidation_latest IS 'Findings of the latest successful"
         " pre-validation run per model, version and guideline.'"),
         (f"COMMENT ON TABLE {r}.signoff_status IS 'Sign-off state per model and version:"
-        " pending, approved, conditional, rejected or review_due, from the latest approver"
+        " pending, approved, conditional, rejected, stale or review_due, from the latest approver"
         " decision.'"),
         (f"ALTER TABLE {r}.gap_findings ALTER COLUMN severity COMMENT 'Gap severity: info"
         " (advisory) < warn (attention needed) < high (must remediate).'"),

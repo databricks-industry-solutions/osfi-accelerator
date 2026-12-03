@@ -125,6 +125,10 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
 
     ``rating_status`` is ``provisional`` (no approval yet), ``confirmed`` (the approver affirmed
     the current tier), or ``changed`` (2.1/2.2: the tier moved after approval).
+
+    Sign-off data contract v0.1 (docs/signoff.md): ``stale`` when the approval's
+    ``evidence_hash`` differs from the version's current hash in ``evidence_packs`` (both known),
+    and ``open_conditions_overdue`` counts the approval's unmet ``signoff_conditions`` past due.
     """
     r = f"{catalog}.{registry_schema}"
     approved = "a.decision IN ('approve', 'condition')"
@@ -146,6 +150,13 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
         "    a.next_review_date,\n"
         "    a.conditions,\n"
         "    a.risk_rating AS confirmed_rating,\n"
+        "    a.evidence_hash,\n"
+        "    p.evidence_hash AS current_evidence_hash,\n"
+        f"    coalesce({approved} AND a.evidence_hash IS NOT NULL AND p.evidence_hash IS NOT NULL\n"
+        "             AND a.evidence_hash <> p.evidence_hash, false) AS stale,\n"
+        "    (SELECT count(*) FROM "
+        f"{r}.signoff_conditions c WHERE c.decision_id = a.decision_id\n"
+        "        AND c.met_at IS NULL AND c.due_date < current_date()) AS open_conditions_overdue,\n"
         "    v.decision AS reviewer_decision,\n"
         "    v.decided_at AS reviewer_decided_at,\n"
         "    b.model_key IS NOT NULL AS breached,\n"
@@ -168,6 +179,8 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
         "LEFT JOIN (SELECT DISTINCT model_key FROM "
         f"{r}.gap_findings WHERE rule_id = 'e23.monitoring.breach') b\n"
         "    ON b.model_key = i.model_key\n"
+        f"LEFT JOIN {r}.evidence_packs p ON p.model_key = i.model_key\n"
+        "    AND p.model_version <=> i.model_version\n"
         ")\n"
         "SELECT\n"
         "    model_key, model_version,\n"
@@ -175,13 +188,14 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
         "        WHEN status = 'decommissioned' THEN 'decommissioned'\n"
         "        WHEN decision IS NULL THEN 'pending'\n"
         "        WHEN decision = 'reject' THEN 'rejected'\n"
+        "        WHEN stale THEN 'stale'\n"
         "        WHEN review_trigger IS NOT NULL THEN 'review_due'\n"
         "        WHEN decision = 'condition' THEN 'conditional'\n"
         "        ELSE 'approved'\n"
         "    END AS signoff_state,\n"
         "    decision, decided_by, decided_at, next_review_date, conditions,\n"
         "    reviewer_decision, reviewer_decided_at, breached, review_trigger,\n"
-        "    confirmed_rating,\n"
+        "    confirmed_rating, evidence_hash, current_evidence_hash, open_conditions_overdue,\n"
         "    CASE WHEN confirmed_rating IS NULL THEN 'provisional'\n"
         "         WHEN lower(confirmed_rating) <=> lower(risk_tier) THEN 'confirmed'\n"
         "         ELSE 'changed' END AS rating_status\n"
