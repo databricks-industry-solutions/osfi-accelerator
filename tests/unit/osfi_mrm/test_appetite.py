@@ -85,3 +85,17 @@ def test_emails_and_alert_spec():
     assert "cat.reg.appetite_status" in a.query_text and "status = 'breach'" in a.query_text
     assert a.evaluation.notification.subscriptions[0].user_email == "no-reply@databricks.com"
     assert a.display_name.endswith("(cat.reg)")
+
+
+def test_count_conditions_are_rejected_in_limits():
+    raw = {"id": "x1x", "title": "t", "statement_ref": "1", "measure": "count", "operator": "lte",
+           "threshold": 0, "match": {"count": "signoffs", "op": "gte", "value": 1}}
+    with pytest.raises(L.AppetiteError, match="count"):
+        L.parse_limit(raw)
+
+
+def test_model_facts_approval_comes_from_the_decision():
+    from osfi_mrm.registry.ops import model_facts_view_ddl
+
+    ddl = model_facts_view_ddl("c", "r")
+    assert "s.decision IN ('approve', 'condition')" in ddl and "s.decision = 'condition'" in ddl

@@ -1,4 +1,4 @@
-"""UC functions the MRM assistant agent calls as tools."""
+"""Read-only UC functions: callable from SQL, Genie, deployment jobs and the managed MCP server."""
 
 from __future__ import annotations
 

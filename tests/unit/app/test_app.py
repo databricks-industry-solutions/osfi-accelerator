@@ -347,11 +347,12 @@ def test_overview_tolerates_missing_retired_table():
 
 
 def test_tier_policy_for_matches_the_models_tier():
-    from mrm_app.services import tier_policy_for
+    from mrm_app.signoff import details_of, tier_policy_for
 
     pol = [{"tier": "tier_1", "review_interval_days": 365}, {"tier": "tier_2"}]
-    assert tier_policy_for(pol, {"details": '{"risk_tier":"TIER_1"}'})["review_interval_days"] == 365
-    assert tier_policy_for(pol, {"details": "{}"}) is None
+    tier = details_of({"details": '{"risk_tier":"TIER_1"}'}).get("risk_tier")
+    assert tier_policy_for(pol, tier)["review_interval_days"] == 365
+    assert tier_policy_for(pol, details_of({"details": "{}"}).get("risk_tier")) is None
 
 
 def test_guideline_locate_binds_the_phrase():

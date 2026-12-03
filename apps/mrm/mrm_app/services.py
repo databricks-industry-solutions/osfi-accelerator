@@ -7,6 +7,7 @@ import logging
 from mrm_agent.submission import decode_documentation
 
 from mrm_app import guidance, queries
+from mrm_app.signoff import details_of, tier_policy_for
 from mrm_app.sql import StatementError
 
 logger = logging.getLogger("mrm_app")
@@ -95,7 +96,7 @@ class RegistryReader:
             "signoff_status": status,
             "signoff_available": signoff_available,
             "prevalidation": {"available": pv_available, "runs": runs, "findings": pv_findings},
-            "tier_policy": tier_policy_for(policies, inv[0]),
+            "tier_policy": tier_policy_for(policies, details_of(inv[0]).get("risk_tier")),
         }
 
     # --- rules -----------------------------------------------------------------------------
@@ -148,22 +149,6 @@ class RegistryReader:
         if state:
             rows = [r for r in rows if r.get("signoff_state") == state]
         return {"available": available, "counts": counts, "items": rows}
-
-
-def tier_policy_for(policies: list[dict], inventory: dict) -> dict | None:
-    """The tier_policy row for the model's risk tier (case-insensitive), or None."""
-    import json
-
-    details = inventory.get("details")
-    if isinstance(details, str):
-        try:
-            details = json.loads(details)
-        except ValueError:
-            details = None
-    tier = (details or {}).get("risk_tier") if isinstance(details, dict) else None
-    if not tier:
-        return None
-    return next((p for p in policies if str(p.get("tier", "")).lower() == str(tier).lower()), None)
 
 
 def _json_len(value) -> int:

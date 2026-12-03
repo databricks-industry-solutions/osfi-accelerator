@@ -663,7 +663,11 @@
         { label: 'Mode', render: (r) => pill(r.mode, r.mode === 'block' ? (r.blocking ? 'high' : 'warn') : 'ok') + (r.blocking ? '<div class="muted">blocking approvals</div>' : '') },
         { label: 'Trend', render: (r) => spark(r.trend) || dash },
         { label: 'Exceeded since', render: (r) => when(r.breached_since) },
-        { label: 'Remediation', render: (r) => (r.remediated_at ? `${esc(r.remediation_plan)}<div class="muted">${esc(r.remediated_by || '')} · due ${esc(r.remediation_due || '')}</div>` : (r.status === 'breach' ? `<button class="btn remediate" data-limit="${esc(r.limit_id)}">Record remediation</button>` : dash)) },
+        { label: 'Remediation', render: (r) => {
+          const plan = r.remediated_at ? `${esc(r.remediation_plan)}<div class="muted">${esc(r.remediated_by || '')} · due ${esc(r.remediation_due || '')}</div>` : '';
+          const button = r.status === 'breach' && (r.blocking || !r.remediated_at) ? `<button class="btn remediate" data-limit="${esc(r.limit_id)}">Record remediation</button>` : '';
+          return plan + button || dash;
+        } },
       ], d.limits, { empty: 'No limits measured yet.' })}`;
     app.querySelectorAll('button.remediate').forEach((b) => b.addEventListener('click', async () => {
       const plan = window.prompt('Remediation plan for this exceeded limit (what, who):');

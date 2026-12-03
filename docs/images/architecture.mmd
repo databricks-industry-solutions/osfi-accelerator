@@ -1,95 +1,29 @@
 flowchart LR
   subgraph SRC["Model assets (read-only)"]
-    direction TB
-    S1["Sample workloads<br/>credit PD, claims GLM,<br/>capital sim, UW agent"]
-    S2["Your models (BYO)<br/>UC models + MLflow experiments"]
-    S3["Serving endpoints +<br/>AI Gateway inference tables"]
-    S4["Data-quality monitors"]
-    S5["MLflow GenAI eval runs"]
+    A1["Unity Catalog models,<br/>tags, aliases"]
+    A2["MLflow runs,<br/>datasets, evaluations"]
+    A3["Model Serving +<br/>AI Gateway inference tables"]
+    A4["Lakehouse Monitoring,<br/>SQL alerts"]
   end
-
-  subgraph CFG["Discovery configuration"]
-    direction TB
-    C1["discovery_scopes variable<br/>+ harvest_scopes table"]
-    C2["mrm_* tags<br/>in_scope / exclude / monitored_tables"]
+  subgraph JOB["Refresh job"]
+    J1["Discover + harvest"]
+    J2["Rule pack<br/>osfi_e23.yaml"]
+    J3["Risk appetite<br/>limits"]
   end
-
-  subgraph CORPUS["Guideline corpus (optional)"]
-    direction TB
-    G0["guidelines/MANIFEST.md<br/>catalog: 20 guidelines,<br/>editions + status"]
-    G1["guidelines volume<br/>regulation PDFs"]
-    G2["mrm_load_guidelines<br/>ai_parse_document →<br/>elements + bbox + page images,<br/>sections, UC functions"]
-    G0 --> G2
-    G1 --> G2
-  end
-
-  subgraph AGENT["Agentic pre-validation (mrm_agent: app on demand + job; advisory)"]
-    direction TB
-    A1["Submission<br/>evidence + model_documentation"]
-    A2["Planner → domain specialists<br/>(parallel) → grounding → editor"]
-    A1 --> A2
-  end
-
-  subgraph RULES["Rule packs (Git)"]
-    direction TB
-    P1["packs/osfi_e23.yaml<br/>deterministic rules,<br/>E-23 principles 1.1–3.6"]
-    P2["mrm_propose_rules (optional)<br/>guideline section → LLM →<br/>validate + dry-run"]
-    P3["rule_candidates<br/>person accepts / rejects"]
-    P2 --> P3
-    P3 -. "promote via PR" .-> P1
-  end
-
-  subgraph REF["mrm_refresh job"]
-    direction TB
-    R1["Discover<br/>(registered wins dedupe)"]
-    R2["Harvest<br/>metadata, lineage, endpoints,<br/>monitors, evals"]
-    R3["Prune<br/>out-of-scope models"]
-    R4["Evaluate active rules<br/>per model"]
-    R1 --> R2 --> R3 --> R4
-  end
-
   subgraph REG["Registry schema (Unity Catalog)"]
-    direction TB
-    T1["model_inventory, model_documentation<br/>lineage_edges, monitoring_snapshots<br/>harvest_scopes"]
-    T2["gap_findings<br/>rule_catalog"]
-    T4["signoff_decisions<br/>(owner / reviewer / approver)"]
-    T5["prevalidation_runs<br/>prevalidation_findings"]
-    T3["mrm_scorecard, signoff_status,<br/>prevalidation_latest views + UC functions"]
-    T1 --> T3
-    T2 --> T3
-    T4 --> T3
-    T5 --> T3
+    R1["inventory, lineage,<br/>monitoring, documentation"]
+    R2["gap_findings,<br/>coverage_gaps, history"]
+    R3["signoff_decisions<br/>(append-only)"]
+    R4["signoff_status, model_facts,<br/>mrm_metrics, appetite_status"]
   end
-
-  subgraph OUT["Consumption (on behalf of the user)"]
-    direction TB
-    O1["MRM app<br/>Overview / Model (evidence pack,<br/>on-demand pre-validation, citations) /<br/>Coverage / Sign-off / Guidelines / Ask"]
-    O2["Genie space"]
-    O3["MRM assistant agent<br/>(optional)"]
-    O4["Genie Code skills<br/>scaffold docs / close gaps"]
+  subgraph USE["People, as themselves"]
+    U1["MRM app"]
+    U2["Genie space"]
+    U3["UC functions<br/>(SQL, jobs, MCP)"]
   end
-
-  SRC --> R1
-  CFG --> R1
-  R2 --> T1
-  P1 --> R4
-  T4 --> R4
-  R4 --> T2
-  T1 -. "dry-run" .-> P2
-  G2 --> P2
-  G2 --> A2
-  T1 --> A1
-  T2 --> A1
-  A2 --> T5
-  T3 --> O1
-  T3 --> O2
-  O2 -. embedded .-> O1
-  T3 --> O3
-  G2 --> O4
-
-  subgraph JOBS["Job lifecycle"]
-    direction LR
-    J1["install"] --> J2["setup"] --> J3["sample models"] --> J4["refresh"] --> J5["validate"]
-    J5 -.-> J6["load guidelines / pre-validate /<br/>propose rules / assistant (optional)"]
-    J6 -.-> J7["teardown"]
-  end
+  A1 & A2 & A3 & A4 --> J1 --> R1
+  R1 --> J2 --> R2
+  R1 & R2 & R3 --> R4
+  R4 --> J3 --> R4
+  R4 --> U1 & U2 & U3
+  U1 -- "approve · exempt · remediate" --> R3

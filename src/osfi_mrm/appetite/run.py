@@ -9,7 +9,7 @@ from osfi_mrm.config import Settings
 
 STATUS_COLUMNS = ("appetite", "appetite_version", "limit_id", "title", "statement_ref", "measure",
                   "operator", "threshold", "mode", "actual", "numerator", "denominator",
-                  "headroom", "status", "breached_since", "evaluated_at")
+                  "headroom", "status", "breached_since", "evaluated_at", "remediation_group")
 ALERT_PREFIX = "MRM risk appetite breach"
 
 
@@ -58,13 +58,24 @@ def parse_emails(raw: str | None) -> list[str]:
     return out
 
 
+def _find_alert(w, name: str):
+    return next((a for a in w.alerts_v2.list_alerts()
+                 if getattr(a, "display_name", None) == name
+                 and not str(getattr(a, "lifecycle_state", "")).upper().endswith("DELETED")),
+                None)
+
+
+def remove_alert(w, settings: Settings) -> None:
+    """No recipients configured: trash the breach alert, so it stops emailing old recipients."""
+    existing = _find_alert(w, f"{ALERT_PREFIX} ({settings.registry})")
+    if existing is not None:
+        w.alerts_v2.trash_alert(existing.id)
+
+
 def upsert_alert(w, settings: Settings, warehouse_id: str, emails: list[str]) -> str | None:
     """Create or update the breach alert (matched by display name). Returns its id."""
     spec = alert_spec(settings, warehouse_id, emails)
-    existing = next((a for a in w.alerts_v2.list_alerts()
-                     if getattr(a, "display_name", None) == spec.display_name
-                     and not str(getattr(a, "lifecycle_state", "")).upper().endswith("DELETED")),
-                    None)
+    existing = _find_alert(w, spec.display_name)
     if existing is None:
         return w.alerts_v2.create_alert(spec).id
     w.alerts_v2.update_alert(existing.id, spec,
@@ -87,6 +98,9 @@ def run_appetite(spark, w, settings: Settings, warehouse_id: str | None = None,
 
     from osfi_mrm.harvest.write import _ts
 
+    if not spark.catalog.tableExists(settings.table("model_facts")):
+        print("WARNING: model_facts is missing; re-run the setup job, then the refresh")
+        return {"limits": 0, "breached": 0, "alert_id": None}
     now = datetime.now(UTC).isoformat()
     facts = [r.asDict() for r in spark.table(settings.table("model_facts")).collect()]
     previous = {}
@@ -120,7 +134,9 @@ def run_appetite(spark, w, settings: Settings, warehouse_id: str | None = None,
             f"status, breached_since FROM {settings.table('appetite_status')}")
     alert_id = None
     recipients = parse_emails(emails)
-    if recipients and warehouse_id and w is not None:
+    if w is not None and recipients and warehouse_id:
         alert_id = upsert_alert(w, settings, warehouse_id, recipients)
+    elif w is not None and not recipients:
+        remove_alert(w, settings)
     return {"limits": len(status), "breached": sum(1 for r in status if r["status"] == "breach"),
             "alert_id": alert_id}

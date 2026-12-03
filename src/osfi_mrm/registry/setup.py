@@ -1,4 +1,4 @@
-"""Idempotent foundation: schemas, registry tables, view, assistant functions, comments, grants."""
+"""Idempotent foundation: schemas, registry tables, views, UC functions, comments, grants."""
 
 from __future__ import annotations
 

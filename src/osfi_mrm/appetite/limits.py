@@ -77,10 +77,19 @@ class Appetite:
     statement: str
     approved_on: str
     limits: tuple[Limit, ...]
+    remediation_group: str | None = None
 
 
 def _field_ok(name: str) -> bool:
     return name in FACT_FIELDS
+
+
+def _has_count(cond: Any) -> bool:
+    if isinstance(cond, dict):
+        return "count" in cond or any(_has_count(v) for v in cond.values())
+    if isinstance(cond, list):
+        return any(_has_count(c) for c in cond)
+    return False
 
 
 def parse_limit(raw: Any) -> Limit:
@@ -110,6 +119,8 @@ def parse_limit(raw: Any) -> Limit:
         raise AppetiteError(f"{w}: mode must be one of {MODES}")
     for key in ("scope", "match"):
         if raw.get(key) is not None:
+            if _has_count(raw[key]):
+                raise AppetiteError(f"{w}.{key}: count conditions do not apply to model_facts")
             errs = dsl.validate(raw[key], f"{w}.{key}", field_ok=_field_ok)
             if errs:
                 raise AppetiteError("; ".join(errs))
@@ -131,8 +142,12 @@ def parse_appetite(doc: Any) -> Appetite:
     dupes = sorted({i for i in ids if ids.count(i) > 1})
     if dupes:
         raise AppetiteError(f"duplicate limit ids: {dupes}")
+    group = doc.get("remediation_group")
+    if group is not None and (not isinstance(group, str) or not group.strip()):
+        raise AppetiteError("remediation_group must be a group name or null")
     return Appetite(str(doc["appetite"]), str(doc["version"]), str(doc["title"]),
-                    str(doc.get("statement") or ""), str(doc.get("approved_on") or ""), limits)
+                    str(doc.get("statement") or ""), str(doc.get("approved_on") or ""), limits,
+                    group)
 
 
 def load_appetite(path: str | Path) -> Appetite:
@@ -193,6 +208,7 @@ def evaluate(appetites: tuple[Appetite, ...], facts: list[dict], previous: dict[
                 "actual": m["actual"], "numerator": m["numerator"],
                 "denominator": m["denominator"], "headroom": m["headroom"],
                 "status": m["status"], "breached_since": since, "evaluated_at": evaluated_at,
+                "remediation_group": a.remediation_group,
             })
             matched = set(m["match_keys"])
             scope += [{"limit_id": lim.id, "model_key": k, "matches": k in matched}

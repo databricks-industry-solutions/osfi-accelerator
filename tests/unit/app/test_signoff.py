@@ -278,3 +278,27 @@ def test_remediation_is_recorded_only_for_a_breached_limit():
     assert r.status_code == 404 and not ins
     r, ins = _remediate([{"status": "breach"}], {"limit_id": "x", "plan": "p", "due_date": "2020-01-01"})
     assert r.status_code == 400 and not ins
+
+
+def test_block_applies_to_approvers_only():
+    resp = responses(me="reviewer-one")
+    resp["APPETITE_BLOCKS"] = [{"limit_id": "x", "title": "t", "statement_ref": "4.1"}]
+    r, _ = post(body(), resp)  # a reviewer recommendation is not blocked
+    assert r.status_code == 201
+
+
+def test_remediation_needs_the_group_and_a_user():
+    row = {"limit_id": "tier1_high_residual", "status": "breach", "remediation_group": "brc"}
+    resp = {"APPETITE_LIMIT": [row], "WHOAMI": [{"user": "cro-one"}],
+            "IS_GROUP_MEMBER": [{"member": False}], "INSERT_REMEDIATION": []}
+    ex = FakeExecutor(resp)
+    c = make_app(ex).test_client()
+    body_ = {"limit_id": "tier1_high_residual", "plan": "p", "due_date": "2027-06-30"}
+    r = c.post("/api/appetite/remediations", json=body_, headers=OBO)
+    assert r.status_code == 403 and "brc" in r.get_json()["message"]
+    resp["WHOAMI"] = [{}]
+    r = make_app(FakeExecutor(resp)).test_client().post("/api/appetite/remediations", json=body_,
+                                                         headers=OBO)
+    assert r.status_code == 403
+    r = c.post("/api/appetite/remediations", json={**body_, "due_date": "2020-01-01"}, headers=OBO)
+    assert "due_date" in r.get_json()["message"]

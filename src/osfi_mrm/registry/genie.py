@@ -205,8 +205,8 @@ def _appetite_examples(t: dict) -> list[tuple[str, str, set[str]]]:
 
 
 def _benchmarks(t: dict, model: str) -> list[tuple[str, list[str], str | None, set[str]]]:
-    """(question, answer SQL, evaluation note, tables). Ported from the MRM assistant's
-    evaluation set where it applies, plus space-specific questions."""
+    """(question, answer SQL, evaluation note, tables). Governance questions the
+    space must answer correctly."""
     return [
         ("Which models are missing monitoring?",
          [f"SELECT g.model_key FROM {t['gap_findings']} g WHERE g.dimension = 'monitoring'"],
