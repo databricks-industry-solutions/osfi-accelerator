@@ -102,6 +102,11 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   review interval and, optionally, the Unity Catalog groups whose members may review or approve.
   The next review date cannot be later than the interval allows, and membership is checked as the
   user with `is_account_group_member()`.
+- **Security attestation (OSFI B-13, E-21).** Role `security` records the pre-deployment
+  cybersecurity and operational-risk attestation for a served version (draft it with the
+  `mrm-security-assessment` skill). `tier_policy.security_attestation` sets, per tier, `off`,
+  `alert` (the `e23.deployment.security_attestation` rule flags a missing one) or `block` (an
+  approver cannot approve the served version until it exists).
 - **Decommissioned models** (`mrm_status=decommissioned`) can be rejected but not approved until
   they are reactivated.
 - **Versionless models** (a vendor model registered as metadata only) are decided on without a

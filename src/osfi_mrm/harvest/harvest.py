@@ -73,7 +73,8 @@ def _lifecycle(details: dict, *tag_dicts) -> None:
     """
     status = (tags.first("status", *tag_dicts) or "active").strip().lower()
     details["status"] = status if status in STATUSES else f"other:{status[:40]}"
-    for key in ("retain_until", "decommission_reason", "fallback"):
+    for key in ("retain_until", "decommission_reason", "decommissioned_on", "fallback",
+                "output_tables"):
         value = tags.first(key, *tag_dicts)
         if value:
             details[key] = value[:500]
@@ -286,6 +287,9 @@ def harvest_target(client, w, target: dict, harvested_at: str, *, spark=None,
                                 mlmodel=mlmodel, harvested_at=harvested_at)
     details = inventory["details"]
     _deployment(details, registry)
+    for key, value in ((serving or {}).get("security") or {}).items():
+        if value is not None:
+            details[key] = value
     fp = data_fingerprint(w, edges, schema_cache if schema_cache is not None else {})
     if fp:
         details["data_fingerprint"] = fp

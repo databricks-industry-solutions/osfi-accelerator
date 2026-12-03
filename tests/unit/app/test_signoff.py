@@ -320,3 +320,19 @@ def test_board_report_approval():
     assert r.status_code == 403
     r = c.post("/api/appetite/board-reports", json={**body_, "uri": "ftp://x"}, headers=OBO)
     assert r.status_code == 400
+
+
+def test_security_attestation_block_and_role():
+    inv = [{**INV[0], "endpoint_name": "ep"}]
+    pol = [{"tier": "tier_1", "review_interval_days": 365, "security_attestation": "block"}]
+    resp = responses(me="approver-one", history=[REVIEW], inv=inv)
+    resp["TIER_POLICY"] = pol
+    r, ex = post(approval(), resp)
+    assert r.status_code == 409 and "security attestation" in r.get_json()["message"]
+    sec = {"role": "security", "model_version": "3", "decision": "approve", "decided_by": "sec-one"}
+    resp = responses(me="approver-one", history=[sec, REVIEW], inv=inv)
+    resp["TIER_POLICY"] = pol
+    r, ex = post(approval(), resp)
+    assert r.status_code == 201, r.get_json()
+    r, ex = post(body(role="security"), responses(me="sec-one", inv=inv))
+    assert r.status_code == 201 and inserted(ex)["role"] == "security"

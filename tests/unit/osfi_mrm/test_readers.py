@@ -80,7 +80,9 @@ def test_read_serving_falls_back_to_pending_config():
     assert readers.read_serving(NS(serving_endpoints=eps), "new") == {
         "name": "new", "ready": "EndpointStateReady.NOT_READY", "entity_name": "c.s.pd",
         "entity_version": "3", "inference_table": "c.s.pd_payload", "enabled": True,
-        "deployed_at": None}
+        "deployed_at": None,
+        "security": {"guardrails": False, "pii_guardrail": False, "rate_limited": False,
+                     "inference_logging": True, "broad_access": None, "external_provider": None}}
 
 
 def test_read_serving_prefers_live_config_over_pending():
@@ -203,3 +205,17 @@ def test_appendix1_fields_prefer_tags_and_never_guess_origin():
     d = {}
     _appendix1(d, None, None, None, {"mrm_model_origin": "partner"}, {"mrm_developer": "team-a"})
     assert d == {"developer": "team-a", "origin": "other:partner"}
+
+
+
+def test_security_evidence_reads_guardrails_access_and_provider():
+    from types import SimpleNamespace as N
+
+    gw = N(guardrails=N(input=N(safety=True, pii=N(behavior="BLOCK"), invalid_keywords=None,
+                                 valid_topics=None), output=None),
+           rate_limits=[N(calls=10)], inference_table_config=None)
+    acl = N(access_control_list=[N(group_name="users", user_name=None)])
+    w = N(serving_endpoints=N(get_permissions=lambda i: acl))
+    out = readers._security(w, N(id="e1"), gw, N(external_model=N(provider="openai")), False)
+    assert out == {"guardrails": True, "pii_guardrail": True, "rate_limited": True,
+                   "inference_logging": False, "broad_access": True, "external_provider": "openai"}

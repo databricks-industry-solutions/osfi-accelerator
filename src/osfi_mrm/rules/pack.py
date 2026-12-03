@@ -72,6 +72,7 @@ class TierPolicy:
     reviewer_group: str | None = None
     description: str = ""
     required_documentation: tuple[str, ...] = ()
+    security_attestation: str = "off"
 
 
 @dataclass(frozen=True)
@@ -216,7 +217,8 @@ def parse_tier_policy(raw: Any) -> tuple[TierPolicy, ...]:
         w = f"tier_policy[{i}]"
         if not isinstance(t, dict) or set(t) - {"tier", "review_interval_days", "approver_group",
                                                 "reviewer_group", "description",
-                                                "required_documentation"}:
+                                                "required_documentation",
+                                                "security_attestation"}:
             raise PackError(f"{w}: must be a mapping of tier, review_interval_days, "
                             "approver_group, reviewer_group, description, required_documentation")
         docs = t.get("required_documentation") or []
@@ -232,8 +234,11 @@ def parse_tier_policy(raw: Any) -> tuple[TierPolicy, ...]:
             if t.get(g) is not None and (not isinstance(t[g], str) or not _GROUP.fullmatch(t[g])):
                 raise PackError(f"{w}: {g} must be a group name or null")
         seen.add(tier)
+        sec = t.get("security_attestation", "off")
+        if sec not in ("off", "alert", "block"):
+            raise PackError(f"{w}: security_attestation must be off, alert or block")
         out.append(TierPolicy(tier, days, t.get("approver_group"), t.get("reviewer_group"),
-                              str(t.get("description") or ""), tuple(docs)))
+                              str(t.get("description") or ""), tuple(docs), sec))
     return tuple(out)
 
 
@@ -243,7 +248,8 @@ def tier_policy_rows(packs: tuple[RulePack, ...] | None = None) -> list[dict]:
              "tier": t.tier, "review_interval_days": t.review_interval_days,
              "approver_group": t.approver_group, "reviewer_group": t.reviewer_group,
              "description": t.description or None,
-             "required_documentation": list(t.required_documentation)}
+             "required_documentation": list(t.required_documentation),
+             "security_attestation": t.security_attestation}
             for p in (packs or default_packs()) for t in p.tier_policy]
 
 

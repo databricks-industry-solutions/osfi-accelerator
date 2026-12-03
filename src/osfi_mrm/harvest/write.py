@@ -344,7 +344,8 @@ def write_tier_policy(spark, catalog: str, registry_schema: str, rows: list[dict
     )
 
     names = ("pack", "pack_version", "guideline", "tier", "review_interval_days",
-             "approver_group", "reviewer_group", "description", "required_documentation")
+             "approver_group", "reviewer_group", "description", "required_documentation",
+             "security_attestation")
     types = {"review_interval_days": IntegerType(), "required_documentation": ArrayType(StringType())}
     schema = StructType(
         [StructField(n, types.get(n, StringType()), True) for n in names]

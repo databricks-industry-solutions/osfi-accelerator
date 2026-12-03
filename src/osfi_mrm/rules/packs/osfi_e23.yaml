@@ -18,6 +18,9 @@ title: OSFI Guideline E-23 — Model Risk Management (effective 2027-05-01)
 # lets any approver decide (separation of duties still applies). The sign-off write path enforces
 # these: the next review date can be no later than review_interval_days ahead, and the approver
 # must be a member of approver_group (checked natively with is_account_group_member()).
+# security_attestation (off, alert or block, like a serverless budget policy): block refuses an
+# approval of a served model until a security attestation exists for the version (OSFI B-13, E-21);
+# alert lets it through and the e23.deployment.security_attestation rule flags it.
 # required_documentation (E-23 2.3 "documentation requirements"; 3.3) lists what the model's
 # harvested documentation must contain for its tier; missing elements are a finding.
 tier_policy:
@@ -25,6 +28,7 @@ tier_policy:
     review_interval_days: 365
     approver_group: null
     reviewer_group: null
+    security_attestation: alert
     description: High inherent risk. Annual review; approval typically by the model risk committee.
     required_documentation: [model_description, version_description, notebook, params, metrics, signature, data_dependencies]
   - tier: tier_2
@@ -258,6 +262,84 @@ rules:
       - severity: high
         message: The deployment job for this version failed.
         detail: The production version did not pass its controlled deployment (evaluation, approval or deploy task).
+
+  # --- Pre-deployment security and operational risk (3.5; OSFI B-13, E-21). Native evidence from
+  # the serving endpoint and AI Gateway; the attestation itself is a person's decision.
+  - id: e23.deployment.inference_logging
+    title: Served model logs its requests and responses
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deployment with quality and change control processes
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: details.inference_logging, op: eq, value: false}
+    outcomes:
+      - when: {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        severity: warn
+        message: A high-risk served model does not log its requests (AI Gateway inference table off).
+        detail: Enable the AI Gateway inference table on the endpoint.
+      - severity: info
+        message: The served model does not log its requests (AI Gateway inference table off).
+        detail: Enable the AI Gateway inference table on the endpoint.
+
+  - id: e23.deployment.guardrails
+    title: Served GenAI model has AI Gateway guardrails
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deployment with quality and change control processes
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: details.guardrails, op: eq, value: false}
+        - any:
+            - {field: model_type, op: eq, value: agent}
+            - {field: details.external_provider, op: not_null}
+    outcomes:
+      - when: {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        severity: warn
+        message: A high-risk served GenAI model has no AI Gateway guardrails.
+        detail: Turn on safety and PII guardrails for inputs and outputs, or record why not.
+      - severity: info
+        message: A served GenAI model has no AI Gateway guardrails.
+        detail: Turn on safety and PII guardrails for inputs and outputs, or record why not.
+
+  - id: e23.deployment.broad_access
+    title: Served model is not queryable by every user
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deployment with quality and change control processes
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: details.broad_access, op: eq, value: true}
+    outcomes:
+      - severity: warn
+        message: All workspace or account users can query this endpoint.
+        detail: Grant CAN_QUERY to the groups that use the model instead.
+
+  - id: e23.deployment.security_attestation
+    title: High-risk served version has a security attestation
+    dimension: champion_alias
+    requirement: "3.5"
+    requirement_title: Deployment with quality and change control processes
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        - {field: details.inference_logging, op: not_null}
+        - count: signoffs
+          where:
+            all:
+              - {field: role, op: eq, value: security}
+              - {field: decision, op: in, value: [approve, condition]}
+              - {field: model_version, op: eq, value_field: model_version}
+          op: eq
+          value: 0
+    outcomes:
+      - severity: warn
+        message: No security attestation for this high-risk served version (OSFI B-13, E-21).
+        detail: The security officer records a decision with role security on the model's page.
 
   # --- Sign-off (proposed): evaluated only once the sign-off workflow records decisions. -------
   # Promote to `active` when signoff_decisions is populated; until then every served model would

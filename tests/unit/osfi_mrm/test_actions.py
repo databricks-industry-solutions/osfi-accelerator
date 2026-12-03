@@ -58,7 +58,10 @@ def test_decommission_sets_native_tags_and_keeps_the_model():
     c = _Client()
     out = actions.decommission_model("a.b.c", "Replaced by v2", retain_until="2028-12-31",
                                      client=c)
+    import datetime as dt
+
     assert out == {"mrm_status": "decommissioned", "mrm_decommission_reason": "Replaced by v2",
+                   "mrm_decommissioned_on": dt.datetime.now(dt.UTC).date().isoformat(),
                    "mrm_retain_until": "2028-12-31"}
     assert [k for _, _, k, _ in c.calls] == list(out)
     assert all(kind == "tag" for kind, *_ in c.calls)  # no delete, no alias removal

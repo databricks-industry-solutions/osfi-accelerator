@@ -84,7 +84,8 @@ def decommission_model(name: str, reason: str, *, retain_until: str | None = Non
         raise ValueError("reason is required (E-23 3.6 lists performance, business or regulatory change, obsolescence)")
     _check_date(retain_until, "retain_until")
     c = _client(client)
-    tags = {"mrm_status": "decommissioned", "mrm_decommission_reason": reason.strip()[:500]}
+    tags = {"mrm_status": "decommissioned", "mrm_decommission_reason": reason.strip()[:500],
+            "mrm_decommissioned_on": dt.datetime.now(dt.UTC).date().isoformat()}
     if retain_until:
         tags["mrm_retain_until"] = retain_until
     for k, v in tags.items():

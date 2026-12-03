@@ -33,7 +33,7 @@ TABLES = (
     "rule_catalog", "signoff_status", "signoff_decisions", "prevalidation_latest",
     "prevalidation_runs", "model_documentation", "guideline_catalog", "harvest_scopes",
     "retired_models", "model_facts", "mrm_metrics", "appetite_status", "appetite_history",
-    "appetite_scope", "coverage_gaps", "scorecard_history",
+    "appetite_scope", "coverage_gaps", "scorecard_history", "model_consumers",
 )
 # Created by the optional load-guidelines job, not by setup: included only when it exists.
 OPTIONAL_TABLES = frozenset({"guideline_catalog", "coverage_gaps"})

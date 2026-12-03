@@ -251,6 +251,16 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     status STRING,
     breached_since TIMESTAMP
 ) USING DELTA""",
+        # Who uses each model (E-23 3.6, 1.1): rebuilt by the refresh job's model_consumers task.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.model_consumers (
+    model_key STRING,
+    consumer_type STRING,
+    consumer STRING,
+    via STRING,
+    events BIGINT,
+    last_seen TIMESTAMP,
+    checked_at TIMESTAMP
+) USING DELTA""",
         # Decommission record (E-23 3.6): a model's last inventory row, versions and lineage,
         # archived when it leaves scope. Append only; never purged.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.retired_models (
