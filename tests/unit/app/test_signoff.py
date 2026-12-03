@@ -148,7 +148,7 @@ def test_insert_is_append_only_sql():
     for verb in ("UPDATE ", "DELETE ", "MERGE "):
         assert verb not in sql
     for name, stmt in queries.ALL.items():
-        if name not in ("INSERT_SIGNOFF", "INSERT_EXEMPTION"):
+        if name not in ("INSERT_SIGNOFF", "INSERT_EXEMPTION", "INSERT_REMEDIATION"):
             assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
 
 
@@ -247,3 +247,34 @@ def test_exemption_rules():
     r, ins = _exempt(item=item, policy=[{"tier": "negligible", "approver_group": "mrm-committee"}],
                      member=False)
     assert r.status_code == 403 and "mrm-committee" in r.get_json()["message"] and not ins
+
+
+def test_breached_blocking_limit_refuses_approvals_in_scope():
+    resp = responses(me="approver-one", history=[REVIEW])
+    resp["APPETITE_BLOCKS"] = [{"limit_id": "tier1_high_residual", "title": "Tier 1 high residual",
+                                "statement_ref": "4.3"}]
+    r, ex = post(approval(), resp)
+    assert r.status_code == 409 and "4.3" in r.get_json()["message"] and inserted(ex) is None
+    r, ex = post(approval(decision="reject"), resp)  # a rejection is never blocked
+    assert r.status_code == 201
+
+
+def _remediate(limit_rows, payload=None):
+    resp = {"APPETITE_LIMIT": limit_rows, "WHOAMI": [{"user": "cro-one"}], "INSERT_REMEDIATION": []}
+    ex = FakeExecutor(resp)
+    c = make_app(ex).test_client()
+    body = payload or {"limit_id": "tier1_high_residual", "plan": "Re-validate two models by Q2.",
+                       "due_date": "2027-06-30"}
+    r = c.post("/api/appetite/remediations", json=body, headers=OBO)
+    return r, [p for n, p in ex.calls if n == "INSERT_REMEDIATION"]
+
+
+def test_remediation_is_recorded_only_for_a_breached_limit():
+    r, ins = _remediate([{"limit_id": "tier1_high_residual", "status": "breach"}])
+    assert r.status_code == 201 and ins[0]["due_date"] == "2027-06-30"
+    r, ins = _remediate([{"limit_id": "tier1_high_residual", "status": "within"}])
+    assert r.status_code == 409 and not ins
+    r, ins = _remediate([])
+    assert r.status_code == 404 and not ins
+    r, ins = _remediate([{"status": "breach"}], {"limit_id": "x", "plan": "p", "due_date": "2020-01-01"})
+    assert r.status_code == 400 and not ins

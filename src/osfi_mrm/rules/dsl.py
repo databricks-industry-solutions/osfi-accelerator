@@ -119,8 +119,13 @@ def evaluate(cond: dict, record: dict, now: _dt.datetime, item: dict | None = No
 
 
 def validate(cond: Any, where: str = "when", collection: str | None = None,
-             depth: int = 0) -> list[str]:
-    """Return a list of problems with *cond* (empty when it is valid)."""
+             depth: int = 0, field_ok=None) -> list[str]:
+    """Return a list of problems with *cond* (empty when it is valid).
+
+    *field_ok* checks top-level field names; the default is the model evidence vocabulary. Other
+    callers (risk appetite limits over ``model_facts``) pass their own.
+    """
+    field_ok = field_ok or evidence.record_field_ok
     if depth > MAX_DEPTH:
         return [f"{where}: nested deeper than {MAX_DEPTH}"]
     if not isinstance(cond, dict) or not cond:
@@ -133,12 +138,12 @@ def validate(cond: Any, where: str = "when", collection: str | None = None,
         if not isinstance(cond[key], list) or not cond[key]:
             return [f"{where}.{key}: must be a non-empty list"]
         for i, c in enumerate(cond[key]):
-            errs += validate(c, f"{where}.{key}[{i}]", collection, depth + 1)
+            errs += validate(c, f"{where}.{key}[{i}]", collection, depth + 1, field_ok)
         return errs
     if "not" in cond:
         if set(cond) != {"not"}:
             return [f"{where}: 'not' takes no sibling keys"]
-        return validate(cond["not"], f"{where}.not", collection, depth + 1)
+        return validate(cond["not"], f"{where}.not", collection, depth + 1, field_ok)
     if "count" in cond:
         if collection is not None:
             return [f"{where}: count cannot be nested inside another count"]
@@ -153,7 +158,7 @@ def validate(cond: Any, where: str = "when", collection: str | None = None,
         if not isinstance(cond.get("value"), int) or isinstance(cond.get("value"), bool):
             errs.append(f"{where}: count value must be an integer")
         if "where" in cond:
-            errs += validate(cond["where"], f"{where}.where", name, depth + 1)
+            errs += validate(cond["where"], f"{where}.where", name, depth + 1, field_ok)
         return errs
     if "field" not in cond:
         return [f"{where}: expected one of all/any/not/count/field"]
@@ -162,7 +167,7 @@ def validate(cond: Any, where: str = "when", collection: str | None = None,
         errs.append(f"{where}: unknown keys {sorted(extra)}")
     field, op = cond["field"], cond.get("op")
     ok = (evidence.item_field_ok(collection, field) if collection
-          else evidence.record_field_ok(field))
+          else field_ok(field))
     if not isinstance(field, str) or not ok:
         scope = f"collection {collection!r}" if collection else "the model"
         errs.append(f"{where}: unknown field {field!r} for {scope}")
@@ -172,7 +177,7 @@ def validate(cond: Any, where: str = "when", collection: str | None = None,
     elif op in BINARY:
         if ("value" in cond) == ("value_field" in cond):
             errs.append(f"{where}: op {op!r} needs exactly one of value / value_field")
-        if "value_field" in cond and not evidence.record_field_ok(cond["value_field"]):
+        if "value_field" in cond and not field_ok(cond["value_field"]):
             errs.append(f"{where}: unknown value_field {cond['value_field']!r}")
         if op in {"in", "not_in"} and "value" in cond and not isinstance(cond["value"], list):
             errs.append(f"{where}: op {op!r} needs a list value")

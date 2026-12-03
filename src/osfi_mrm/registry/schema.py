@@ -206,6 +206,50 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     max_severity STRING,
     signoff_state STRING
 ) USING DELTA""",
+        # Risk appetite (E-23 1.2, 2.2): current status per limit and the models in its scope,
+        # replaced by the refresh job's risk_appetite task.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.appetite_status (
+    appetite STRING,
+    appetite_version STRING,
+    limit_id STRING,
+    title STRING,
+    statement_ref STRING,
+    measure STRING,
+    operator STRING,
+    threshold DOUBLE,
+    mode STRING,
+    actual DOUBLE,
+    numerator BIGINT,
+    denominator BIGINT,
+    headroom DOUBLE,
+    status STRING,
+    breached_since TIMESTAMP,
+    evaluated_at TIMESTAMP
+) USING DELTA""",
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.appetite_scope (
+    limit_id STRING,
+    model_key STRING,
+    matches BOOLEAN
+) USING DELTA""",
+        # Risk appetite (E-23 1.2, 2.2): written by the refresh job's risk_appetite task.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.appetite_history (
+    snapshot_at TIMESTAMP,
+    appetite STRING,
+    appetite_version STRING,
+    limit_id STRING,
+    title STRING,
+    statement_ref STRING,
+    measure STRING,
+    operator STRING,
+    threshold DOUBLE,
+    mode STRING,
+    actual DOUBLE,
+    numerator BIGINT,
+    denominator BIGINT,
+    headroom DOUBLE,
+    status STRING,
+    breached_since TIMESTAMP
+) USING DELTA""",
         # Decommission record (E-23 3.6): a model's last inventory row, versions and lineage,
         # archived when it leaves scope. Append only; never purged.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.retired_models (

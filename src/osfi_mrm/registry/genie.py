@@ -32,11 +32,13 @@ TABLES = (
     "mrm_scorecard", "model_inventory", "gap_findings", "lineage_edges", "monitoring_snapshots",
     "rule_catalog", "signoff_status", "signoff_decisions", "prevalidation_latest",
     "prevalidation_runs", "model_documentation", "guideline_catalog", "harvest_scopes",
-    "retired_models",
+    "retired_models", "model_facts", "mrm_metrics", "appetite_status", "appetite_history",
+    "appetite_scope", "coverage_gaps", "scorecard_history",
 )
 # Created by the optional load-guidelines job, not by setup: included only when it exists.
-OPTIONAL_TABLES = frozenset({"guideline_catalog"})
+OPTIONAL_TABLES = frozenset({"guideline_catalog", "coverage_gaps"})
 SAMPLE_QUESTIONS = (
+    "Are we within our model risk appetite?",
     "Which models have high severity gaps?",
     "How many models are unregistered?",
     "List models missing monitoring.",
@@ -74,6 +76,18 @@ INSTRUCTIONS = (
     "notebook (JSON columns). model_inventory.details is a VARIANT with risk_tier, materiality, "
     "complexity and review_status (read as details:materiality::string)."),
     "A model is served when model_inventory.endpoint_name is not null.",
+    ("For counts and rates across the inventory (models by tier or origin, approval rate, "
+    "overdue reviews, breached models, high residual risk, vendor models, exposure) prefer the "
+    "mrm_metrics metric view: SELECT `Risk tier`, MEASURE(`Approval rate`) FROM mrm_metrics GROUP "
+    "BY ALL. model_facts is its one-row-per-model source."),
+    ("Risk appetite: appetite_status has one row per limit of the published model risk appetite "
+    "(statement_ref is the section of the statement): actual vs threshold with operator, status "
+    "within / breach / no_data, mode alert or block, and breached_since. appetite_scope lists the "
+    "models in each limit's scope (matches = counted). appetite_history is the trend. A limit in "
+    "mode block that is breached refuses approvals of models in its scope until a remediation "
+    "plan is recorded (signoff_decisions with decision 'remediate' and model_key "
+    "'appetite:<limit_id>'). Report a breach with its statement_ref, actual and limit. Say the "
+    "shipped statement is a synthetic sample when appetite is 'sample_model_risk_appetite'."),
 )
 
 
@@ -172,6 +186,24 @@ SNIPPETS = (
 )
 
 
+def _appetite_examples(t: dict) -> list[tuple[str, str, set[str]]]:
+    return [
+        ("Are we within our model risk appetite?",
+         (f"SELECT a.statement_ref, a.title, a.actual, a.operator, a.threshold, a.status, a.mode, "
+         f"a.breached_since FROM {t['appetite_status']} a ORDER BY a.statement_ref"),
+         {"appetite_status"}),
+        ("Which models put us outside appetite?",
+         (f"SELECT a.statement_ref, a.title, s.model_key FROM {t['appetite_status']} a "
+         f"JOIN {t['appetite_scope']} s ON s.limit_id = a.limit_id "
+         "WHERE a.status = 'breach' AND s.matches ORDER BY a.statement_ref, s.model_key"),
+         {"appetite_status", "appetite_scope"}),
+        ("What is the approval rate by risk tier?",
+         (f"SELECT `Risk tier`, MEASURE(`Models`) AS models, MEASURE(`Approval rate`) AS "
+         f"approval_rate FROM {t['mrm_metrics']} GROUP BY ALL ORDER BY `Risk tier`"),
+         {"mrm_metrics"}),
+    ]
+
+
 def _benchmarks(t: dict, model: str) -> list[tuple[str, list[str], str | None, set[str]]]:
     """(question, answer SQL, evaluation note, tables). Ported from the MRM assistant's
     evaluation set where it applies, plus space-specific questions."""
@@ -196,6 +228,14 @@ def _benchmarks(t: dict, model: str) -> list[tuple[str, list[str], str | None, s
           "WHERE i.endpoint_name IS NOT NULL "
           "AND coalesce(s.signoff_state, 'pending') NOT IN ('approved', 'conditional')")],
          None, {"model_inventory", "signoff_status"}),
+        ("Are we within our model risk appetite?",
+         [(f"SELECT a.statement_ref, a.status FROM {t['appetite_status']} a "
+          "ORDER BY a.statement_ref")],
+         ("Lists every limit with its status; must not invent limits beyond appetite_status."),
+         {"appetite_status"}),
+        ("How many models do we have by risk tier?",
+         [f"SELECT `Risk tier`, MEASURE(`Models`) FROM {t['mrm_metrics']} GROUP BY ALL"],
+         None, {"mrm_metrics"}),
         ("How do I onboard an unregistered model into MRM?", [],
          ("Agent-mode guidance question: a good answer explains registering the model in Unity "
          "Catalog, logging training-data lineage (mlflow.log_input) and other evidence, and "
@@ -232,7 +272,8 @@ def build_serialized_space(
     model = example_model_key or f"{catalog}.mrm_samples.{EXAMPLE_MODEL}"
 
     examples = [{"id": _id("example", q), "question": [q], "sql": [sql]}
-                for q, sql, used in _examples(t, model) if used <= present]
+                for q, sql, used in [*_examples(t, model), *_appetite_examples(t)]
+                if used <= present]
     joins = [{
         "id": _id("join", f"{left}.{right}.{col}"),
         "left": {"identifier": t[left], "alias": left},

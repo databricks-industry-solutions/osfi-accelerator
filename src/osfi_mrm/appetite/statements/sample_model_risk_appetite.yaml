@@ -1,0 +1,78 @@
+# SYNTHETIC sample risk appetite (Example Financial Group is fictional). Source statement:
+# docs/samples/risk-appetite-statement.md. Replace with your board-approved limits.
+#
+# Each limit is measured over the model_facts view (one row per inventoried model):
+#   measure count: models matching `scope` and `match`;  share: that count / models matching `scope`.
+#   operator/threshold: the limit (lte 0 = "no appetite").
+#   mode: alert (notify, allow approvals) or block (refuse approvals of models in `scope` while the
+#         limit is exceeded, until a remediation plan is recorded), like serverless budget policies.
+# `scope` and `match` use the rule DSL over model_facts fields (see osfi_mrm.appetite.limits.FACT_FIELDS).
+appetite: sample_model_risk_appetite
+version: "2026.1"
+title: Example Financial Group — Model Risk Appetite (synthetic)
+statement: docs/samples/risk-appetite-statement.md
+approved_on: "2026-11-01"
+limits:
+  - id: tier1_unapproved_in_production
+    title: Tier 1 models in production without a current approval
+    statement_ref: "4.1"
+    measure: count
+    scope: {field: risk_tier, op: eq, value: tier_1}
+    match:
+      all:
+        - {field: served, op: truthy}
+        - {field: approved, op: falsy}
+    operator: lte
+    threshold: 0
+    mode: block
+  - id: overdue_reviews
+    title: Models past their scheduled review date
+    statement_ref: "4.2"
+    measure: count
+    match: {field: overdue, op: truthy}
+    operator: lte
+    threshold: 0
+    mode: alert
+  - id: tier1_high_residual
+    title: Tier 1 models whose approved residual risk is high
+    statement_ref: "4.3"
+    measure: count
+    scope: {field: risk_tier, op: eq, value: tier_1}
+    match: {field: residual_risk, op: eq, value: high}
+    operator: lte
+    threshold: 2
+    mode: block
+  - id: monitoring_breaches
+    title: Models with a breached monitoring threshold
+    statement_ref: "4.4"
+    measure: count
+    match: {field: breached, op: truthy}
+    operator: lte
+    threshold: 0
+    mode: alert
+  - id: tier1_vendor_share
+    title: Vendor models as a share of tier 1 models
+    statement_ref: "4.5"
+    measure: share
+    scope: {field: risk_tier, op: eq, value: tier_1}
+    match: {field: origin, op: eq, value: vendor}
+    operator: lte
+    threshold: 0.30
+    mode: alert
+  - id: stale_conditions
+    title: Conditional approvals open for more than 180 days
+    statement_ref: "4.6"
+    measure: count
+    match: {field: open_condition_days, op: gt, value: 180}
+    operator: lte
+    threshold: 0
+    mode: alert
+  - id: served_high_gaps
+    title: Served models with a high-severity evidence gap
+    statement_ref: "4.7"
+    measure: count
+    scope: {field: served, op: truthy}
+    match: {field: high_findings, op: gt, value: 0}
+    operator: lte
+    threshold: 0
+    mode: alert

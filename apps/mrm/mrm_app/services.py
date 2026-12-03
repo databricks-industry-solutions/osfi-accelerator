@@ -124,6 +124,20 @@ class RegistryReader:
                                  element_id=element_id)
         return rows[0] if rows else None
 
+    # --- risk appetite ---------------------------------------------------------------------
+    def appetite(self) -> dict:
+        limits, available = self._optional(queries.APPETITE_STATUS)
+        history, _ = self._optional(queries.APPETITE_HISTORY) if available else ([], False)
+        trend: dict[str, list] = {}
+        for h in history:
+            trend.setdefault(h["limit_id"], []).append(
+                {"at": h.get("snapshot_at"), "actual": h.get("actual"), "status": h.get("status")})
+        for lim in limits:
+            lim["trend"] = trend.get(lim["limit_id"], [])
+        return {"available": available, "limits": limits,
+                "breached": sum(1 for x in limits if x.get("status") == "breach"),
+                "blocking": sum(1 for x in limits if x.get("blocking"))}
+
     # --- sign-off --------------------------------------------------------------------------
     def signoff_queue(self, state: str | None = None) -> dict:
         rows, available = self._optional(queries.SIGNOFF_QUEUE)

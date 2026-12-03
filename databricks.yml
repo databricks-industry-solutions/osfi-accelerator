@@ -26,6 +26,11 @@ variables:
   llm_endpoint:
     description: Foundation-model serving endpoint used by the agents.
     default: databricks-claude-sonnet-4-6
+  appetite_emails:
+    description: >
+      Comma-separated email addresses the risk appetite breach alert notifies (E-23 1.2). Empty
+      means no alert is created.
+    default: ""
   refresh_schedule:
     description: Quartz cron for the MRM refresh job (created paused).
     default: "0 0 6 * * ?"
@@ -45,6 +50,8 @@ variables:
         default: ${var.llm_endpoint}
       - name: warehouse_id
         default: ${var.warehouse_id}
+      - name: appetite_emails
+        default: ${var.appetite_emails}
       - name: workspace_dir
         default: ${workspace.root_path}
 

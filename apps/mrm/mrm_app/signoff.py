@@ -137,6 +137,30 @@ def record_exemption(reader, body: dict) -> dict:
             "decision": "exempt"}
 
 
+def record_remediation(reader, body: dict, today: dt.date | None = None) -> dict:
+    """Record a remediation plan for an exceeded appetite limit (E-23 2.2): a committee decision
+    'remediate' with the plan and a due date, as the signed-in user, append-only. A limit set to
+    block stops blocking once a plan is recorded after the breach started."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    limit_id = _text(body, "limit_id", required=True, limit=64)
+    plan = _text(body, "plan", required=True)
+    due = _review_date({"next_review_date": body.get("due_date")}, today or dt.datetime.now(dt.UTC).date())
+    if due is None:
+        raise SignoffError("due_date is required (YYYY-MM-DD, in the future)")
+    rows, available = reader.optional(queries.APPETITE_LIMIT, limit_id=limit_id)
+    if not available or not rows:
+        raise SignoffError("Unknown appetite limit. Run the refresh job.", 404)
+    if rows[0].get("status") != "breach":
+        raise SignoffError("This limit is within appetite: there is nothing to remediate.", 409)
+    me = (reader.run(queries.WHOAMI) or [{}])[0].get("user")
+    decision_id = str(uuid.uuid4())
+    reader.run(queries.INSERT_REMEDIATION, decision_id=decision_id, limit_id=limit_id, plan=plan,
+               due_date=due.isoformat())
+    return {"decision_id": decision_id, "limit_id": limit_id, "decided_by": me,
+            "due_date": due.isoformat()}
+
+
 def _check_tier_policy(reader, d: dict, inv: dict, today: dt.date | None) -> None:
     """E-23 2.3: the risk tier sets the approval authority and the maximum review interval."""
     from mrm_app.services import tier_policy_for
@@ -232,6 +256,14 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         raise SignoffError("The model is decommissioned (mrm_status). Reactivate it before "
                            "approving it again.", 409)
     _check_tier_policy(reader, d, inv, today)
+    if d["decision"] in ("approve", "condition"):
+        blocks, _ = reader.optional(queries.APPETITE_BLOCKS, model_key=d["model_key"])
+        if blocks:
+            b = blocks[0]
+            raise SignoffError(
+                f"Out of risk appetite: limit {b['statement_ref']} '{b['title']}' is exceeded and "
+                "set to block approvals in its scope. Record a remediation plan on the Risk "
+                "appetite page first (E-23 1.2, 2.2).", 409)
     history, available = reader.optional(queries.MODEL_SIGNOFFS, model_key=d["model_key"])
     if not available:
         raise SignoffError("The sign-off table is not set up yet. Run the setup job.", 404)

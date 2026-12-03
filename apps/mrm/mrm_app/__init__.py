@@ -57,6 +57,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
         doc="/swagger",
     )
     from mrm_app.routes import (
+        appetite_ns,
         ask_ns,
         guidelines_ns,
         health_ns,
@@ -70,6 +71,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     api.add_namespace(registry_ns, path="/api/registry")
     api.add_namespace(rules_ns, path="/api/rules")
     api.add_namespace(signoff_ns, path="/api/signoff")
+    api.add_namespace(appetite_ns, path="/api/appetite")
     api.add_namespace(ask_ns, path="/api/ask")
     api.add_namespace(guidelines_ns, path="/api/guidelines")
     api.add_namespace(prevalidate_ns, path="/api/prevalidate")

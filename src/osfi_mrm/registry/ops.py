@@ -189,6 +189,114 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
     )
 
 
+def model_facts_view_ddl(catalog: str, registry_schema: str) -> str:
+    """CREATE OR REPLACE VIEW DDL for ``model_facts``: one row per model, flat and typed.
+
+    The single fact source for the ``mrm_metrics`` metric view, the risk appetite limits and Genie
+    (see ``osfi_mrm.appetite.limits.FACT_FIELDS``).
+    """
+    r = f"{catalog}.{registry_schema}"
+    return (
+        f"CREATE OR REPLACE VIEW {r}.model_facts AS\n"
+        "WITH approver AS (\n"
+        "    SELECT model_key, model_version, decision, residual_risk, decided_at,\n"
+        "           row_number() OVER (PARTITION BY model_key, model_version\n"
+        "                              ORDER BY decided_at DESC) AS rn\n"
+        f"    FROM {r}.signoff_decisions WHERE role = 'approver' AND decision <> 'exempt'\n"
+        "), g AS (\n"
+        "    SELECT model_key, count_if(severity = 'high') AS high_findings, count(*) AS gap_count\n"
+        f"    FROM {r}.gap_findings GROUP BY model_key\n"
+        ")\n"
+        "SELECT\n"
+        "    i.model_key,\n"
+        "    i.use_case,\n"
+        "    lower(i.details:risk_tier::string) AS risk_tier,\n"
+        "    coalesce(i.details:origin::string, 'unrecorded') AS origin,\n"
+        "    i.model_type,\n"
+        "    coalesce(i.details:status::string, 'active') AS status,\n"
+        "    i.endpoint_name IS NOT NULL AS served,\n"
+        "    s.signoff_state,\n"
+        "    s.review_trigger,\n"
+        "    s.rating_status,\n"
+        "    CASE WHEN a.decision IN ('approve', 'condition') THEN a.residual_risk END AS residual_risk,\n"
+        "    coalesce(s.signoff_state IN ('approved', 'conditional'), false) AS approved,\n"
+        "    coalesce(s.signoff_state = 'conditional', false) AS conditional,\n"
+        "    coalesce(s.review_trigger = 'overdue', false) AS overdue,\n"
+        "    coalesce(s.breached, false) AS breached,\n"
+        "    CASE WHEN s.signoff_state = 'conditional'\n"
+        "         THEN datediff(current_date(), a.decided_at) END AS open_condition_days,\n"
+        "    coalesce(g.high_findings, 0) AS high_findings,\n"
+        "    coalesce(g.gap_count, 0) AS gap_count,\n"
+        "    try_cast(i.details:exposure::string AS DOUBLE) AS exposure,\n"
+        "    i.details:fallback::string IS NOT NULL AS has_fallback,\n"
+        "    coalesce(i.details:alert_count::int, 0) AS alert_count\n"
+        f"FROM {r}.model_inventory i\n"
+        f"LEFT JOIN {r}.signoff_status s ON s.model_key = i.model_key\n"
+        "LEFT JOIN approver a ON a.model_key = i.model_key\n"
+        "    AND a.model_version <=> i.model_version AND a.rn = 1\n"
+        "LEFT JOIN g ON g.model_key = i.model_key"
+    )
+
+
+# Governed model risk metrics (a UC metric view over model_facts): one definition for Genie, the
+# executive dashboard, alerts and board reporting (E-23 1.2).
+_METRICS_YAML = """version: 1.1
+source: {r}.model_facts
+comment: "Model risk metrics over the MRM inventory (OSFI E-23 1.2 reporting)."
+dimensions:
+  - name: Risk tier
+    expr: risk_tier
+  - name: Origin
+    expr: origin
+  - name: Model type
+    expr: model_type
+  - name: Lifecycle status
+    expr: status
+  - name: Sign-off state
+    expr: signoff_state
+  - name: Review trigger
+    expr: review_trigger
+  - name: Residual risk
+    expr: residual_risk
+  - name: Serving status
+    expr: "CASE WHEN served THEN 'served' ELSE 'not served' END"
+measures:
+  - name: Models
+    expr: COUNT(1)
+  - name: Approved models
+    expr: SUM(CASE WHEN approved THEN 1 ELSE 0 END)
+  - name: Approval rate
+    expr: SUM(CASE WHEN approved THEN 1 ELSE 0 END) / COUNT(1)
+  - name: Models due for review
+    expr: SUM(CASE WHEN review_trigger IS NOT NULL THEN 1 ELSE 0 END)
+  - name: Overdue reviews
+    expr: SUM(CASE WHEN overdue THEN 1 ELSE 0 END)
+  - name: Breached models
+    expr: SUM(CASE WHEN breached THEN 1 ELSE 0 END)
+  - name: Conditional approvals
+    expr: SUM(CASE WHEN conditional THEN 1 ELSE 0 END)
+  - name: High residual risk models
+    expr: SUM(CASE WHEN residual_risk = 'high' THEN 1 ELSE 0 END)
+  - name: Vendor models
+    expr: SUM(CASE WHEN origin = 'vendor' THEN 1 ELSE 0 END)
+  - name: Served models
+    expr: SUM(CASE WHEN served THEN 1 ELSE 0 END)
+  - name: Open findings
+    expr: SUM(gap_count)
+  - name: High-severity findings
+    expr: SUM(high_findings)
+  - name: Exposure
+    expr: SUM(exposure)
+"""
+
+
+def metrics_view_ddl(catalog: str, registry_schema: str) -> str:
+    """CREATE OR REPLACE VIEW ... WITH METRICS for ``mrm_metrics`` (a Unity Catalog metric view)."""
+    r = f"{catalog}.{registry_schema}"
+    return (f"CREATE OR REPLACE VIEW {r}.mrm_metrics\nWITH METRICS\nLANGUAGE YAML\nAS $$\n"
+            + _METRICS_YAML.format(r=r) + "$$")
+
+
 def prevalidation_latest_view_ddl(catalog: str, registry_schema: str) -> str:
     """CREATE OR REPLACE VIEW DDL for ``prevalidation_latest``: the findings of the most recent
     successful pre-validation run per model, version and guideline."""

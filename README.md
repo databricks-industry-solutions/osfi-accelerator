@@ -185,6 +185,13 @@ from Catalog Explorer, the MLflow API or Terraform.
 | Contingency | The `mrm_fallback` tag (a fallback model URI or procedure) | 3.6 |
 | Risk-based intensity | `tier_policy` in the rule pack: review interval and the reviewer / approver group per tier, enforced at sign-off with `is_account_group_member()` | 2.3 |
 
+**Risk appetite (1.2, 2.2).** The published model risk appetite becomes measurable limits
+(`src/osfi_mrm/appetite/statements/`, a synthetic sample ships). Every refresh measures them
+against the governed `model_facts` / `mrm_metrics` metric view and shows them on the app's
+**Risk appetite** page. Like a serverless budget policy, each limit is `alert` (email the
+`appetite_emails` recipients) or `block` (also refuse approvals in its scope until a remediation
+plan is recorded). See [docs/risk-appetite.md](docs/risk-appetite.md).
+
 The refresh also writes `coverage_gaps` (every UC model you can see that is not inventoried, with
 the reason: the survey of E-23 2.1) and appends `findings_history` and `scorecard_history` for
 point-in-time reporting (1.2).
