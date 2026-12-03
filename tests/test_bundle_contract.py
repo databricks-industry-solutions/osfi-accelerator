@@ -103,7 +103,7 @@ def _app_queries() -> dict[str, str]:
 def test_app_queries_have_no_literal_schema():
     queries = _app_queries()
     assert queries, "no SQL constants found"
-    tableless = {"WHOAMI"}  # SELECT current_user(): reads no table
+    tableless = {"WHOAMI", "IS_GROUP_MEMBER"}  # current_user() / group membership: no table
     for name, text in queries.items():
         if name in tableless:
             assert "FROM" not in text.upper(), name

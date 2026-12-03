@@ -39,6 +39,11 @@ INVENTORY_FIELDS: dict[str, str] = {
     "details.developer": "Model developer: mrm_developer tag, else the version or run creator",
     "details.origin": "Model origin: internal, vendor, open_source, third_party_data (mrm_model_origin)",
     "details.deployed_at": "Date deployed into production (mrm_deployed_on, else endpoint config time)",
+    "details.status": "Lifecycle status: active or decommissioned (mrm_status tag)",
+    "details.retain_until": "Retention date for a decommissioned model (mrm_retain_until tag)",
+    "details.fallback": "Contingency for unavailability or failure (mrm_fallback tag)",
+    "details.alert_count": "Databricks SQL alerts watching the model (its tables or name)",
+    "details.breached_alerts": "Names of those alerts whose last evaluation is TRIGGERED",
 }
 
 COLLECTIONS: dict[str, dict[str, str]] = {

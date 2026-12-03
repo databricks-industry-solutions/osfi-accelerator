@@ -44,6 +44,25 @@ def model_retire_statement(catalog: str, registry_schema: str) -> str:
     )
 
 
+def history_statements(catalog: str, registry_schema: str) -> list[str]:
+    """Append the current findings and scorecard to the history tables, with one timestamp."""
+    r = f"{catalog}.{registry_schema}"
+    findings = (
+        f"INSERT INTO {r}.findings_history\n"
+        "SELECT current_timestamp(), model_key, dimension, severity, message, rule_id,\n"
+        f"       guideline, requirement FROM {r}.gap_findings"
+    )
+    scorecard = (
+        f"INSERT INTO {r}.scorecard_history\n"
+        "SELECT current_timestamp(), s.model_key, i.model_version, s.risk_tier,\n"
+        "       i.details:status::string, s.gap_count, s.max_severity, st.signoff_state\n"
+        f"FROM {r}.mrm_scorecard s\n"
+        f"JOIN {r}.model_inventory i ON i.model_key = s.model_key\n"
+        f"LEFT JOIN {r}.signoff_status st ON st.model_key = s.model_key"
+    )
+    return [findings, scorecard]
+
+
 def scorecard_view_ddl(catalog: str, registry_schema: str) -> str:
     """Return CREATE OR REPLACE VIEW DDL for the MRM scorecard.
 
@@ -95,8 +114,10 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
     """CREATE OR REPLACE VIEW DDL for ``signoff_status``: one row per inventory model.
 
     ``signoff_state`` comes from the latest *approver* decision for the harvested version:
-    ``approved`` / ``conditional`` / ``rejected``, ``review_due`` when that decision's
-    ``next_review_date`` has passed, and ``pending`` when there is no approver decision.
+    ``approved`` / ``conditional`` / ``rejected``; ``review_due`` when that decision's
+    ``next_review_date`` has passed or a monitoring threshold is breached (E-23 3.4 trigger);
+    ``pending`` when there is no approver decision; ``decommissioned`` for a model tagged
+    ``mrm_status=decommissioned``.
     """
     r = f"{catalog}.{registry_schema}"
     return (
@@ -110,9 +131,11 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
         "    i.model_key,\n"
         "    i.model_version,\n"
         "    CASE\n"
+        "        WHEN i.details:status::string = 'decommissioned' THEN 'decommissioned'\n"
         "        WHEN a.decision IS NULL THEN 'pending'\n"
         "        WHEN a.decision = 'reject' THEN 'rejected'\n"
         "        WHEN a.next_review_date < current_date() THEN 'review_due'\n"
+        "        WHEN b.model_key IS NOT NULL THEN 'review_due'\n"
         "        WHEN a.decision = 'condition' THEN 'conditional'\n"
         "        ELSE 'approved'\n"
         "    END AS signoff_state,\n"
@@ -122,12 +145,17 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
         "    a.next_review_date,\n"
         "    a.conditions,\n"
         "    v.decision AS reviewer_decision,\n"
-        "    v.decided_at AS reviewer_decided_at\n"
+        "    v.decided_at AS reviewer_decided_at,\n"
+        "    b.model_key IS NOT NULL AS breached\n"
         f"FROM {r}.model_inventory i\n"
-        "LEFT JOIN ranked a ON a.model_key = i.model_key AND a.model_version = i.model_version\n"
+        "LEFT JOIN ranked a ON a.model_key = i.model_key AND a.model_version <=> i.model_version\n"
         "    AND a.role = 'approver' AND a.rn = 1\n"
-        "LEFT JOIN ranked v ON v.model_key = i.model_key AND v.model_version = i.model_version\n"
-        "    AND v.role = 'reviewer' AND v.rn = 1"
+        "LEFT JOIN ranked v ON v.model_key = i.model_key AND v.model_version <=> i.model_version\n"
+        "    AND v.role = 'reviewer' AND v.rn = 1\n"
+        "-- E-23 3.4 review trigger: a monitoring breach sends an approved model back to review.\n"
+        "LEFT JOIN (SELECT DISTINCT model_key FROM "
+        f"{r}.gap_findings WHERE rule_id = 'e23.monitoring.breach') b\n"
+        "    ON b.model_key = i.model_key"
     )
 
 

@@ -15,6 +15,7 @@ def _t(table: str) -> str:
 SCORECARD = f"""
 SELECT s.model_key, s.`schema`, s.use_case, s.model_type, s.registration_status,
        s.endpoint_name, i.details:risk_tier::string AS risk_tier,
+       coalesce(i.details:status::string, 'active') AS status,
        i.details:materiality::string AS materiality, s.gap_count, s.max_severity, s.dimensions,
        i.owner, i.model_version, i.champion_version, i.harvested_at
 FROM {_t('mrm_scorecard')} s
@@ -196,6 +197,18 @@ WHERE s.guideline = :guideline
 ORDER BY s.section_id, g.element_id
 """
 
+# The E-23 guide finds a requirement's passage by a short phrase (bounded, bound as a parameter).
+GUIDELINE_LOCATE = f"""
+SELECT element_id, page_id
+FROM {_t('guideline_elements')}
+WHERE guideline = :guideline
+  AND coalesce(element_type, '') NOT IN ('page_header', 'page_footer', 'page_number', 'figure')
+  AND x1 IS NOT NULL
+  AND lower(regexp_replace(content, '[\\n\\r\\t ]+', ' ')) LIKE concat('%', lower(:phrase), '%')
+ORDER BY element_id
+LIMIT 1
+"""
+
 GUIDELINE_ELEMENT = f"""
 SELECT guideline, element_id, element_type, content, page_id, x1, y1, x2, y2, image_uri
 FROM {_t('guideline_elements')}
@@ -205,6 +218,22 @@ LIMIT 1
 
 # --- the one write: append a sign-off decision (see mrm_app.signoff) -----------------------
 WHOAMI = "SELECT current_user() AS user"
+
+# Approval authority by risk tier (E-23 2.3), checked natively as the signed-in user.
+IS_GROUP_MEMBER = "SELECT is_account_group_member(:group_name) AS member"
+
+TIER_POLICY = f"""
+SELECT tier, review_interval_days, approver_group, reviewer_group, description
+FROM {_t('tier_policy')}
+ORDER BY tier
+"""
+
+COVERAGE_GAPS = f"""
+SELECT model_name, catalog, `schema`, owner, comment, reason, checked_at
+FROM {_t('coverage_gaps')}
+ORDER BY reason, model_name
+LIMIT 2000
+"""
 
 RULE_PACK_VERSIONS = f"""
 SELECT DISTINCT pack, pack_version

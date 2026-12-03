@@ -12,7 +12,8 @@ from mrm_app.sql import StatementError
 logger = logging.getLogger("mrm_app")
 
 SEVERITY_BY_RANK = {3: "high", 2: "warn", 1: "info"}
-SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "review_due")
+SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "review_due",
+                  "decommissioned")
 
 
 class RegistryReader:
@@ -59,13 +60,16 @@ class RegistryReader:
                 1 for m in models if m.get("signoff_state") in ("pending", "review_due")
             ) if signoff_available else None,
         }
+        coverage, coverage_available = self._optional(queries.COVERAGE_GAPS)
+        kpis["not_inventoried"] = len(coverage) if coverage_available else None
+        kpis["decommissioned"] = sum(1 for m in models if m.get("status") == "decommissioned")
         retired, _ = self._optional(queries.RETIRED_MODELS)
         for r in retired:
             r["n_versions"] = _json_len(r.pop("versions", None))
             r["n_dependencies"] = _json_len(r.pop("lineage", None))
         kpis["retired"] = len(retired)
         return {"kpis": kpis, "models": models, "signoff_available": signoff_available,
-                "retired": retired}
+                "retired": retired, "coverage": coverage}
 
     # --- one model -------------------------------------------------------------------------
     def model(self, model_key: str) -> dict | None:
@@ -78,6 +82,7 @@ class RegistryReader:
         pv_findings, _ = (self._optional(queries.MODEL_PREVALIDATION_FINDINGS, model_key=model_key)
                           if pv_available else ([], False))
         docs, docs_available = self._optional(queries.MODEL_DOCUMENTATION, model_key=model_key)
+        policies, _ = self._optional(queries.TIER_POLICY)
         return {
             "inventory": inv[0],
             "documentation": decode_documentation(docs[0]) if docs else None,
@@ -90,6 +95,7 @@ class RegistryReader:
             "signoff_status": status,
             "signoff_available": signoff_available,
             "prevalidation": {"available": pv_available, "runs": runs, "findings": pv_findings},
+            "tier_policy": tier_policy_for(policies, inv[0]),
         }
 
     # --- rules -----------------------------------------------------------------------------
@@ -109,6 +115,10 @@ class RegistryReader:
         rows, available = self._optional(queries.GUIDELINE_CATALOG)
         return {"available": available, "guidelines": rows}
 
+    def locate(self, guideline: str, phrase: str) -> dict | None:
+        rows, _ = self._optional(queries.GUIDELINE_LOCATE, guideline=guideline, phrase=phrase)
+        return rows[0] if rows else None
+
     def guideline_element(self, guideline: str, element_id: int) -> dict | None:
         rows, _ = self._optional(queries.GUIDELINE_ELEMENT, guideline=guideline,
                                  element_id=element_id)
@@ -124,6 +134,22 @@ class RegistryReader:
         if state:
             rows = [r for r in rows if r.get("signoff_state") == state]
         return {"available": available, "counts": counts, "items": rows}
+
+
+def tier_policy_for(policies: list[dict], inventory: dict) -> dict | None:
+    """The tier_policy row for the model's risk tier (case-insensitive), or None."""
+    import json
+
+    details = inventory.get("details")
+    if isinstance(details, str):
+        try:
+            details = json.loads(details)
+        except ValueError:
+            details = None
+    tier = (details or {}).get("risk_tier") if isinstance(details, dict) else None
+    if not tier:
+        return None
+    return next((p for p in policies if str(p.get("tier", "")).lower() == str(tier).lower()), None)
 
 
 def _json_len(value) -> int:

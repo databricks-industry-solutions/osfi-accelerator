@@ -31,7 +31,9 @@ def test_e23_active_and_proposed_rules():
     pack = _e23()
     assert [r.dimension for r in pack.active()] == [
         "registration", "champion_alias", "ownership", "model_type", "data_lineage",
-        "monitoring", "eval_evidence"]
+        "monitoring", "eval_evidence", "monitoring", "monitoring", "monitoring", "monitoring"]
+    # Still seven evidence dimensions (the brief's "seven checks").
+    assert len({r.dimension for r in pack.active()}) == 7
     assert {r.id for r in pack.rules if r.status == "proposed"} == {
         "e23.approval.current_version", "e23.approval.rejected"}
 
@@ -100,3 +102,27 @@ def test_good_rule_is_valid_and_duplicate_ids_rejected():
     with pytest.raises(PackError, match="duplicate"):
         parse_pack({"pack": "p", "version": "1", "guideline": "g", "title": "t",
                     "rules": [GOOD, GOOD]})
+
+
+
+def _rec(**details):
+    inv = {"model_key": "c.s.m", "registered_model_name": "c.s.m", "champion_version": "2",
+           "owner": "o", "model_type": "classifier", "endpoint_name": "ep",
+           "model_version": "2", "registration_status": "registered", "details": details}
+    rec = evidence_record(inv, [{"edge_type": "data"}], [{"source": "monitor_profile"}], [])
+    return {f["rule_id"]: f["severity"] for f in evaluate_packs(rec, now=NOW)}
+
+
+def test_breach_thresholds_contingency_and_decommission_rules():
+    got = _rec(risk_tier="tier_1", alert_count=0)
+    assert got["e23.monitoring.thresholds"] == "warn"
+    assert got["e23.monitoring.contingency"] == "warn"
+    got = _rec(risk_tier="tier_3", alert_count=0)
+    assert got["e23.monitoring.thresholds"] == "info"
+    assert "e23.monitoring.contingency" not in got
+    got = _rec(risk_tier="tier_1", alert_count=1, breached_alerts=["auc drop"], fallback="v1")
+    assert got["e23.monitoring.breach"] == "high"
+    assert "e23.monitoring.thresholds" not in got and "e23.monitoring.contingency" not in got
+    got = _rec(status="decommissioned", alert_count=0)
+    assert got["e23.decommission.still_served"] == "high"
+    assert "e23.monitoring.thresholds" not in got

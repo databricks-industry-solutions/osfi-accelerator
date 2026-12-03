@@ -64,7 +64,8 @@ def load_evidence(spark, settings: Settings) -> tuple[list, list, list, list]:
 
 def run_gap_analysis(spark, settings: Settings) -> int:
     """Analyze every model in the registry and write findings and the rule catalog."""
-    from osfi_mrm.harvest.write import write_gap_findings, write_rule_catalog
+    from osfi_mrm.harvest.write import write_gap_findings, write_rule_catalog, write_tier_policy
+    from osfi_mrm.rules.pack import tier_policy_rows
 
     packs = default_packs()
     analyzed_at = datetime.now(UTC).isoformat()
@@ -76,4 +77,22 @@ def run_gap_analysis(spark, settings: Settings) -> int:
     )
     write_rule_catalog(spark, settings.catalog, settings.registry_schema, catalog_rows(packs),
                        loaded_at=analyzed_at)
+    write_tier_policy(spark, settings.catalog, settings.registry_schema, tier_policy_rows(packs),
+                      loaded_at=analyzed_at)
+    snapshot_history(spark, settings)
     return len(findings)
+
+
+def snapshot_history(spark, settings: Settings) -> None:
+    """Append this run's findings and scorecard to the history tables (append only).
+
+    Gives point-in-time and trend reporting (E-23 1.2) beyond Delta time-travel retention.
+    Registries created before the history tables existed skip it until setup is re-run.
+    """
+    from osfi_mrm.registry.ops import history_statements
+
+    if not spark.catalog.tableExists(settings.table("findings_history")):
+        print("WARNING: history tables missing; re-run setup to create them")
+        return
+    for stmt in history_statements(settings.catalog, settings.registry_schema):
+        spark.sql(stmt)

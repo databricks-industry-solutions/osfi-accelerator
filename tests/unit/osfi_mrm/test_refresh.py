@@ -131,7 +131,8 @@ def test_run_refresh_prunes_after_write_with_bound_keys(refresh_env):
     refresh_env["records"] = [_rec("c.smp.kept")]
     spark = _Spark(inventory=[_inv("c.smp.kept"), _inv("c.smp.gone")])
     out = refresh.run_refresh(spark, None, None, S, "2026-01-01T00:00:00+00:00")
-    assert out == {"scopes": ["c.smp"], "models": 1, "pruned": 1, "failed": []}
+    assert out == {"scopes": ["c.smp"], "models": 1, "pruned": 1, "failed": [],
+                   "not_inventoried": 0}
     kinds = [stmt.split()[0] if stmt != "<write_records>" else stmt for stmt, _ in spark.calls]
     # The model is archived into retired_models (E-23 3.6) before it is purged.
     assert kinds == ["SELECT", "<write_records>", "SELECT", "INSERT", "DELETE", "DELETE",
@@ -315,3 +316,17 @@ def test_remove_model_other_archive_errors_stop_the_purge():
     with pytest.raises(RuntimeError):
         remove_model(spark, S, "c.smp.gone")
     assert _deletes(spark) == []
+
+
+def test_coverage_rows_lists_models_missing_from_the_inventory():
+    from types import SimpleNamespace as N
+
+    from osfi_mrm.config import Scope
+    from osfi_mrm.refresh import coverage_rows
+
+    models = [N(full_name="c.smp.kept", catalog_name="c", schema_name="smp", owner="o"),
+              N(full_name="c.smp.excluded", catalog_name="c", schema_name="smp", owner="o"),
+              N(full_name="other.x.shadow", catalog_name="other", schema_name="x", owner="p")]
+    rows = coverage_rows(models, {"c.smp.kept"}, [Scope("c", "smp")], "2026-12-02T00:00:00+00:00")
+    assert [(r["model_name"], r["reason"]) for r in rows] == [
+        ("c.smp.excluded", "in_scope_not_inventoried"), ("other.x.shadow", "outside_scope")]

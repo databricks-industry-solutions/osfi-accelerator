@@ -328,6 +328,37 @@ def endpoint_index(w) -> dict[str, str]:
     return index
 
 
+def alert_index(w) -> list[dict]:
+    """Every Databricks SQL alert the caller can see: the native breach thresholds (E-23 3.6).
+
+    One ``list_alerts`` call per refresh. An alert counts for a model when its query or
+    description names one of the model's monitored tables, their metric tables, or the model
+    itself (see ``harvest.alerts_for``). ``state`` is the last evaluation: ``TRIGGERED`` is a
+    breach. An API failure (for example, no SQL alerts entitlement) yields ``[]``.
+    """
+    out: list[dict] = []
+    api = getattr(w, "alerts_v2", None)
+    if api is None:
+        return out
+    try:
+        for a in api.list_alerts():
+            if str(getattr(a, "lifecycle_state", "") or "").upper().endswith("DELETED"):
+                continue
+            ev = getattr(a, "evaluation", None)
+            state = getattr(getattr(ev, "state", None), "value", None) or str(
+                getattr(ev, "state", None) or "UNKNOWN")
+            out.append({
+                "id": getattr(a, "id", None),
+                "name": getattr(a, "display_name", None),
+                "state": state.upper(),
+                "text": " ".join(filter(None, [getattr(a, "query_text", None),
+                                               getattr(a, "custom_description", None)])),
+            })
+    except Exception as e:  # noqa: BLE001 - alerts are optional evidence
+        print(f"WARNING: SQL alerts not read ({type(e).__name__}); breach checks see none")
+    return out
+
+
 # ---------------------------------------------------------------------------
 # E — Lakehouse monitor reader (databricks-sdk)
 # ---------------------------------------------------------------------------

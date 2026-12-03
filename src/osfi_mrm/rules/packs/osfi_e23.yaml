@@ -13,6 +13,28 @@ version: "2027.1.0"
 guideline: CA_OSFI_E-23_Model-Risk-Management_2027
 title: OSFI Guideline E-23 — Model Risk Management (effective 2027-05-01)
 
+# Risk-based intensity (E-23 2.3): the model risk rating drives how often a model is reviewed and
+# who may approve it. Set the groups to your institution's Unity Catalog / account groups; null
+# lets any approver decide (separation of duties still applies). The sign-off write path enforces
+# these: the next review date can be no later than review_interval_days ahead, and the approver
+# must be a member of approver_group (checked natively with is_account_group_member()).
+tier_policy:
+  - tier: tier_1
+    review_interval_days: 365
+    approver_group: null
+    reviewer_group: null
+    description: High inherent risk. Annual review; approval typically by the model risk committee.
+  - tier: tier_2
+    review_interval_days: 730
+    approver_group: null
+    reviewer_group: null
+    description: Moderate inherent risk. Review at least every two years.
+  - tier: tier_3
+    review_interval_days: 1095
+    approver_group: null
+    reviewer_group: null
+    description: Low inherent risk. Review at least every three years.
+
 rules:
   - id: e23.inventory.registration
     title: Model is registered in the Unity Catalog model registry
@@ -86,7 +108,10 @@ rules:
     dimension: monitoring
     requirement: "3.6"
     requirement_title: Standards for model monitoring and decommission
-    when: {count: snapshots, op: eq, value: 0}
+    when:
+      all:
+        - {count: snapshots, op: eq, value: 0}
+        - {field: details.status, op: ne, value: decommissioned}
     outcomes:
       - when: {field: endpoint_name, op: truthy}
         severity: high
@@ -116,6 +141,68 @@ rules:
       - severity: high
         message: Agent model lacks GenAI evaluation evidence.
         detail: "model_type='agent' but no snapshot with source='genai_eval' found."
+
+  # --- Breach thresholds, contingency and decommission (3.6). Native evidence only: Databricks
+  # SQL alerts on the model's tables are the thresholds; mrm_fallback / mrm_status are UC tags.
+  - id: e23.monitoring.breach
+    title: No monitoring threshold is breached
+    dimension: monitoring
+    requirement: "3.6"
+    requirement_title: Standards for model monitoring and decommission
+    when: {field: details.breached_alerts, op: truthy}
+    outcomes:
+      - severity: high
+        message: A monitoring threshold is breached (a SQL alert on the model is TRIGGERED).
+        detail: "Breaches are a review trigger (E-23 3.4): the model returns to review_due."
+
+  - id: e23.monitoring.thresholds
+    title: Served model has breach thresholds defined
+    dimension: monitoring
+    requirement: "3.6"
+    requirement_title: Standards for model monitoring and decommission
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: details.alert_count, op: eq, value: 0}
+        - {field: details.status, op: ne, value: decommissioned}
+    outcomes:
+      - when: {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        severity: warn
+        message: No breach thresholds defined for a high-risk served model.
+        detail: Create a Databricks SQL alert on the model's inference or monitor metric tables.
+      - severity: info
+        message: No breach thresholds defined for this served model.
+        detail: Create a Databricks SQL alert on the model's inference or monitor metric tables.
+
+  - id: e23.monitoring.contingency
+    title: High-risk served model has a contingency recorded
+    dimension: monitoring
+    requirement: "3.6"
+    requirement_title: Standards for model monitoring and decommission
+    when:
+      all:
+        - {field: endpoint_name, op: truthy}
+        - {field: details.fallback, op: is_null}
+        - {field: details.risk_tier, op: in, value: [tier_1, high, HIGH]}
+        - {field: details.status, op: ne, value: decommissioned}
+    outcomes:
+      - severity: warn
+        message: No contingency plan recorded for model unavailability or failure.
+        detail: Set the mrm_fallback tag to the fallback model URI or the contingency procedure.
+
+  - id: e23.decommission.still_served
+    title: Decommissioned model is not still served
+    dimension: monitoring
+    requirement: "3.6"
+    requirement_title: Standards for model monitoring and decommission
+    when:
+      all:
+        - {field: details.status, op: eq, value: decommissioned}
+        - {field: endpoint_name, op: truthy}
+    outcomes:
+      - severity: high
+        message: Model is tagged decommissioned but is still served.
+        detail: "Endpoint {endpoint_name!r} still serves it. Retire the endpoint or set mrm_status=active."
 
   # --- Sign-off (proposed): evaluated only once the sign-off workflow records decisions. -------
   # Promote to `active` when signoff_decisions is populated; until then every served model would
