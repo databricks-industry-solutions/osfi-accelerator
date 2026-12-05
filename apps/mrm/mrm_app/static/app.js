@@ -1,5 +1,6 @@
-/* MRM Registry single-page UI. Plain JS, hash routes. Reads only, plus one append-only write:
-   recording a sign-off decision (POST /api/signoff/decisions). */
+/* MRM Registry single-page UI. Plain JS, hash routes. Reads, plus append-only writes as the
+   signed-in user: sign-off decisions (POST /api/signoff/decisions) and control attestations
+   (POST /api/frameworks/attestations). */
 (function () {
   'use strict';
 
@@ -453,6 +454,7 @@
           { label: 'Rule', render: (r) => (r.rule_id ? `<span class="mono">${esc(r.rule_id)}</span>` : dash) },
           { label: 'Finding', render: (r) => `${esc(r.message)}<div class="muted">${esc(r.detail || '')}</div>` },
         ], d.findings, { empty: 'No open findings: every active rule is satisfied.' }), gd)}
+      ${section('controls', '<div id="controlsBox"><p class="muted"><span class="spinner"></span>Loading controls&hellip;</p></div>', gd)}
       ${section('monitoring', d.monitoring.length ? table([
           { label: 'Source', key: 'source' },
           { label: 'Metric', render: (r) => `<span class="mono">${esc(r.metric_name)}</span>` },
@@ -487,6 +489,7 @@
     document.getElementById('printBtn').addEventListener('click', () => window.print());
     bindDecisionForm(key);
     bindConditionMet();
+    loadControls(key);
     const run = document.getElementById('pvRun');
     if (run) run.addEventListener('click', () => runPrevalidation(key));
   }
@@ -586,6 +589,124 @@
       { label: 'Field', render: (r) => esc(r[1]) },
       { label: 'On record', render: (r) => (has(r[2]) ? esc(r[2]) : pill('missing', 'warn')) },
     ], rows)}`;
+  }
+
+  // ---------- frameworks ----------
+  const STATUS_CLS = { evidenced: 'ok', pending: 'warn', gap: 'high', unmapped: 'muted' };
+  const STATUS_ORDER = ['evidenced', 'pending', 'gap', 'unmapped'];
+  function statusBar(counts) {
+    const total = STATUS_ORDER.reduce((a, k) => a + (counts[k] || 0), 0);
+    if (!total) return dash;
+    const pct = (k) => Math.round(100 * (counts[k] || 0) / total);
+    return `<div class="statusbar" title="${STATUS_ORDER.map((k) => `${k} ${counts[k] || 0}`).join(', ')}">${STATUS_ORDER.filter((k) => counts[k]).map((k) => `<span class="seg ${STATUS_CLS[k]}" style="width:${pct(k)}%"></span>`).join('')}</div>
+      <div class="muted">${STATUS_ORDER.filter((k) => counts[k]).map((k) => `${esc(counts[k])} ${esc(k)}`).join(' · ')}</div>`;
+  }
+  async function modelPicker(selected) {
+    const inv = await api('/api/registry/overview');
+    const keys = (inv.models || []).map((r) => r.model_key);
+    return `<label class="picker">Model <select id="fwModel"><option value="">All models</option>${keys.map((k) => `<option value="${esc(k)}"${k === selected ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>`;
+  }
+  async function frameworksView(modelKey) {
+    loading('Loading frameworks');
+    const q = modelKey ? `?model=${encodeURIComponent(modelKey)}` : '';
+    const [d, picker] = await Promise.all([api(`/api/frameworks${q}`), modelPicker(modelKey)]);
+    const rows = d.frameworks || [];
+    app.innerHTML = `
+      <div class="hero"><h1>Framework <span class="accent">readiness</span></h1>
+        <p>Every loaded framework (a regulation or an internal policy) maps its requirements to the same universal controls, so the evidence below is collected once and read by all of them. A requirement is <strong>evidenced</strong> when every control it maps to is evidenced (by passing rules or an attestation), <strong>pending</strong> when a documentary control awaits attestation, and in <strong>gap</strong> when a rule fails or an attestation says not met. Draft maps were drafted by the parse agent and are not yet reviewed.</p></div>
+      ${d.available ? '' : '<div class="note warn">No frameworks are loaded. Run the setup and refresh jobs.</div>'}
+      <div class="toolbar">${picker}</div>
+      ${table([
+        { label: 'Framework', render: (r) => `<strong>${esc(r.title || r.framework_id)}</strong><div class="muted mono">${esc(r.framework_id)}</div>` },
+        { label: 'Issuer', render: (r) => `${val(r.issuer)}<div class="muted">${esc(r.jurisdiction || '')}</div>` },
+        { label: 'Map', render: (r) => (r.review === 'approved' ? `${pill('approved', 'ok')}<div class="muted">${esc(r.reviewed_by || '')} ${esc(r.reviewed_at || '')}</div>` : pill('draft', 'warn')) },
+        { label: 'Requirements', key: 'requirements' },
+        { label: modelKey ? 'Status for this model' : 'Status across models', render: (r) => statusBar(r.status || {}) },
+      ], rows, { onRow: true, empty: 'No frameworks loaded.' })}`;
+    bindRows(app, rows, (r) => { location.hash = `#/frameworks/${encodeURIComponent(r.framework_id)}${q}`; });
+    document.getElementById('fwModel').addEventListener('change', (e) => {
+      location.hash = `#/frameworks${e.target.value ? `?model=${encodeURIComponent(e.target.value)}` : ''}`;
+    });
+  }
+  async function frameworkView(fid, modelKey) {
+    loading('Loading the framework');
+    const q = modelKey ? `?model=${encodeURIComponent(modelKey)}` : '';
+    const [f, picker] = await Promise.all([api(`/api/frameworks/${encodeURIComponent(fid)}${q}`), modelPicker(modelKey)]);
+    const chips = (r) => (r.controls || []).map((c) => {
+      const cls = (r.failing_controls || []).includes(c) ? 'high' : ((r.pending_controls || []).includes(c) ? 'warn' : (modelKey ? 'ok' : 'muted'));
+      return `<span class="pill ${cls} mono">${esc(c)}</span>`;
+    }).join(' ') || '<span class="muted">no control maps: the registry holds no evidence for this requirement</span>';
+    app.innerHTML = `
+      <p><a href="#/frameworks${q}">&larr; All frameworks</a></p>
+      <div class="hero"><h1>${esc(f.title || f.framework_id)}</h1>
+        <p class="mono muted">${esc(f.framework_id)} · ${esc(f.issuer || '')} ${esc(f.jurisdiction || '')}</p>
+        ${f.review === 'approved' ? `<p>Map approved by ${esc(f.reviewed_by)} on ${esc(f.reviewed_at)}.</p>` : '<div class="note warn">Draft map: drafted by the parse agent and not yet reviewed. Review the quotes and control mappings, then set <code>review: approved</code> with <code>reviewed_by</code> and <code>reviewed_at</code> in the map.</div>'}</div>
+      <div class="toolbar">${picker}${modelKey ? ` <a href="${modelHref(modelKey)}#sec-controls">Attest this model's controls &rarr;</a>` : ''}</div>
+      ${table([
+        { label: 'Requirement', render: (r) => `<span class="req-id">${esc(r.requirement_id)}</span> <strong>${esc(r.title)}</strong><div class="muted">p. ${val(r.page)}</div>` },
+        { label: 'Quote', render: (r) => `<blockquote class="quote">${esc(r.quote)}</blockquote>${r.rationale ? `<div class="muted">${esc(r.rationale)}</div>` : ''}` },
+        { label: 'Controls', render: chips },
+        ...(modelKey ? [{ label: 'Status', render: (r) => `${pill(r.status, STATUS_CLS[r.status])}${(r.failing_rules || []).length ? `<div class="muted mono">${list(r.failing_rules)}</div>` : ''}` }] : []),
+      ], f.requirements || [])}`;
+    document.getElementById('fwModel').addEventListener('change', (e) => {
+      location.hash = `#/frameworks/${encodeURIComponent(fid)}${e.target.value ? `?model=${encodeURIComponent(e.target.value)}` : ''}`;
+    });
+  }
+  async function loadControls(key) {
+    const box = document.getElementById('controlsBox');
+    if (!box) return;
+    let d;
+    try { d = await api(`/api/frameworks/controls/${encodeURIComponent(key)}`); } catch (e) {
+      box.innerHTML = `<div class="note error">${esc(e.message)}</div>`; return;
+    }
+    if (!d.available) { box.innerHTML = '<div class="note warn">The framework views are not set up yet. Run the setup job.</div>'; return; }
+    const rows = d.controls || [];
+    box.innerHTML = table([
+      { label: 'Control', render: (r) => `<strong>${esc(r.title)}</strong><div class="muted mono">${esc(r.control_id)}</div>` },
+      { label: 'State', render: (r) => pill(r.state, STATUS_CLS[r.state]) },
+      { label: 'Evidence', render: (r) => {
+        const parts = [];
+        if (r.automated) parts.push(`${(r.failing_rules || []).length ? `failing: <span class="mono">${list(r.failing_rules)}</span>` : 'rules pass'} <span class="muted">(${esc((r.rules || []).length)} rule${(r.rules || []).length === 1 ? '' : 's'})</span>`);
+        if (r.attestation) parts.push(`${pill(r.attestation, r.attestation === 'not_met' ? 'high' : 'ok')}${r.attested_for_all ? ' <span class="muted">(all models)</span>' : ''} by ${esc(r.attested_by)} ${when(r.attested_at)}${r.evidence_uri ? `<div class="mono muted">${esc(r.evidence_uri)}</div>` : ''}${r.attestation_note ? `<div class="muted">${esc(r.attestation_note)}</div>` : ''}${r.valid_until ? `<div class="muted">valid until ${esc(r.valid_until)}</div>` : ''}`);
+        return parts.join('<br>') || '<span class="muted">documentary: not yet attested</span>';
+      } },
+      { label: '', render: (r) => `<button class="btn no-print" data-attest="${esc(r.control_id)}">Attest</button>` },
+    ], rows) + `<form id="attestForm" class="decision-form no-print" hidden>
+        <input type="hidden" name="control_id">
+        <div class="wide"><strong id="attestTitle"></strong></div>
+        <label>Status<select name="status"><option value="met">Met</option><option value="not_met">Not met</option><option value="not_applicable">Not applicable</option></select></label>
+        <label>Valid until <span class="muted">(blank = no expiry)</span><input name="valid_until" type="date"></label>
+        <label class="wide">Evidence link <span class="muted">(/Volumes/ path or https:// URL; required for met)</span><input name="evidence_uri" maxlength="1000"></label>
+        <label class="wide">What you reviewed, and your conclusion<textarea name="note" rows="3" maxlength="4000" required></textarea></label>
+        <label><input type="checkbox" name="this_version_only"> This version only</label>
+        <label><input type="checkbox" name="all_models"> All models <span class="muted">(an institution-wide control, such as the MRM policy or defined roles)</span></label>
+        <div class="wide"><button type="submit" class="btn">Record attestation</button> <span id="attestMsg" role="status"></span></div>
+      </form>`;
+    const form = document.getElementById('attestForm');
+    box.querySelectorAll('[data-attest]').forEach((b) => b.addEventListener('click', () => {
+      const c = rows.find((r) => r.control_id === b.dataset.attest);
+      form.hidden = false;
+      form.control_id.value = c.control_id;
+      document.getElementById('attestTitle').textContent = `Attest ${c.control_id}: ${c.title}`;
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const msg = document.getElementById('attestMsg');
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; msg.className = 'muted'; msg.textContent = 'Recording…';
+      try {
+        const r = await api('/api/frameworks/attestations', { method: 'POST', body: JSON.stringify({
+          model_key: f.get('all_models') === 'on' ? '*' : key, control_id: f.get('control_id'), status: f.get('status'),
+          note: f.get('note'), evidence_uri: f.get('evidence_uri'), valid_until: f.get('valid_until'),
+          this_version_only: f.get('this_version_only') === 'on' }) });
+        msg.className = 'ok'; msg.textContent = `Recorded (${r.status} by ${r.attested_by}).`;
+        setTimeout(() => loadControls(key), 700);
+      } catch (err) {
+        msg.className = 'error'; msg.textContent = err.message; btn.disabled = false;
+      }
+    });
   }
 
   // ---------- recording a decision ----------
@@ -837,6 +958,8 @@
     const params = new URLSearchParams(query || '');
     try {
       if (path.startsWith('/model/')) { setActive('overview'); await model(decodeURIComponent(path.slice(7))); }
+      else if (path === '/frameworks') { setActive('frameworks'); await frameworksView(params.get('model') || ''); }
+      else if (path.startsWith('/frameworks/')) { setActive('frameworks'); await frameworkView(decodeURIComponent(path.slice(12)), params.get('model') || ''); }
       else if (path === '/coverage') { setActive('coverage'); await coverage(); }
       else if (path === '/signoff') { setActive('signoff'); await signoff(params.get('state')); }
       else if (path === '/ask') { setActive('ask'); askView(); }

@@ -1,0 +1,11 @@
+command: ["uv", "run", "start-server"]
+env:
+  # Foundation Model endpoint the parse calls (the app needs CAN_QUERY on it).
+  - name: LLM_ENDPOINT
+    value: databricks-claude-sonnet-4-6
+  # Lakebase Autoscaling project and branch holding the idempotency ledger
+  # (resources/ledger.yml; the app needs CAN_CONNECT_AND_CREATE on its database).
+  - name: LEDGER_PROJECT
+    value: osfi-mrm-ledger
+  - name: LEDGER_BRANCH
+    value: production

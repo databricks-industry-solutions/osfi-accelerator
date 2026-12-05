@@ -50,6 +50,7 @@ rules:
     dimension: registration
     requirement: "2.1"
     requirement_title: Identify and track all models in use or recently decommissioned
+    controls: [governance.inventory]
     when: {field: registered_model_name, op: is_null}
     outcomes:
       - when: {field: registration_status, op: eq, value: unregistered}
@@ -65,6 +66,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deploy in an environment with quality and change control
+    controls: [validation.approval]
     when:
       all:
         - {field: registered_model_name, op: not_null}
@@ -79,6 +81,7 @@ rules:
     dimension: ownership
     requirement: "1.1"
     requirement_title: Reporting structures and resourcing enable sound model governance
+    controls: [governance.ownership]
     citation: {appendix: "1"}
     when: {field: owner, op: is_null}
     outcomes:
@@ -91,6 +94,7 @@ rules:
     dimension: model_type
     requirement: "2.2"
     requirement_title: Model risk rating approach
+    controls: [governance.classification]
     when: {field: model_type, op: is_null}
     outcomes:
       - severity: info
@@ -102,6 +106,7 @@ rules:
     dimension: data_lineage
     requirement: "3.2"
     requirement_title: Data used to develop the model is suitable for the intended use
+    controls: [data.lineage]
     when:
       count: edges
       where: {field: edge_type, op: eq, value: data}
@@ -117,6 +122,7 @@ rules:
     dimension: monitoring
     requirement: "3.6"
     requirement_title: Standards for model monitoring and decommission
+    controls: [testing.monitoring]
     when:
       all:
         - {count: snapshots, op: eq, value: 0}
@@ -139,6 +145,7 @@ rules:
     dimension: eval_evidence
     requirement: "3.3"
     requirement_title: Development standards for performance and documentation
+    controls: [testing.genai_evaluation]
     when:
       all:
         - {field: model_type, op: eq, value: agent}
@@ -158,6 +165,7 @@ rules:
     dimension: monitoring
     requirement: "3.6"
     requirement_title: Standards for model monitoring and decommission
+    controls: [testing.monitoring]
     when: {field: details.breached_alerts, op: truthy}
     outcomes:
       - severity: high
@@ -169,6 +177,7 @@ rules:
     dimension: monitoring
     requirement: "3.6"
     requirement_title: Standards for model monitoring and decommission
+    controls: [testing.monitoring]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -188,6 +197,7 @@ rules:
     dimension: monitoring
     requirement: "3.6"
     requirement_title: Standards for model monitoring and decommission
+    controls: [fairness.human_oversight]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -204,6 +214,7 @@ rules:
     dimension: monitoring
     requirement: "3.6"
     requirement_title: Standards for model monitoring and decommission
+    controls: [governance.decommission]
     when:
       all:
         - {field: details.status, op: eq, value: decommissioned}
@@ -219,6 +230,7 @@ rules:
     dimension: documentation
     requirement: "3.3"
     requirement_title: Model development standards for performance and documentation
+    controls: [development.documentation]
     when:
       all:
         - {field: details.missing_documentation, op: truthy}
@@ -237,6 +249,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deployment with quality and change control processes
+    controls: [validation.change_control]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -257,6 +270,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deployment with quality and change control processes
+    controls: [validation.change_control]
     when: {field: details.deployment_state, op: eq, value: failed}
     outcomes:
       - severity: high
@@ -270,6 +284,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deployment with quality and change control processes
+    controls: [validation.change_control, testing.monitoring]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -288,6 +303,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deployment with quality and change control processes
+    controls: [validation.change_control, fairness.human_oversight]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -309,6 +325,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deployment with quality and change control processes
+    controls: [validation.change_control]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -323,6 +340,7 @@ rules:
     dimension: champion_alias
     requirement: "3.5"
     requirement_title: Deployment with quality and change control processes
+    controls: [validation.change_control]
     when:
       all:
         - {field: endpoint_name, op: truthy}
@@ -350,6 +368,7 @@ rules:
     dimension: approval
     requirement: "3.4"
     requirement_title: Independent review and model approval
+    controls: [validation.approval]
     status: proposed
     when:
       all:
@@ -372,6 +391,7 @@ rules:
     dimension: approval
     requirement: "3.4"
     requirement_title: Independent review and model approval
+    controls: [validation.approval]
     status: proposed
     when:
       all:

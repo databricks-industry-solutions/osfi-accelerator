@@ -1,0 +1,331 @@
+contract: osfi-mrm/framework@1
+framework_id: JP_FSA_Principles-for-Model-Risk-Management_2021_EN
+title: Principles for Model Risk Management (provisional English translation)
+issuer: JFSA
+jurisdiction: Japan
+source:
+  document: JP_FSA_Principles-for-Model-Risk-Management_2021_EN.pdf
+  url: https://www.fsa.go.jp/en/news/2021/20211112/pdf_01.pdf
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: I
+  page: 3
+  quote: financial institutions need to manage the risks stemming from all sorts of the models, regardless
+    of whether the models are used for regulatory purposes. The need for comprehensive model risk management
+    is gaining greater significance in light of the pervasive use of models in almost every aspect of
+    financial institutions' activities.
+  title: Objective
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "The need for comprehensive model risk management is gaining greater
+    significance"'
+- id: 3) Application
+  page: 5
+  quote: Firms may customize the practical application of the principles in a manner consistent with the
+    risk profile, the extent of the model use, the complexity of the models used, and the overall risk
+    management framework of the firm.
+  title: Application
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  rationale: 'governance.framework: "firms should establish appropriate prioritization"; governance.risk_rating:
+    "appropriate prioritization based on the potential risk of the model and their tolerance to model
+    risk"'
+- id: '1.1'
+  page: 8
+  quote: The board of directors and senior management should establish a robust framework of comprehensive
+    model risk management, as part of the firm's overall risk management framework. The board of directors
+    may delegate its responsibilities to execute and maintain a model risk management framework to senior
+    management or relevant committees.
+  title: Board of Directors and Senior Management Responsibilities
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "establish a robust framework of comprehensive model risk management";
+    governance.roles: "overall model risk and compliance with the policies should be periodically reported
+    to the board of directors"'
+- id: '1.2'
+  page: 8
+  quote: The model risk management framework should be commensurate with the firm's characteristics, risk
+    profile, nature of model risk, and tolerance for model risk. It should also be on a group-wide basis
+    and an appropriate level of consistency should be sought across entities, regions and jurisdictions.
+  title: Model Risk Management Framework
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "model risk management framework should be commensurate with the firm''s
+    characteristics, risk profile, nature of model risk, and tolerance for model risk"'
+- id: '1.3'
+  page: 8
+  quote: Firms should set the policies and procedures to formalize the model risk management framework
+    and activities. Policies and procedures should cover all aspects of model risk management, including
+    model definition, roles and responsibilities, model inventory, model development, implementation,
+    and model validation.
+  title: Policies and Procedures
+  controls:
+  - governance.framework
+  - development.documentation
+  rationale: 'governance.framework: "Firms should set the policies and procedures to formalize the model
+    risk management framework and activities"; development.documentation: "they need to ensure that documentation
+    is sufficiently detailed and granular in light of the purpose so that the necessary information is
+    clearly communicated"'
+- id: '1.4'
+  page: 9
+  quote: 'Firms should clearly articulate the roles and responsibilities of relevant stakeholders in model
+    risk management. Whereas the roles and responsibilities vary depending on the model risk management
+    framework of the firm, these should include: (i) ownership of models, and (ii) control of model risk
+    by independent parties:'
+  title: Roles and Responsibilities
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "Firms should clearly articulate the roles and responsibilities of relevant
+    stakeholders in model risk management"; governance.ownership: "a firm should designate a "model owner,"
+    a unit or an individual who is accountable for the use and performance of the model"'
+- id: '2.1'
+  page: 9
+  quote: Based on the definition set out in their model risk management framework, firms should identify
+    "models" – the scope of model risk management. Typically, the 1LoD should be responsible for identification
+    of models and the 2LoD should be responsible for assessment of a model and non-model.
+  title: Model Identification
+  controls:
+  - governance.inventory
+  - governance.classification
+  rationale: 'governance.inventory: "firms should identify "models" – the scope of model risk management";
+    governance.classification: "the 2LoD should be responsible for assessment of a model and non-model"'
+- id: '2.2'
+  page: 9
+  quote: Firms should record information for models used, under development, or recently ceased to be
+    used in a model inventory. The model inventory should be sufficiently comprehensive and should contain
+    all the information necessary to support the model risk management activities of the firm.
+  title: Model Inventory
+  controls:
+  - governance.inventory
+  - governance.decommission
+  rationale: 'governance.inventory: "Firms should record information for models used, under development,
+    or recently ceased to be used in a model inventory"; governance.decommission: "recently ceased to
+    be used in a model inventory"'
+- id: '2.3'
+  page: 9
+  quote: Each model in the inventory should be assessed for its risk and assigned a risk rating. Risk
+    ratings form the basis of the risk-based approach to model risk management and the key determinant
+    of the level of controls for each of the models (e.g., rigor and frequency of validation).
+  title: Model Risk Rating
+  controls:
+  - governance.risk_rating
+  - governance.inventory
+  rationale: 'governance.risk_rating: "Each model in the inventory should be assessed for its risk and
+    assigned a risk rating"; governance.inventory: "Each model in the inventory should be assessed for
+    its risk and assigned a risk rating"'
+- id: '3.1'
+  page: 10
+  quote: Firms should have a model development process in place to ensure that a model is appropriate
+    for the intended use, in terms of its conceptual soundness, and data quality and suitability for the
+    model.
+  title: Model Development
+  controls:
+  - development.purpose
+  - development.methodology
+  - data.quality
+  rationale: 'development.purpose: "ensure that a model is appropriate for the intended use"; development.methodology:
+    "appropriate for the intended use, in terms of its conceptual soundness"; data.quality: "data quality
+    and suitability for the model"'
+- id: '3.2'
+  page: 10
+  quote: The methodologies, assumptions, limitations, and weaknesses underlying the model should be well
+    documented so that each mechanism and feature of the model is transparent to the stakeholders. Model
+    document should be sufficiently detailed so that independent parties with the relevant expertise (e.g.,
+    model validators) can understand how the model operates.
+  title: Model Document
+  controls:
+  - development.documentation
+  - development.methodology
+  - development.limitations
+  rationale: 'development.documentation: "Model document should be sufficiently detailed so that independent
+    parties with the relevant expertise (e.g., model validators) can understand how the model"; development.methodology:
+    "methodologies, assumptions, limitations, and weaknesses underlying the model should be well documented";
+    development.limitations: "limitations, and weaknesses underlying the model should be well documented"'
+- id: '3.3'
+  page: 10
+  quote: In the model development process, the 1LoD should carry out model testing before the official
+    use of a model. Model testing should evaluate various components and the overall functioning of the
+    model and assess potential limitations to determine whether the model is performing as intended.
+  title: Model Testing
+  controls:
+  - testing.developmental
+  - development.limitations
+  - development.documentation
+  rationale: 'testing.developmental: "the 1LoD should carry out model testing before the official use
+    of a model"; development.limitations: "assess potential limitations to determine whether the model
+    is performing as intended"; development.documentation: "Results of model testing should also be appropriately
+    documented"'
+- id: '4.1'
+  page: 10
+  quote: Prior to its official use and material changes of a model, the model should be subject to validation
+    and internal approval by the 2LoD. Where a model undergoes revalidation, the model should be internally
+    approved for continued use.
+  title: Model Approval
+  controls:
+  - validation.approval
+  - validation.change_control
+  - validation.independent_review
+  rationale: 'validation.approval: "the model should be subject to validation and internal approval by
+    the 2LoD"; validation.change_control: "Prior to its official use and material changes of a model,
+    the model should be subject to validation and internal approval"; validation.independent_review: "the
+    model should be subject to validation and internal approval by the 2LoD"'
+- id: '4.2'
+  page: 11
+  quote: Where a firm allows exceptions to use a model without model approval, this should be temporary
+    and subject to rigorous control by the 2LoD. Such exceptions should be commensurate with the risk
+    of the model.
+  title: Exception to Model Approval
+  controls:
+  - validation.approval
+  - governance.risk_rating
+  rationale: 'validation.approval: "exceptions to use a model without model approval, this should be temporary
+    and subject to rigorous control by the 2LoD"; governance.risk_rating: "Such exceptions should be commensurate
+    with the risk of the model"'
+- id: '5.1'
+  page: 11
+  quote: Once a model goes into use, the model should undergo ongoing monitoring. Ongoing monitoring is
+    typically conducted by the 1LoD and aims to confirm on a regular basis that the model is performing
+    as intended.
+  title: Ongoing Monitoring
+  controls:
+  - testing.monitoring
+  - governance.decommission
+  rationale: 'testing.monitoring: "the model should undergo ongoing monitoring"; governance.decommission:
+    "evaluating if the obsolescence of a model has occurred and verifying if the model needs to be modified
+    or decommissioned"'
+- id: '5.2'
+  page: 11
+  quote: 'Ongoing monitoring should be a documented process: the approaches (e.g., the frequency and method)
+    and results should be adequately documented.'
+  title: Approach to Ongoing Monitoring
+  controls:
+  - testing.monitoring
+  - development.documentation
+  rationale: 'testing.monitoring: "Ongoing monitoring should be a documented process: the approaches (e.g.,
+    the frequency and method) and results should be adequately documented"; development.documentation:
+    "the approaches (e.g., the frequency and method) and results should be adequately documented"'
+- id: '6.1'
+  page: 11
+  quote: Models should be subject to independent validation. Model validation checks the soundness of
+    the model design and concept, appropriateness of the model usage, and the need for restrictions on
+    the use of the model. The results of model validation should be adequately documented and considered
+    as an input for model approval.
+  title: Model Validation
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - validation.issue_management
+  rationale: 'validation.independent_review: "Models should be subject to independent validation"; validation.approval:
+    "results of model validation should be adequately documented and considered as an input for model
+    approval"; validation.issue_management: "The 2LoD should have the authority to require the 1LoD to
+    take appropriate remedial actions"'
+- id: '6.2'
+  page: 12
+  quote: All models should undergo initial validation prior to their official use unless an exception
+    set out in 4.2. is granted. Where material changes are made to a model, the 2LoD should consider the
+    necessity of a validation.
+  title: Types of Model Validation
+  controls:
+  - validation.independent_review
+  - validation.change_control
+  - validation.periodic_review
+  rationale: 'validation.independent_review: "All models should undergo initial validation prior to their
+    official use"; validation.change_control: "Where material changes are made to a model, the 2LoD should
+    consider the necessity of a validation"; validation.periodic_review: "After models go into use, the
+    models should be subject to revalidation to evaluate whether they are actually performing as intended"'
+- id: '6.3'
+  page: 12
+  quote: The scope of model validation should cover evaluation of both model designs and control activities
+    by the 1LoD. This may include, but is not limited to, model documentation, methodology specification,
+    assumption, data, developmental evidence, model implementation, model usage, and ongoing monitoring.
+  title: Methods and Scope of Model Validation
+  controls:
+  - validation.independent_review
+  - testing.developmental
+  - data.quality
+  rationale: 'validation.independent_review: "scope of model validation should cover evaluation of both
+    model designs and control activities by the 1LoD"; testing.developmental: "Where applicable, the methods
+    of validation should include outcomes analysis (a comparison of outputs with actual corresponding
+    data⁠—e.g., backtesting)"; data.quality: "model documentation, methodology specification, assumption,
+    data, developmental evidence, model implementation, model usage, and ongoing monitoring"'
+- id: '6.4'
+  page: 12
+  quote: Firms should ensure a sufficient level of independence of those who undertake model validation
+    from the 1LoD. Independence may be supported by separation of reporting lines and/or incentive structures.
+  title: Independence of Model Validation
+  controls:
+  - validation.independent_review
+  - governance.roles
+  rationale: 'validation.independent_review: "Firms should ensure a sufficient level of independence of
+    those who undertake model validation from the 1LoD"; governance.roles: "Independence may be supported
+    by separation of reporting lines and/or incentive structures"'
+- id: '6.5'
+  page: 12
+  quote: The frequency, rigor, and scope of model validation should be commensurate with the risk of the
+    model. In particular, the frequency and prioritization of revalidation should be consistent with the
+    risk rating of a model, and firms should also take into account factors such as changes in the environment,
+    deterioration in model performance, and restrictions of model usage.
+  title: The Risk-Based Approach to Model Validation
+  controls:
+  - validation.periodic_review
+  - governance.risk_rating
+  rationale: 'validation.periodic_review: "frequency and prioritization of revalidation should be consistent
+    with the risk rating of a model, and firms should also take into account factors such as"; governance.risk_rating:
+    "frequency, rigor, and scope of model validation should be commensurate with the risk of the model"'
+- id: '7.1'
+  page: 13
+  quote: As many elements of vendor models and other third-party products (e.g., data and parameters used
+    in a model) are often proprietary, firms are likely to have limited access to product information,
+    such as the methodologies, assumptions, and data. Even with these constraints, the firms should manage
+    and mitigate the associated risk to an acceptable level under their overall model risk management
+  title: Vendor Products
+  controls:
+  - governance.third_party
+  rationale: 'governance.third_party: "firms should manage and mitigate the associated risk to an acceptable
+    level under their overall model risk management framework"'
+- id: '7.2'
+  page: 13
+  quote: 'The risk management of vendor models and other third party products involves approaches different
+    from those for in-house models and products. Examples of such approaches include: selecting appropriate
+    vendors and products; requesting vendors to provide information as detailed as possible so that the
+    firm could have a better understanding of the model''s limitations and assumptions;'
+  title: Risk Management of Vendor Products
+  controls:
+  - governance.third_party
+  - development.limitations
+  - validation.independent_review
+  rationale: 'governance.third_party: "risk management of vendor models and other third party products";
+    development.limitations: "requesting vendors to provide information as detailed as possible so that
+    the firm could have a better understanding of the model''s limitations and assumptions"; validation.independent_review:
+    "performing model validation based on the best available information"'
+- id: '7.3'
+  page: 13
+  quote: Where firms use external resources in executing certain activities of the model risk management
+    (e.g., model validation and model review), they should be able to understand and evaluate the results
+    of the activities performed by the external service provider.
+  title: Use of External Resources
+  controls:
+  - governance.third_party
+  - validation.independent_review
+  rationale: 'governance.third_party: "Due diligence and other control processes associated with outsourcing
+    should be consistent with the firm''s existing third-party risk management framework"; validation.independent_review:
+    "they should be able to understand and evaluate the results of the activities performed by the external
+    service provider"'
+- id: '8.1'
+  page: 13
+  quote: Internal audit functions should independently evaluate and verify whether the model risk management
+    framework and the practice are comprehensive, rigorous, and effective. As part of the firm's overall
+    internal audit activities, findings from internal audit related to model risk management should be
+    documented and reported to the board of directors or its relevant committees.
+  title: Roles of Internal Audit
+  controls:
+  - governance.roles
+  - validation.issue_management
+  rationale: 'governance.roles: "Internal audit functions should independently evaluate and verify whether
+    the model risk management framework and the practice are comprehensive, rigorous, and"; validation.issue_management:
+    "findings from internal audit related to model risk management should be documented and reported to
+    the board of directors or its relevant committees"'

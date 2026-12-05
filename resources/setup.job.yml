@@ -10,6 +10,7 @@ resources:
             notebook_path: ../notebooks/00_setup.py
             base_parameters:
               app_principal: ${resources.apps.mrm_registry.service_principal_client_id}
+              frameworks_seed_dir: ${workspace.file_path}/frameworks
       environments:
         - environment_key: core
           spec:

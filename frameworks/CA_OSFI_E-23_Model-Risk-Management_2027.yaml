@@ -1,0 +1,193 @@
+contract: osfi-mrm/framework@1
+framework_id: CA_OSFI_E-23_Model-Risk-Management_2027
+title: Guideline E-23 — Model Risk Management
+issuer: OSFI
+jurisdiction: Canada
+version: '2027'
+effective_date: '2027-05-01'
+source:
+  document: CA_OSFI_E-23_Model-Risk-Management_2027.pdf
+  url: https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027
+review: draft
+generated_by: human
+requirements:
+- id: Principle 1.1
+  title: Organizational enablement
+  quote: 'Principle 1.1: Effective reporting structures and proper resourcing should enable sound model
+    governance.'
+  page: 6
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: Senior management defines MRM roles, skilled resourcing and board reporting.
+- id: Principle 1.2
+  title: Model risk management framework
+  quote: 'Principle 1.2: The MRM framework should align risk-taking activities to strategic objectives
+    and risk appetite.'
+  page: 7
+  controls:
+  - governance.framework
+  - governance.third_party
+  rationale: A periodically reviewed framework tied to risk appetite that also covers externally sourced
+    models and data.
+- id: Principle 1.3
+  title: Use of models
+  quote: 'Principle 1.3: Models should be appropriate for their business purposes.'
+  page: 8
+  controls:
+  - development.purpose
+  - governance.decommission
+  rationale: Models are deployed only for a clear purpose and retired when no longer fit for it.
+- id: Principle 2.1
+  title: Model identification
+  quote: 'Principle 2.1: Institutions should identify and track all models in use or recently decommissioned.'
+  page: 9
+  controls:
+  - governance.inventory
+  - governance.third_party
+  - governance.risk_rating
+  - governance.decommission
+  rationale: An enterprise inventory of all models with non-negligible risk, including vendor and third-party
+    models.
+- id: Principle 2.2
+  title: Model risk rating
+  quote: 'Principle 2.2: Institutions should establish a model risk rating approach that assesses key
+    dimensions of model risk.'
+  page: 10
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  - governance.third_party
+  rationale: Each model gets a rating built from factors that include model complexity and level of autonomy.
+- id: Principle 2.3
+  title: Risk management intensity
+  quote: 'Principle 2.3: The scope, scale, and intensity of MRM should be commensurate with the risk introduced
+    by the model.'
+  page: 11
+  controls:
+  - governance.risk_rating
+  rationale: The rating drives review, documentation, approval and monitoring intensity.
+- id: Principle 3.1
+  title: Policies, procedures, and controls
+  quote: 'Principle 3.1: MRM policies, procedures, and controls should be robust, flexible, and lead to
+    effective requirements applied across the model lifecycle.'
+  page: 12
+  controls:
+  - governance.framework
+  - governance.roles
+  - governance.ownership
+  - development.documentation
+  - validation.independent_review
+  rationale: Lifecycle policies that define explicit responsibilities for owners, reviewers and users.
+- id: Model rationale
+  title: Model rationale
+  quote: Model owners should establish a clear rationale for deploying a new model or modifying an existing
+    model.
+  page: 13
+  controls:
+  - development.purpose
+  - fairness.explainability
+  - fairness.bias
+  - fairness.human_oversight
+  - governance.ownership
+  rationale: Purpose and use case, plus explainability, bias and alternative controls for AI/ML and autonomous
+    models.
+- id: Principle 3.2
+  title: Model data
+  quote: 'Principle 3.2: Data used to develop the model should be suitable for the intended use.'
+  page: 14
+  controls:
+  - data.quality
+  - data.lineage
+  - fairness.bias
+  rationale: Data must be accurate, representative, compliant, traceable (documented lineage) and checked
+    for bias.
+- id: Principle 3.3
+  title: Model development
+  quote: 'Principle 3.3: Institutions should have model development processes that set clear standards
+    for performance and documentation.'
+  page: 15
+  controls:
+  - development.documentation
+  - development.methodology
+  - testing.developmental
+  - testing.genai_evaluation
+  - development.limitations
+  - data.lineage
+  - fairness.explainability
+  - testing.monitoring
+  rationale: Documentation standards, sound methodology and developer performance tests, including for
+    AI/ML models.
+- id: Principle 3.4
+  title: Model review
+  quote: 'Principle 3.4: Institutions should have a process to independently assess conceptual soundness
+    and performance of models.'
+  page: 16
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - validation.periodic_review
+  - validation.issue_management
+  - validation.change_control
+  - governance.risk_rating
+  - data.quality
+  - development.limitations
+  - fairness.explainability
+  - governance.third_party
+  rationale: Independent review on new models, changes, breaches and a risk-based schedule, with findings
+    documented.
+- id: Model approval
+  title: Model approval
+  quote: Model approval processes should occur throughout the model lifecycle.
+  page: 17
+  controls:
+  - validation.approval
+  - development.limitations
+  - governance.risk_rating
+  rationale: Approval for production use, possibly with known limitations and compensating mitigants.
+- id: Principle 3.5
+  title: Model deployment
+  quote: 'Principle 3.5: Models should be deployed in an environment with quality and change control processes.'
+  page: 17
+  controls:
+  - validation.change_control
+  - validation.approval
+  - testing.developmental
+  - data.quality
+  - fairness.explainability
+  rationale: Controlled, tested deployment with documented approval hierarchies and change control.
+- id: Principle 3.6
+  title: Model monitoring
+  quote: 'Principle 3.6: Institutions should have defined standards for model monitoring, and model decommission.'
+  page: 18
+  controls:
+  - testing.monitoring
+  - fairness.human_oversight
+  - governance.decommission
+  - validation.issue_management
+  - development.dependencies
+  rationale: Monitoring standards, thresholds and escalation, AI/ML autonomy and drift, and decommissioning.
+- id: Model decommission
+  title: Model decommission
+  quote: Model decommission is the formal retirement of a model from active use.
+  page: 19
+  controls:
+  - governance.decommission
+  - governance.inventory
+  - governance.third_party
+  rationale: A disciplined retirement process; the inventory keeps decommissioned models.
+- id: Appendix 1
+  title: Information tracking for models
+  quote: 'At a minimum, institutions should maintain the following for each identified model:'
+  page: 19
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - data.lineage
+  - development.dependencies
+  - governance.risk_rating
+  - governance.third_party
+  - development.purpose
+  - development.limitations
+  rationale: Inventory fields include model ID, owner, data sources, dependencies, limitations and review
+    dates.

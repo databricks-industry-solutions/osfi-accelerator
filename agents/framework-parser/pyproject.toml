@@ -1,0 +1,37 @@
+[project]
+name = "osfi-framework-parser"
+version = "0.1.0"
+description = "Idempotent regulation parse agent (Agent Bricks DurableAgentServer + Lakebase ledger)"
+requires-python = ">=3.11"
+dependencies = [
+    "databricks-agentbricks==0.11.0",
+    "databricks-ai-bridge>=0.22.0",
+    "databricks-sdk>=0.124.0",
+    # FastAPI >= 0.141 adds built-in OpenTelemetry request logging that activates when a logger
+    # provider is configured, as on Databricks Apps, where it fails (get_logger() TypeError) on
+    # every request. Agent Bricks needs >= 0.129.
+    "fastapi>=0.129.0,<0.141",
+    "psycopg[binary,pool]>=3.1",
+    "pyyaml>=6",
+    "uvicorn>=0.41.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# osfi_mrm is vendored from ../../src by scripts/deploy_framework_agent.sh (gitignored).
+packages = ["agent", "runtime", "osfi_mrm"]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "httpx>=0.28.1"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[project.scripts]
+start-server = "runtime.main:main"

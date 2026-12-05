@@ -1,0 +1,65 @@
+contract: osfi-mrm/framework@1
+framework_id: ZA_PA_G9-2022_Credit-Risk-Models_2022
+title: Guidance Note G9/2022 — Matters related to the credit risk models of banks
+issuer: Prudential Authority
+jurisdiction: South Africa
+source:
+  document: ZA_PA_G9-2022_Credit-Risk-Models_2022.pdf
+  url: https://www.resbank.co.za
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: 8.6.1
+  page: 14
+  quote: Regardless of approach, model specific assessments should always be performed to ensure that
+    appropriate adjustments are made and comply with the letter and spirit of the respective requirements
+    specified in the Regulations.
+  title: Rating philosophy and downturn adjustment assessments for PD/LGD models
+  controls:
+  - development.methodology
+  - testing.developmental
+  - validation.independent_review
+  - development.limitations
+  rationale: 'development.methodology: "IRB banks should accordingly use various approaches ranging from
+    quantitative to judgement-based approaches"; testing.developmental: "Assessments should include tests
+    around rating philosophy, that is, whether PD estimates are through the cycle in line with regulatory
+    requirements"; validation.independent_review: "various validation approaches and factors will guide
+    the assessments"; development.limitations: "pros and cons to each - including for instance a lack
+    of data for low default portfolios"'
+- id: 8.6.2
+  page: 14
+  quote: Real estate models rely on multiple inputs and relatively complex methodologies. Data is often
+    a challenge and development teams rely on expert judgement or external data.
+  title: Data challenges and expert judgement in real estate models
+  controls:
+  - data.quality
+  - development.methodology
+  - development.limitations
+  - data.lineage
+  rationale: 'data.quality: "Data is often a challenge and development teams rely on expert judgement
+    or external data"; development.methodology: "a lot of reliance placed on simulations for instance
+    Brownian motion, most often with little to no justification of its appropriateness"; development.limitations:
+    "even though data may be available, it sometimes does not support underlying assumptions of the models";
+    data.lineage: "development teams rely on expert judgement or external data"'
+- id: 8.6.3
+  page: 14
+  quote: The PA expects validation to assess these various elements, and this invariably requires the
+    use of non-traditional validation tools that are a combination of quantitative and qualitative tests.
+  title: Expansion of validation toolkit for real estate and low default portfolio models
+  controls:
+  - validation.independent_review
+  - testing.developmental
+  rationale: 'validation.independent_review: "The PA expects validation to assess these various elements,
+    and this invariably requires the use of non-traditional validation tools that are a combination of";
+    testing.developmental: "A common test used by some banks is a correlation assessment of model outputs
+    and expert rankings. Benchmarking against external data sources and hypothetical"'
+- id: 9. Acknowledgement of receipt
+  page: 14
+  quote: Kindly ensure that a copy of this guidance note is made available to your institution's independent
+    auditors. The attached acknowledgment of receipt, duly completed and signed by the Chief Executive
+    Officer of the institution should be returned to the PA at the earliest convenience.
+  title: Acknowledgement of receipt by CEO and distribution to auditors
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "acknowledgment of receipt, duly completed and signed by the Chief Executive
+    Officer of the institution"'

@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     from mrm_app.routes import (
         appetite_ns,
         ask_ns,
+        frameworks_ns,
         guidelines_ns,
         health_ns,
         prevalidate_ns,
@@ -75,6 +76,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     api.add_namespace(ask_ns, path="/api/ask")
     api.add_namespace(guidelines_ns, path="/api/guidelines")
     api.add_namespace(prevalidate_ns, path="/api/prevalidate")
+    api.add_namespace(frameworks_ns, path="/api/frameworks")
 
     # Error bodies are generic on purpose: SDK and warehouse messages can carry hosts, ids or
     # object names, so the detail is logged server side only.

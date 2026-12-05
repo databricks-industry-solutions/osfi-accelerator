@@ -1,10 +1,16 @@
-"""Idempotent foundation: schemas, registry tables, views, UC functions, comments, grants."""
+"""Idempotent foundation: schemas, registry and framework tables, the frameworks volume, views,
+UC functions, comments, grants."""
 
 from __future__ import annotations
 
 import re
 
 from osfi_mrm.config import Settings
+from osfi_mrm.frameworks.store import (
+    control_status_view_ddl,
+    framework_ddl,
+    framework_status_view_ddl,
+)
 from osfi_mrm.registry.comments import comment_statements
 from osfi_mrm.registry.functions import assistant_function_ddl
 from osfi_mrm.registry.genie import upsert_space
@@ -36,11 +42,14 @@ def setup_statements(settings: Settings, app_principal: str | None) -> list[str]
         f"CREATE SCHEMA IF NOT EXISTS {settings.registry} {marker}",
         f"CREATE SCHEMA IF NOT EXISTS {settings.samples} {marker}",
         *registry_ddl(c, r),
+        *framework_ddl(c, r),
         scorecard_view_ddl(c, r),
         signoff_status_view_ddl(c, r),
         model_facts_view_ddl(c, r),
         metrics_view_ddl(c, r),
         prevalidation_latest_view_ddl(c, r),
+        control_status_view_ddl(c, r),
+        framework_status_view_ddl(c, r),
         *assistant_function_ddl(c, r),
         *comment_statements(c, r),
     ]

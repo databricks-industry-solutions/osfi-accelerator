@@ -54,6 +54,35 @@ variables:
         default: ${var.appetite_emails}
       - name: workspace_dir
         default: ${workspace.root_path}
+  framework_ledger:
+    description: >
+      Lakebase Autoscaling project holding the parse idempotency ledger (resources/ledger.yml).
+      Shared by the parse frameworks job and the deployed parse agent. Blank disables the ledger.
+    default: osfi-mrm-ledger-${bundle.target}
+  frameworks_job_parameters:
+    description: Parameters of the parse frameworks job (the shared ones plus its own).
+    type: complex
+    default:
+      - name: catalog
+        default: ${var.catalog}
+      - name: registry_schema
+        default: ${var.registry_schema}
+      - name: samples_schema
+        default: ${var.samples_schema}
+      - name: discovery_scopes
+        default: ${var.discovery_scopes}
+      - name: llm_endpoint
+        default: ${var.llm_endpoint}
+      - name: warehouse_id
+        default: ${var.warehouse_id}
+      - name: appetite_emails
+        default: ${var.appetite_emails}
+      - name: workspace_dir
+        default: ${workspace.root_path}
+      - name: framework_ledger
+        default: ${var.framework_ledger}
+      - name: guidelines
+        default: ""
 
 targets:
   dev:

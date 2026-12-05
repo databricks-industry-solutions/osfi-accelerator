@@ -239,7 +239,7 @@ def test_only_ask_and_signoff_decisions_accept_writes():
     app = make_app(FakeExecutor())
     allowed = {"/api/ask", "/api/signoff/decisions", "/api/signoff/exemptions",
                "/api/appetite/remediations", "/api/appetite/board-reports",
-               "/api/signoff/conditions/met"}
+               "/api/signoff/conditions/met", "/api/frameworks/attestations"}
     for rule in app.url_map.iter_rules():
         if rule.rule.startswith("/api/") and rule.rule not in allowed:
             assert not (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}), rule.rule

@@ -1,0 +1,308 @@
+contract: osfi-mrm/framework@1
+framework_id: INTL_NIST_AI-RMF-1.0
+title: AI Risk Management Framework 1.0 (AI 100-1)
+issuer: NIST
+jurisdiction: International
+source:
+  document: INTL_NIST_AI-RMF-1.0.pdf
+  url: https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: 1.2.1
+  page: 10
+  quote: 'Risks related to third-party software, hardware, and data: Third-party data or systems can accelerate
+    research and development and facilitate technology transition. They also may complicate risk measurement.'
+  title: Risk Measurement
+  controls:
+  - governance.third_party
+  - governance.risk_rating
+  rationale: 'governance.third_party: "Risks related to third-party software, hardware, and data"; governance.risk_rating:
+    "Risk measurement and management can be complicated by how customers use or integrate third-party
+    data or systems into AI products or services"'
+- id: 1.2.2
+  page: 12
+  quote: Organizations should follow existing regulations and guidelines for risk criteria, tolerance,
+    and response established by organizational, domain, discipline, sector, or professional requirements.
+  title: Risk Tolerance
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  rationale: 'governance.framework: "Organizations should follow existing regulations and guidelines for
+    risk criteria, tolerance, and response"; governance.risk_rating: "Where established guidelines do
+    not exist, organizations should define reasonable risk tolerance."'
+- id: 1.2.3
+  page: 12
+  quote: Policies and resources should be prioritized based on the assessed risk level and potential impact
+    of an AI system.
+  title: Risk Prioritization
+  controls:
+  - governance.risk_rating
+  - development.limitations
+  rationale: 'governance.risk_rating: "Policies and resources should be prioritized based on the assessed
+    risk level and potential impact of an AI system."; development.limitations: "Documenting residual
+    risks will call for the system provider to fully consider the risks of deploying the AI product and
+    will inform end users about potential"'
+- id: 1.2.4
+  page: 14
+  quote: Organizations need to establish and maintain the appropriate accountability mechanisms, roles
+    and responsibilities, culture
+  title: Organizational Integration and Management of Risk
+  controls:
+  - governance.roles
+  - governance.framework
+  rationale: 'governance.roles: "establish and maintain the appropriate accountability mechanisms, roles
+    and responsibilities, culture, and incentive structures for risk management"; governance.framework:
+    "AI risk management should be integrated and incorporated into broader enterprise risk management
+    strategies and processes."'
+- id: '2'
+  page: 14
+  quote: AI actors with TEVV-specific expertise are integrated throughout the AI lifecycle and are especially
+    likely to benefit from the Framework. Performed regularly, TEVV tasks can provide insights relative
+    to technical, societal, legal, and ethical standards or norms, and can assist with anticipating impacts
+    and assessing and tracking emergent risks.
+  title: Audience
+  controls:
+  - governance.roles
+  - validation.independent_review
+  - fairness.bias
+  rationale: 'governance.roles: "AI actors with TEVV-specific expertise are integrated throughout the
+    AI lifecycle"; validation.independent_review: "Note that AI actors in the AI Model dimension (Figure
+    2) are separated as a best practice, with those building and using the models separated from those";
+    fairness.bias: "Decisions that go into the design, development, deployment, evaluation, and use of
+    AI systems reflect systemic and human cognitive biases."'
+- id: '3.1'
+  page: 18
+  quote: Validation is the "confirmation, through the provision of objective evidence
+  title: Valid and Reliable
+  controls:
+  - validation.independent_review
+  - testing.developmental
+  - testing.monitoring
+  rationale: 'validation.independent_review: "confirmation, through the provision of objective evidence";
+    testing.developmental: "Deployment of AI systems which are inaccurate, unreliable"; testing.monitoring:
+    "Reliability is a goal for overall correctness of AI system operation under the conditions of expected
+    use and over a given period of time, including the entire"'
+- id: MEASURE 3.3
+  page: 36
+  quote: Feedback processes for end users and impacted communities to report problems and appeal system
+    outcomes are established and integrated into AI system evaluation metrics.
+  title: Feedback processes for end users and impacted communities
+  controls:
+  - testing.monitoring
+  - fairness.human_oversight
+  rationale: 'testing.monitoring: "Feedback processes for end users and impacted communities to report
+    problems and appeal system outcomes are established and integrated into AI system evaluation"; fairness.human_oversight:
+    "Feedback processes for end users and impacted communities to report problems and appeal system outcomes
+    are established and integrated into AI system evaluation"'
+- id: MEASURE 4.1
+  page: 36
+  quote: Measurement approaches for identifying AI risks are connected to deployment context(s) and informed
+    through consultation with domain experts and other end users. Approaches are documented.
+  title: Measurement approaches connected to deployment context and documented
+  controls:
+  - development.documentation
+  - testing.monitoring
+  rationale: 'development.documentation: "Approaches are documented."; testing.monitoring: "Measurement
+    approaches for identifying AI risks are connected to deployment context(s)"'
+- id: MEASURE 4.2
+  page: 36
+  quote: Measurement results regarding AI system trustworthiness in deployment context(s) and across the
+    AI lifecycle are informed by input from domain experts and relevant AI actors to validate whether
+    the system is performing consistently as intended. Results are documented.
+  title: Measurement results on trustworthiness documented
+  controls:
+  - testing.monitoring
+  - validation.independent_review
+  - development.documentation
+  rationale: 'testing.monitoring: "validate whether the system is performing consistently as intended";
+    validation.independent_review: "informed by input from domain experts and relevant AI actors to validate
+    whether the system is performing consistently as intended"; development.documentation: "Results are
+    documented."'
+- id: MEASURE 4.3
+  page: 36
+  quote: Measurable performance improvements or declines based on consultations with relevant AI actors,
+    including affected communities, and field data about context-relevant risks and trustworthiness characteristics
+    are identified and documented.
+  title: Measurable performance improvements or declines identified and documented
+  controls:
+  - testing.monitoring
+  - development.documentation
+  rationale: 'testing.monitoring: "Measurable performance improvements or declines based on consultations
+    with relevant AI actors, including affected communities, and field data about"; development.documentation:
+    "are identified and documented."'
+- id: 5.4 Manage
+  page: 36
+  quote: The MANAGE function entails allocating risk resources to mapped and measured risks on a regular
+    basis and as defined by the GOVERN function. Risk treatment comprises plans to respond to, recover
+    from, and communicate about incidents or events.
+  title: MANAGE function overview
+  controls:
+  - governance.framework
+  - validation.issue_management
+  rationale: 'governance.framework: "allocating risk resources to mapped and measured risks on a regular
+    basis and as defined by the GOVERN function"; validation.issue_management: "Risk treatment comprises
+    plans to respond to, recover from, and communicate about incidents or events."'
+- id: MANAGE 1.1
+  page: 37
+  quote: A determination is made as to whether the AI system achieves its intended purposes and stated
+    objectives and whether its development or deployment should proceed.
+  title: Determination on AI system achieving intended purposes
+  controls:
+  - validation.approval
+  - development.purpose
+  rationale: 'validation.approval: "A determination is made as to whether the AI system achieves its intended
+    purposes and stated objectives and whether its development or deployment should"; development.purpose:
+    "whether the AI system achieves its intended purposes and stated objectives"'
+- id: MANAGE 1.2
+  page: 37
+  quote: Treatment of documented AI risks is prioritized based on impact, likelihood, and available resources
+    or methods.
+  title: Prioritization of AI risk treatment
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "Treatment of documented AI risks is prioritized based on impact,
+    likelihood, and available resources or methods."'
+- id: MANAGE 1.3
+  page: 37
+  quote: Responses to the AI risks deemed high priority, as identified by the MAP function, are developed,
+    planned, and documented. Risk response options can include mitigating, transferring, avoiding, or
+    accepting.
+  title: Responses to high-priority AI risks developed and documented
+  controls:
+  - development.limitations
+  - development.documentation
+  rationale: 'development.limitations: "Responses to the AI risks deemed high priority, as identified
+    by the MAP function, are developed, planned, and documented."; development.documentation: "are developed,
+    planned, and documented."'
+- id: MANAGE 1.4
+  page: 37
+  quote: Negative residual risks (defined as the sum of all unmitigated risks) to both downstream acquirers
+    of AI systems and end users are documented.
+  title: Negative residual risks documented
+  controls:
+  - development.limitations
+  - development.documentation
+  rationale: 'development.limitations: "Negative residual risks (defined as the sum of all unmitigated
+    risks) to both downstream acquirers of AI systems and end users are documented."; development.documentation:
+    "Negative residual risks (defined as the sum of all unmitigated risks) to both downstream acquirers
+    of AI systems and end users are documented."'
+- id: MANAGE 2.1
+  page: 37
+  quote: Resources required to manage AI risks are taken into account – along with viable non-AI alternative
+    systems, approaches, or methods – to reduce the magnitude or likelihood of potential impacts.
+  title: Resources for AI risk management considered
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "Resources required to manage AI risks are taken into account –
+    along with viable non-AI alternative systems, approaches, or methods – to reduce the magnitude or"'
+- id: MANAGE 2.2
+  page: 37
+  quote: Mechanisms are in place and applied to sustain the value of deployed AI systems.
+  title: Mechanisms to sustain value of deployed AI systems
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "Mechanisms are in place and applied to sustain the value of deployed
+    AI systems."'
+- id: MANAGE 2.3
+  page: 37
+  quote: Procedures are followed to respond to and recover from a previously unknown risk when it is identified.
+  title: Procedures to respond to previously unknown risks
+  controls:
+  - validation.issue_management
+  - validation.periodic_review
+  rationale: 'validation.issue_management: "Procedures are followed to respond to and recover from a previously
+    unknown risk when it is identified."; validation.periodic_review: "Procedures are followed to respond
+    to and recover from a previously unknown risk when it is identified."'
+- id: MANAGE 2.4
+  page: 37
+  quote: Mechanisms are in place and applied, and responsibilities are assigned and understood, to supersede,
+    disengage, or deactivate AI systems that demonstrate performance or outcomes inconsistent with intended
+    use.
+  title: Mechanisms to supersede or deactivate AI systems with inconsistent performance
+  controls:
+  - governance.decommission
+  - fairness.human_oversight
+  - governance.roles
+  rationale: 'governance.decommission: "to supersede, disengage, or deactivate AI systems that demonstrate
+    performance or outcomes inconsistent with intended use."; fairness.human_oversight: "Mechanisms are
+    in place and applied, and responsibilities are assigned and understood, to supersede, disengage, or
+    deactivate AI systems"; governance.roles: "responsibilities are assigned and understood, to supersede,
+    disengage, or deactivate AI systems"'
+- id: MANAGE 3.1
+  page: 37
+  quote: AI risks and benefits from third-party resources are regularly monitored, and risk controls are
+    applied and documented.
+  title: Third-party AI risks monitored and documented
+  controls:
+  - governance.third_party
+  - testing.monitoring
+  rationale: 'governance.third_party: "AI risks and benefits from third-party resources are regularly
+    monitored, and risk controls are applied and documented."; testing.monitoring: "AI risks and benefits
+    from third-party resources are regularly monitored, and risk controls are applied and documented."'
+- id: MANAGE 3.2
+  page: 37
+  quote: Pre-trained models which are used for development are monitored as part of AI system regular
+    monitoring and maintenance.
+  title: Pre-trained models monitored as part of regular AI system monitoring
+  controls:
+  - testing.monitoring
+  - governance.third_party
+  rationale: 'testing.monitoring: "Pre-trained models which are used for development are monitored as
+    part of AI system regular monitoring and maintenance."; governance.third_party: "Pre-trained models
+    which are used for development are monitored as part of AI system regular monitoring and maintenance."'
+- id: MANAGE 4.1
+  page: 38
+  quote: Post-deployment AI system monitoring plans are implemented, including mechanisms for capturing
+    and evaluating input from users and other relevant AI actors, appeal and override, decommissioning,
+    incident response, recovery, and change management.
+  title: Post-deployment monitoring plans implemented
+  controls:
+  - testing.monitoring
+  - governance.decommission
+  - validation.issue_management
+  - validation.change_control
+  - fairness.human_oversight
+  rationale: 'testing.monitoring: "Post-deployment AI system monitoring plans are implemented, including
+    mechanisms for capturing and evaluating input from users and other relevant AI actors"; governance.decommission:
+    "decommissioning"; validation.issue_management: "incident response, recovery, and change management.";
+    validation.change_control: "change management."; fairness.human_oversight: "mechanisms for capturing
+    and evaluating input from users and other relevant AI actors, appeal and override"'
+- id: MANAGE 4.2
+  page: 38
+  quote: Measurable activities for continual improvements are integrated into AI system updates and include
+    regular engagement with interested parties, including relevant AI actors.
+  title: Measurable activities for continual improvements integrated into AI system updates
+  controls:
+  - validation.periodic_review
+  - validation.change_control
+  rationale: 'validation.periodic_review: "Measurable activities for continual improvements are integrated
+    into AI system updates and include regular engagement with interested parties, including"; validation.change_control:
+    "Measurable activities for continual improvements are integrated into AI system updates"'
+- id: MANAGE 4.3
+  page: 38
+  quote: Incidents and errors are communicated to relevant AI actors, including affected communities.
+    Processes for tracking, responding to, and recovering from incidents and errors are followed and documented.
+  title: Incidents and errors communicated and tracked
+  controls:
+  - validation.issue_management
+  - development.documentation
+  rationale: 'validation.issue_management: "Processes for tracking, responding to, and recovering from
+    incidents and errors are followed and documented."; development.documentation: "Processes for tracking,
+    responding to, and recovering from incidents and errors are followed and documented."'
+- id: '1'
+  page: 45
+  quote: Human roles and responsibilities in decision making and overseeing AI systems need to be clearly
+    defined and differentiated. Human-AI configurations can span from fully autonomous to fully manual.
+  title: Human roles and responsibilities in decision making and overseeing AI systems
+  controls:
+  - governance.roles
+  - fairness.human_oversight
+  rationale: 'governance.roles: "Human roles and responsibilities in decision making and overseeing AI
+    systems need to be clearly defined and differentiated."; fairness.human_oversight: "Human-AI configurations
+    can span from fully autonomous to fully manual."'
+- id: '3'
+  page: 45
+  quote: Under certain conditions – for example
+  title: Human-AI interaction results vary
+  controls: []

@@ -1,0 +1,209 @@
+# Universal MRM control catalog — contract osfi-mrm/controls@1.
+#
+# A control is a regulation-neutral statement of evidence a model risk function expects. Frameworks
+# (frameworks/*.yaml, one per regulation or internal policy) map their requirements onto these ids,
+# so the same evidence answers every framework at once.
+#
+# Rules for this file (enforced by osfi_mrm.frameworks.contract and tests):
+#   - `id` is `<domain>.<name>`, lowercase snake case, and is never renamed or reused. Retire a
+#     control by marking it `deprecated: true`, never by deleting it, so existing maps stay valid.
+#   - `domain` is one of the six MRM domains shared with the fsi-mrm accelerator
+#     (governance, data, development, testing, validation, fairness).
+#   - `stage` is when the evidence can first exist: development, validation or production. A
+#     development-time review treats validation/production controls as deferred, not missing.
+#   - Automation lives on the rules, not here: a rule-pack rule lists the controls it evidences
+#     (`controls:` in src/osfi_mrm/rules/packs/*.yaml). A control no active rule names is
+#     documentary: a person attests it per model (control_attestations), once for every
+#     framework. A passing rule means evidence exists, not that the control is effective.
+#   - `description` is written for an agent deciding whether a regulatory requirement maps here:
+#     it states what evidence satisfies the control, not what any one regulation says.
+contract: osfi-mrm/controls@1
+controls:
+  # --- governance -------------------------------------------------------------------------------
+  - id: governance.inventory
+    domain: governance
+    stage: development
+    title: Model inventory
+    description: >-
+      The model is recorded in an enterprise model inventory or registry with a unique identifier
+      and version history, including experimental and recently decommissioned models.
+  - id: governance.ownership
+    domain: governance
+    stage: development
+    title: Accountable owner
+    description: >-
+      A named owner is accountable for the model and recorded in the inventory.
+  - id: governance.classification
+    domain: governance
+    stage: development
+    title: Model classification
+    description: >-
+      The model's type, technique, family or key features (e.g. classifier, GLM, simulation, AI
+      agent; complexity or level of autonomy) are recorded so type-specific requirements apply.
+  - id: governance.risk_rating
+    domain: governance
+    stage: development
+    title: Risk rating and proportionality
+    description: >-
+      The model has an assigned risk rating, tier or materiality based on defined criteria, the
+      rating is reviewed on change, and the intensity of oversight is proportional to it.
+  - id: governance.framework
+    domain: governance
+    stage: development
+    title: MRM framework, policy and risk appetite
+    description: >-
+      The institution maintains a documented, periodically reviewed model risk management
+      framework, policies and procedures aligned to a stated model risk appetite.
+  - id: governance.roles
+    domain: governance
+    stage: development
+    title: Roles, accountability and oversight
+    description: >-
+      Roles and responsibilities across the model lifecycle are defined, with board and senior
+      management oversight, adequate skilled resources, independence and model risk reporting.
+  - id: governance.third_party
+    domain: governance
+    stage: development
+    title: Vendor and third-party models
+    description: >-
+      Vendor, third-party or externally sourced models, data and components are identified,
+      understood and subject to the same risk management as internal models.
+  - id: governance.decommission
+    domain: governance
+    stage: production
+    title: Decommissioning
+    description: >-
+      Models no longer fit for purpose are retired through a defined process that notifies
+      stakeholders, retains the model and documentation, and monitors downstream effects.
+  # --- data -------------------------------------------------------------------------------------
+  - id: data.lineage
+    domain: data
+    stage: development
+    title: Data lineage and provenance
+    description: >-
+      The data sources used to develop the model are recorded with traceable lineage and
+      provenance (data sources and their description, how data is created and accessed).
+  - id: data.quality
+    domain: data
+    stage: development
+    title: Data quality and suitability
+    description: >-
+      Development data is assessed as accurate, complete, representative, timely and compliant
+      for the intended use, including controls over proxy, synthetic and cleansed data.
+  # --- development ------------------------------------------------------------------------------
+  - id: development.purpose
+    domain: development
+    stage: development
+    title: Purpose and intended use
+    description: >-
+      The model's purpose, scope, business use, intended users and approved uses are documented,
+      and use beyond that scope is controlled.
+  - id: development.methodology
+    domain: development
+    stage: development
+    title: Methodology and conceptual soundness
+    description: >-
+      The methodology, key assumptions, design choices and role of expert judgment are documented
+      and justified as conceptually sound for the purpose.
+  - id: development.limitations
+    domain: development
+    stage: development
+    title: Limitations and compensating controls
+    description: >-
+      Known limitations, weaknesses and restrictions on use are documented together with the
+      mitigants or controls applied to them.
+  - id: development.documentation
+    domain: development
+    stage: development
+    title: Documentation standards
+    description: >-
+      Model documentation meets defined standards and is sufficient for another qualified party
+      to understand, reproduce and operate the model.
+  - id: development.dependencies
+    domain: development
+    stage: development
+    title: Model dependencies
+    description: >-
+      Upstream models, tools, endpoints and functions the model depends on are recorded, and
+      aggregate risk from shared dependencies is understood.
+  # --- testing ----------------------------------------------------------------------------------
+  - id: testing.developmental
+    domain: testing
+    stage: development
+    title: Developmental testing and outcomes analysis
+    description: >-
+      Before use, performance is tested against defined criteria (e.g. out-of-sample and
+      out-of-time testing, benchmarking, sensitivity and outcomes analysis).
+  - id: testing.genai_evaluation
+    domain: testing
+    stage: development
+    title: AI and agent behavioural evaluation
+    description: >-
+      AI, machine learning, generative and agentic models have recorded evaluation evidence of
+      their behaviour and performance (for agents, scorer metrics such as correctness, safety and
+      groundedness).
+  - id: testing.monitoring
+    domain: testing
+    stage: production
+    title: Ongoing performance monitoring
+    description: >-
+      The model in use is monitored against defined standards, metrics, thresholds and escalation
+      procedures, including drift in inputs and outputs.
+  # --- validation -------------------------------------------------------------------------------
+  - id: validation.independent_review
+    domain: validation
+    stage: validation
+    title: Independent review and effective challenge
+    description: >-
+      Conceptual soundness, data and performance are reviewed by objective, competent parties
+      independent of development, and the review outcome is documented.
+  - id: validation.approval
+    domain: validation
+    stage: validation
+    title: Approval for use
+    description: >-
+      Models are approved for use by a designated approver or approval hierarchy, and the version
+      approved for production is explicitly designated (for example a champion alias).
+  - id: validation.change_control
+    domain: validation
+    stage: production
+    title: Deployment and change control
+    description: >-
+      Deployment into production follows controlled, tested and documented procedures, and model
+      changes are versioned, assessed for materiality and re-approved where required.
+  - id: validation.periodic_review
+    domain: validation
+    stage: production
+    title: Periodic and triggered review
+    description: >-
+      Models are re-reviewed on a risk-based schedule and on trigger events such as performance
+      breaches, material changes or data changes.
+  - id: validation.issue_management
+    domain: validation
+    stage: production
+    title: Findings and remediation tracking
+    description: >-
+      Review findings, exceptions and remediation actions are tracked with owners and timelines
+      through to resolution.
+  # --- fairness ---------------------------------------------------------------------------------
+  - id: fairness.bias
+    domain: fairness
+    stage: development
+    title: Bias and fair outcomes
+    description: >-
+      The potential for biased or unfair outcomes, including through data, is assessed and managed,
+      along with related ethical, privacy and customer impacts.
+  - id: fairness.explainability
+    domain: fairness
+    stage: development
+    title: Transparency and explainability
+    description: >-
+      The level of explainability required for the model's use is defined and met, and outputs
+      are explained to the appropriate stakeholders.
+  - id: fairness.human_oversight
+    domain: fairness
+    stage: production
+    title: Human oversight of autonomous behaviour
+    description: >-
+      Autonomous or self-learning behaviour is subject to human oversight, alternative controls
+      and contingency plans.

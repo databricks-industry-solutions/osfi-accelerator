@@ -1,0 +1,426 @@
+contract: osfi-mrm/framework@1
+framework_id: BR_BCB_Modelo-Interno-Risco-Mercado
+title: Informações sobre o Modelo Interno de Risco de Mercado (market-risk models only)
+issuer: BCB
+jurisdiction: Brazil
+source:
+  document: BR_BCB_Modelo-Interno-Risco-Mercado.pdf
+  url: https://www.bcb.gov.br
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: '1.1'
+  page: 2
+  quote: Empresas do conglomerado com exposição relevante a risco de mercado, justificando a relevância.
+  title: Abrangência
+  controls:
+  - governance.inventory
+  rationale: 'governance.inventory: "Empresas do conglomerado com exposição relevante a risco de mercado"'
+- id: '1.2'
+  page: 2
+  quote: Justificativa para a exclusão de instituições, carteiras de negócio ou fatores de risco, caso
+    o âmbito do pleito não inclua todas as exposições do conglomerado ou instituição.
+  title: Exclusões
+  controls:
+  - development.purpose
+  rationale: 'development.purpose: "exclusão de instituições, carteiras de negócio ou fatores de risco,
+    caso o âmbito do pleito não inclua todas as exposições"'
+- id: '1.3'
+  page: 2
+  quote: VaR de cada instituição financeira e não financeira incluída no modelo interno. Utilizar posição
+    de um dia recente e que represente uma carteira típica.
+  title: Segmentação do risco
+  controls:
+  - governance.inventory
+  rationale: 'governance.inventory: "VaR de cada instituição financeira e não financeira incluída no modelo
+    interno"'
+- id: 2.1.1
+  page: 2
+  quote: Principais comitês envolvidos na gestão de risco, indicando composição, periodicidade de reuniões
+    e atribuições;
+  title: Principais comitês envolvidos na gestão de risco
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "Principais comitês envolvidos na gestão de risco, indicando composição,
+    periodicidade de reuniões e atribuições"'
+- id: 2.1.2
+  page: 2
+  quote: Inventário dos principais relatórios ou apresentações utilizados para comunicação de assuntos
+    relacionados à gestão de risco à alta administração, indicando finalidade, breve descrição do conteúdo,
+    destinatários e periodicidade.
+  title: Inventário dos principais relatórios à alta administração
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "comunicação de assuntos relacionados à gestão de risco à alta administração"'
+- id: 2.2.1
+  page: 2
+  quote: 'Com relação às unidades envolvidas na gestão de risco, como tesouraria, risco de mercado, auditoria,
+    back office, validação e outras, informar: 2.2.1 Atribuições de cada unidade;'
+  title: Atribuições de cada unidade;
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "Atribuições de cada unidade"'
+- id: 2.2.3
+  page: 2
+  quote: Principais gestores, respectivos cargos e telefones para contato;
+  title: Principais gestores, respectivos cargos e telefones para contato;
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "Principais gestores, respectivos cargos e telefones para contato"; governance.ownership:
+    "Principais gestores, respectivos cargos e telefones para contato"'
+- id: 2.3.1
+  page: 3
+  quote: Descrição resumida dos principais documentos que estabelecem diretrizes, políticas e procedimentos
+    para a gestão de risco de mercado;
+  title: Descrição resumida dos principais documentos de políticas de gestão de risco
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "documentos que estabelecem diretrizes, políticas e procedimentos
+    para a gestão de risco de mercado"'
+- id: 2.3.2
+  page: 3
+  quote: Procedimentos para a aprovação de alterações nos processos e nas políticas relacionadas à gestão
+    de risco de mercado e aos modelos de mensuração.
+  title: Procedimentos para aprovação de alterações nos processos e políticas
+  controls:
+  - validation.change_control
+  - governance.framework
+  rationale: 'validation.change_control: "aprovação de alterações nos processos e nas políticas relacionadas
+    à gestão de risco de mercado e aos modelos de mensuração"; governance.framework: "aprovação de alterações
+    nos processos e nas políticas relacionadas à gestão de risco de mercado"'
+- id: 2.4.1
+  page: 3
+  quote: Políticas, estratégias e objetivos da área de tesouraria, com indicação dos principais instrumentos
+    para sua viabilização e acompanhamento;
+  title: Atuação da Tesouraria
+  controls:
+  - development.purpose
+  rationale: 'development.purpose: "Políticas, estratégias e objetivos da área de tesouraria, com indicação
+    dos principais instrumentos para sua viabilização"'
+- id: 2.4.2
+  page: 3
+  quote: Política para classificação de operações na carteira de negociação prevista no artigo 5o da Resolução
+    no 3.464, de 26/06/2007;
+  title: Classificação de operações
+  controls:
+  - governance.classification
+  rationale: 'governance.classification: "Política para classificação de operações na carteira de negociação"'
+- id: 2.4.4
+  page: 3
+  quote: Processo para desenvolvimento e aprovação de novos produtos; b. Procedimentos de acompanhamento
+    posteriores à aprovação.
+  title: Novos produtos
+  controls:
+  - validation.approval
+  - testing.monitoring
+  rationale: 'validation.approval: "Processo para desenvolvimento e aprovação de novos produtos"; testing.monitoring:
+    "Procedimentos de acompanhamento posteriores à aprovação"'
+- id: 3.1.1
+  page: 3
+  quote: 'Abordagem de VaR utilizada para o VaR e para o VaR estressado; b. No caso de uso de Simulação
+    de Monte Carlo: i. Modelos adotados para simulação do comportamento dos fatores de risco.'
+  title: Tipo de abordagem
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "Abordagem de VaR utilizada para o VaR e para o VaR estressado"'
+- id: 3.1.2
+  page: 4
+  quote: Fatores de risco utilizados; b. Discussão da sua suficiência em relação ao perfil de risco da
+    instituição.
+  title: Fatores de risco
+  controls:
+  - development.methodology
+  - development.limitations
+  rationale: 'development.methodology: "Fatores de risco utilizados"; development.limitations: "Discussão
+    da sua suficiência em relação ao perfil de risco da instituição"'
+- id: 3.1.3
+  page: 4
+  quote: Outras ferramentas de mensuração de risco utilizadas pela instituição, se houver.
+  title: Outras ferramentas de mensuração de risco utilizadas pela instituição, se houver.
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "Outras ferramentas de mensuração de risco utilizadas pela instituição"'
+- id: 3.2.1
+  page: 4
+  quote: Metodologia para estimação do risco de mercado no horizonte regulamentar (período de manutenção
+    mínimo de 10 dias úteis); ii. Tratamento dado a exposições menos líquidas e forma de impacto no VaR.
+  title: Parâmetros internos
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "Metodologia para estimação do risco de mercado no horizonte regulamentar"'
+- id: 3.2.2
+  page: 4
+  quote: Citar sucintamente as variáveis de mercado capturadas, indicando as fontes de informação; b.
+    Descrever os cálculos e as metodologias utilizadas para apreçamento de instrumentos
+  title: Dados de mercado
+  controls:
+  - data.lineage
+  - data.quality
+  rationale: 'data.lineage: "variáveis de mercado capturadas, indicando as fontes de informação"; data.quality:
+    "cálculos e as metodologias utilizadas para apreçamento de instrumentos, tais como: obtenção das curvas,
+    tratamento de instrumentos com pouca liquidez"'
+- id: 3.2.3
+  page: 4
+  quote: Procedimentos para mapeamento dos fluxos de caixa dos instrumentos; b. Metodologia para decomposição
+    ou mapeamento em fatores de risco, com especificação dos cálculos por tipo de produto;
+  title: Dados de posições
+  controls:
+  - data.lineage
+  - development.methodology
+  rationale: 'data.lineage: "Procedimentos para mapeamento dos fluxos de caixa dos instrumentos"; development.methodology:
+    "Metodologia para decomposição ou mapeamento em fatores de risco, com especificação dos cálculos por
+    tipo de produto"'
+- id: 3.3.1
+  page: 4
+  quote: Limitações da metodologia e das premissas do modelo com relação às características dos produtos
+    negociados;
+  title: Limitações da metodologia e das premissas do modelo com relação às características dos produtos
+    negociados;
+  controls:
+  - development.limitations
+  rationale: 'development.limitations: "Limitações da metodologia e das premissas do modelo com relação
+    às características dos produtos negociados"'
+- id: 3.3.2
+  page: 4
+  quote: Demais limitações relacionadas ao processo de mensuração de risco de mercado;
+  title: Demais limitações relacionadas ao processo de mensuração de risco de mercado;
+  controls:
+  - development.limitations
+  rationale: 'development.limitations: "Demais limitações relacionadas ao processo de mensuração de risco
+    de mercado"'
+- id: 3.3.3
+  page: 4
+  quote: Impacto dessas limitações no cálculo do VaR.
+  title: Impacto dessas limitações no cálculo do VaR.
+  controls:
+  - development.limitations
+  rationale: 'development.limitations: "Impacto dessas limitações no cálculo do VaR"'
+- id: 4.1.1
+  page: 5
+  quote: Definição e aprovação dos cenários de estresse (incluindo responsáveis pelas tarefas e prazos
+    de revisão);
+  title: Definição e aprovação dos cenários de estresse
+  controls:
+  - validation.approval
+  - governance.roles
+  - validation.periodic_review
+  rationale: 'validation.approval: "aprovação dos cenários de estresse"; governance.roles: "responsáveis
+    pelas tarefas e prazos de revisão"; validation.periodic_review: "prazos de revisão"'
+- id: 4.1.2
+  page: 5
+  quote: Premissas dos cenários de estresse vigentes;
+  title: Premissas dos cenários de estresse vigentes
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "Premissas dos cenários de estresse vigentes"'
+- id: 4.1.3
+  page: 5
+  quote: Periodicidade de realização dos testes.
+  title: Periodicidade de realização dos testes
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "Periodicidade de realização dos testes"'
+- id: 4.2.1
+  page: 5
+  quote: Uso dos resultados no estabelecimento de políticas, de limites de assunção de risco e de planos
+    de contingência;
+  title: Uso dos resultados no estabelecimento de políticas e limites
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Uso dos resultados no estabelecimento de políticas, de limites de
+    assunção de risco e de planos de contingência"'
+- id: 5.1.1
+  page: 5
+  quote: Periodicidade de realização;
+  title: Periodicidade de realização
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "Periodicidade de realização"'
+- id: 5.1.5
+  page: 5
+  quote: Unidade responsável pela execução;
+  title: Unidade responsável pela execução
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "Unidade responsável pela execução"'
+- id: 5.1.6
+  page: 5
+  quote: Detalhamento do procedimento para obtenção dos resultados efetivos e hipotéticos.
+  title: Detalhamento do procedimento para obtenção dos resultados efetivos e hipotéticos
+  controls:
+  - testing.developmental
+  rationale: 'testing.developmental: "procedimento para obtenção dos resultados efetivos e hipotéticos"'
+- id: 5.2.1
+  page: 5
+  quote: Análises efetuadas em complemento à contagem do número de exceções;
+  title: Análises efetuadas em complemento à contagem do número de exceções
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  rationale: 'testing.developmental: "Análises efetuadas em complemento à contagem do número de exceções";
+    testing.monitoring: "Análises efetuadas em complemento à contagem do número de exceções"'
+- id: 5.2.2
+  page: 5
+  quote: Exemplos, se houver, de situações em que o backtesting foi utilizado para aprimoramento do modelo,
+    nos últimos 24 meses.
+  title: Exemplos de situações em que o backtesting foi utilizado para aprimoramento do modelo
+  controls:
+  - validation.periodic_review
+  rationale: 'validation.periodic_review: "backtesting foi utilizado para aprimoramento do modelo, nos
+    últimos 24 meses"'
+- id: 6.1.1
+  page: 5
+  quote: Limites para gestão do risco de mercado e valores correntes;
+  title: Limites para gestão do risco de mercado e valores correntes
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Limites para gestão do risco de mercado e valores correntes"'
+- id: 6.1.2
+  page: 5
+  quote: Procedimentos para determinação dos limites e alçadas de decisão (incluir periodicidade de revisão).
+  title: Procedimentos para determinação dos limites e alçadas de decisão
+  controls:
+  - governance.framework
+  - validation.periodic_review
+  rationale: 'governance.framework: "Procedimentos para determinação dos limites e alçadas de decisão";
+    validation.periodic_review: "periodicidade de revisão"'
+- id: 6.2.2
+  page: 5
+  quote: Procedimento adotado em caso de extrapolação de limite. Em caso de convocação de comitê de alto
+    nível, mencionar relação de participantes imprescindíveis, prazo para reunião e para tomada de decisão.
+  title: Procedimento adotado em caso de extrapolação de limite
+  controls:
+  - validation.issue_management
+  - governance.roles
+  rationale: 'validation.issue_management: "Procedimento adotado em caso de extrapolação de limite"; governance.roles:
+    "relação de participantes imprescindíveis, prazo para reunião e para tomada de decisão"'
+- id: 6.2.3
+  page: 6
+  quote: Indicação das cinco extrapolações mais recentes e medidas adotadas.
+  title: Indicação das cinco extrapolações mais recentes e medidas adotadas.
+  controls:
+  - validation.issue_management
+  - testing.monitoring
+  rationale: 'validation.issue_management: "cinco extrapolações mais recentes e medidas adotadas"; testing.monitoring:
+    "cinco extrapolações mais recentes e medidas adotadas"'
+- id: 7. Relatórios da área de risco
+  page: 6
+  quote: Inventário dos principais relatórios utilizados pela área de risco de mercado, indicando finalidade,
+    breve descrição do conteúdo, destinatários e periodicidade.
+  title: Relatórios da área de risco
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "Inventário dos principais relatórios utilizados pela área de risco de
+    mercado, indicando finalidade, breve descrição do conteúdo, destinatários e periodicidade"'
+- id: 8.1.1
+  page: 6
+  quote: Diagrama explicativo e descrição sucinta dos sistemas e de outras fontes de informação envolvidos
+    na apuração dos resultados de tesouraria, no cálculo dos preços dos instrumentos financeiros negociados,
+    na obtenção dos dados de entrada do modelo e na mensuração e controle de risco de mercado.
+  title: Diagrama explicativo e descrição dos sistemas
+  controls:
+  - data.lineage
+  - development.dependencies
+  rationale: 'data.lineage: "fontes de informação envolvidos na apuração dos resultados de tesouraria,
+    no cálculo dos preços dos instrumentos financeiros negociados, na obtenção dos dados"; development.dependencies:
+    "sistemas e de outras fontes de informação envolvidos na apuração dos resultados de tesouraria"'
+- id: 8.1.2
+  page: 6
+  quote: Fluxo de informações entre os referidos sistemas, especificando interfaces automáticas e manuais.
+    Para estas últimas, descrever os controles compensatórios existentes e a previsão de automação dos
+    processos.
+  title: Fluxo de informações entre os sistemas
+  controls:
+  - data.lineage
+  - development.dependencies
+  rationale: 'data.lineage: "Fluxo de informações entre os referidos sistemas, especificando interfaces
+    automáticas e manuais"; development.dependencies: "Fluxo de informações entre os referidos sistemas,
+    especificando interfaces automáticas e manuais"'
+- id: 8.2.1
+  page: 6
+  quote: Procedimentos de análise e validação rotineiros
+  title: Procedimentos de análise e validação rotineiros
+  controls:
+  - data.quality
+  - testing.monitoring
+  rationale: 'data.quality: "identificar erros na captura de dados de posições, dados de mercado ou cálculos
+    internos"; testing.monitoring: "Procedimentos de análise e validação rotineiros"'
+- id: 8.2.2
+  page: 6
+  quote: Procedimentos de confirmação, documentação, registro e liquidação de operações de tesouraria,
+    com comentários a respeito dos processos que aferem a qualidade da execução destas rotinas;
+  title: 'Rotinas operacionais (back office):'
+  controls:
+  - data.quality
+  rationale: 'data.quality: "processos que aferem a qualidade da execução destas rotinas"'
+- id: 8.2.3
+  page: 6
+  quote: Procedimentos e infraestrutura tecnológica destinados a garantir a disponibilidade e a integridade
+    das informações, mesmo em situação de contingência;
+  title: Integridade das informações
+  controls:
+  - data.quality
+  - data.lineage
+  rationale: 'data.quality: "garantir a disponibilidade e a integridade das informações, mesmo em situação
+    de contingência"; data.lineage: "Processo de conciliação entre as posições das operações (front office),
+    o sistema contábil e os dados de entrada do sistema de gerenciamento de risco"'
+- id: 9.1.1
+  page: 6
+  quote: Planos de continuidade de negócios para a tesouraria e para as áreas envolvidas na gestão de
+    riscos de mercado;
+  title: Planos de continuidade de negócios para a tesouraria
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Planos de continuidade de negócios para a tesouraria e para as áreas
+    envolvidas na gestão de riscos de mercado"'
+- id: 9.1.2
+  page: 6
+  quote: Procedimentos de aprovação e de atualização dos referidos planos.
+  title: Procedimentos de aprovação e de atualização dos planos
+  controls:
+  - validation.change_control
+  rationale: 'validation.change_control: "Procedimentos de aprovação e de atualização dos referidos planos"'
+- id: 9.2.1
+  page: 6
+  quote: Procedimentos e periodicidade estabelecidos para os testes dos planos de continuidade;
+  title: Procedimentos e periodicidade estabelecidos para os testes dos planos de continuidade
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "Procedimentos e periodicidade estabelecidos para os testes dos planos
+    de continuidade"'
+- id: 10.1.1
+  page: 7
+  quote: Responsáveis pela validação do modelo interno;
+  title: Responsáveis pela validação do modelo interno
+  controls:
+  - validation.independent_review
+  - governance.roles
+  rationale: 'validation.independent_review: "Responsáveis pela validação do modelo interno"; governance.roles:
+    "Responsáveis pela validação do modelo interno"'
+- id: 10.1.2
+  page: 7
+  quote: Etapas do processo de validação do modelo interno;
+  title: Etapas do processo de validação do modelo interno
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "Etapas do processo de validação do modelo interno"'
+- id: 10.1.3
+  page: 7
+  quote: Política que define a periodicidade e as circunstâncias em que devem ser realizadas validações.
+  title: Política que define a periodicidade e as circunstâncias em que devem ser realizadas validações
+  controls:
+  - validation.periodic_review
+  - governance.framework
+  rationale: 'validation.periodic_review: "Política que define a periodicidade e as circunstâncias em
+    que devem ser realizadas validações"; governance.framework: "Política que define a periodicidade e
+    as circunstâncias em que devem ser realizadas validações"'
+- id: '10.2'
+  page: 7
+  quote: Procedimentos adotados para a avaliação do processo de validação e do gerenciamento do risco
+    de mercado.
+  title: Auditoria interna
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "avaliação do processo de validação e do gerenciamento do
+    risco de mercado"'

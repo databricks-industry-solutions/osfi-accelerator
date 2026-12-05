@@ -1,5 +1,6 @@
-"""REST resources. Reads only, except one append-only write: a sign-off decision
-(``POST /api/signoff/decisions``, see ``mrm_app.signoff``). The app never writes to source assets."""
+"""REST resources. Reads, plus append-only writes recorded as the signed-in user: sign-off
+decisions (``mrm_app.signoff``) and control attestations (``POST /api/frameworks/attestations``,
+``mrm_app.frameworks``). The app never writes to source assets."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from mrm_app import (
     current_client,
     current_executor,
     current_settings,
+    frameworks,
     prevalidate,
     signoff,
 )
@@ -25,6 +27,8 @@ signoff_ns = Namespace("signoff", description="Sign-off status, and recording a 
 ask_ns = Namespace("ask", description="Ask MRM: Genie over the registry, as the signed-in user")
 guidelines_ns = Namespace("guidelines", description="Guideline catalog and citation highlighting")
 prevalidate_ns = Namespace("prevalidate", description="On-demand agentic pre-validation (SSE)")
+frameworks_ns = Namespace("frameworks", description="Framework readiness from universal controls, "
+                          "and control attestations")
 
 MAX_QUESTION = 2000
 
@@ -316,3 +320,56 @@ class PrevalidateStream(Resource):
             stream_with_context(prevalidate.stream(inputs, complete, guideline)),
             mimetype="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _model_arg() -> str:
+    value = (request.args.get("model") or "").strip()
+    if len(value) > 512:
+        abort(400, "model is too long")
+    return value
+
+
+@frameworks_ns.route("")
+class Frameworks(Resource):
+    def get(self):
+        """Every loaded framework with status counts (one model with ?model=, else all)."""
+        return frameworks.summary(_reader(), _model_arg())
+
+
+@frameworks_ns.route("/<string:framework_id>")
+class Framework(Resource):
+    def get(self, framework_id):
+        """A framework's requirements, with one model's status per requirement (?model=)."""
+        out = frameworks.framework(_reader(), framework_id, _model_arg())
+        if out is None:
+            abort(404, "Unknown framework")
+        return out
+
+
+@frameworks_ns.route("/controls/<path:model_key>")
+class ModelControls(Resource):
+    def get(self, model_key):
+        """A model's state per universal control: rules, failures and attestations."""
+        return frameworks.model_controls(_reader(), model_key)
+
+
+attestation_model = frameworks_ns.model("Attestation", {
+    "model_key": fields.String(required=True),
+    "control_id": fields.String(required=True),
+    "status": fields.String(required=True, enum=list(frameworks.STATUSES)),
+    "note": fields.String(required=True, description="What was reviewed, and the conclusion"),
+    "evidence_uri": fields.String(description="/Volumes/ path or https:// URL (required for met)"),
+    "valid_until": fields.String(description="YYYY-MM-DD; blank = no expiry"),
+    "this_version_only": fields.Boolean(description="Attest the current version only"),
+})
+
+
+@frameworks_ns.route("/attestations")
+class Attestations(Resource):
+    @frameworks_ns.expect(attestation_model)
+    def post(self):
+        """Append one control attestation for a model, as the signed-in user."""
+        try:
+            return frameworks.record_attestation(_reader(), request.get_json(silent=True)), 201
+        except signoff.SignoffError as e:
+            abort(e.status, str(e))

@@ -6,9 +6,10 @@ from __future__ import annotations
 def comment_statements(catalog: str, registry_schema: str) -> list[str]:
     r = f"{catalog}.{registry_schema}"
     return [
-        (f"COMMENT ON SCHEMA {r} IS 'OSFI E-23 Model Risk Management registry: read-only"
-        " aggregation of model governance evidence harvested from native MLflow/Unity Catalog"
-        " assets.'"),
+        (f"COMMENT ON SCHEMA {r} IS 'Model Risk Management registry: read-only aggregation of"
+        " model governance evidence harvested from native MLflow/Unity Catalog assets, held per"
+        " universal control and reported against each loaded framework (OSFI E-23 and any"
+        " other regulation or policy).'"),
         (f"COMMENT ON TABLE {r}.model_inventory IS 'One row per governed model: identity, type,"
         " registration, serving endpoint, and pointers to its evidence.'"),
         (f"COMMENT ON TABLE {r}.gap_findings IS 'Evidence gaps per model raised by the rule"
@@ -33,8 +34,28 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " (from the rule pack): registration, champion_alias, ownership, model_type,"
         " data_lineage, monitoring, eval_evidence, approval.'"),
         (f"COMMENT ON TABLE {r}.rule_catalog IS 'Deterministic evidence rules from the rule"
-        " packs (one row per rule): guideline, requirement, dimension, severities, and status"
-        " active or proposed.'"),
+        " packs (one row per rule): guideline, requirement, dimension, severities, status"
+        " active or proposed, and controls (the universal control ids the rule evidences, which"
+        " is how one rule serves every framework).'"),
+        (f"COMMENT ON TABLE {r}.controls IS 'Universal MRM control catalog (regulation-neutral)."
+        " A control is automated when an active rule names it (rule_catalog.controls); otherwise"
+        " a person attests it per model in control_attestations.'"),
+        (f"COMMENT ON TABLE {r}.framework_requirements IS 'Requirements of each loaded framework"
+        " (regulation or internal policy; framework_id is the guideline key) with a verbatim"
+        " quote, its page, and the control ids it maps to. review is draft (agent-generated,"
+        " unreviewed) or approved (with reviewed_by and reviewed_at).'"),
+        (f"COMMENT ON TABLE {r}.control_attestations IS 'Attestations of documentary controls per"
+        " model (optionally per version): status met, not_met or not_applicable, with an evidence"
+        " link and who attested. Append only; the latest unexpired row per model and control"
+        " counts, for every framework.'"),
+        (f"COMMENT ON TABLE {r}.control_status IS 'Per model and universal control: state gap,"
+        " evidenced or pending (documentary, not yet attested), with the rules that check it,"
+        " the rules that failed, and the attestation behind it.'"),
+        (f"COMMENT ON TABLE {r}.framework_status IS 'Per model and framework requirement: status"
+        " gap, pending, evidenced or unmapped, rolled up from the controls the requirement maps"
+        " to, with failing and pending controls. Use it to compare frameworks side by side.'"),
+        (f"COMMENT ON TABLE {r}.control_status_history IS 'Snapshot of control_status at each"
+        " framework load (snapshot_at), for questions about the status on a past date.'"),
         (f"COMMENT ON TABLE {r}.rule_candidates IS 'Rules proposed by the guideline agent from"
         " a regulation section, with validation errors and dry-run hits; a person accepts or"
         " rejects each one before it enters a rule pack.'"),

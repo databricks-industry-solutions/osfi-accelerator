@@ -21,6 +21,12 @@ def test_setup_order_without_principal():
     n = 2 + len(tables)
     assert [s.split("(")[0].strip() for s in stmts[2:n]] == [
         f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in tables]
+    framework = ("controls", "framework_requirements", "control_attestations",
+                 "control_status_history")
+    assert stmts[n] == "CREATE VOLUME IF NOT EXISTS cat.reg.frameworks"
+    assert [s.split("(")[0].strip() for s in stmts[n + 1:n + 5]] == [
+        f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in framework]
+    n += 5
     assert stmts[n].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.mrm_scorecard AS"
     assert stmts[n + 1].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.signoff_status AS"
     assert stmts[n + 2].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.model_facts AS"
@@ -28,6 +34,9 @@ def test_setup_order_without_principal():
         "CREATE OR REPLACE VIEW cat.reg.mrm_metrics", "WITH METRICS", "LANGUAGE YAML"]
     assert stmts[n + 4].splitlines()[0] == (
         "CREATE OR REPLACE VIEW cat.reg.prevalidation_latest AS")
+    assert stmts[n + 5].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.control_status AS"
+    assert stmts[n + 6].splitlines()[0] == "CREATE OR REPLACE VIEW cat.reg.framework_status AS"
+    n += 2
     assert stmts[n + 5].startswith("CREATE OR REPLACE FUNCTION cat.reg.get_model_gaps(")
     assert stmts[n + 6].startswith("CREATE OR REPLACE FUNCTION cat.reg.list_models_by_gap(")
     assert stmts[n + 7].startswith("CREATE OR REPLACE FUNCTION cat.reg.is_approved(")
@@ -102,7 +111,8 @@ class _Spark:
 
     def __init__(self, columns=("decision_id", "residual_risk", "justification",
                                 "data_fingerprint", "evidence_hash", "evidence_format",
-                                "submitted_by", "identity_source", "source_system")):
+                                "submitted_by", "identity_source", "source_system",
+                                "controls", "reviewed_by", "reviewed_at")):
         self.statements = []
         self.columns = columns
 
@@ -138,7 +148,8 @@ def test_run_setup_refuses_unmarked_schema_after_one_read():
 def test_migrate_columns_adds_only_missing_signoff_columns():
     from osfi_mrm.registry.setup import migrate_columns
 
-    spark = _Spark(columns=("decision_id", "residual_risk", "# Partition Information"))
+    spark = _Spark(columns=("decision_id", "residual_risk", "# Partition Information",
+                            "controls", "reviewed_by", "reviewed_at"))
     done = migrate_columns(spark, S)
     assert done == [("ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS "
                      "(justification STRING, data_fingerprint STRING, evidence_hash STRING, "
@@ -162,3 +173,12 @@ def test_run_setup_migrates_columns_before_creating_views():
     first_view = next(i for i, s in enumerate(spark.statements) if s.startswith("CREATE OR REPLACE VIEW"))
     alter = next(i for i, s in enumerate(spark.statements) if s.startswith("ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS"))
     assert alter < first_view
+
+
+def test_migrate_columns_adds_rule_controls_and_map_review_columns():
+    from osfi_mrm.registry.setup import migrate_columns
+
+    done = migrate_columns(_Spark(columns=("decision_id",)), S)
+    assert "ALTER TABLE cat.reg.rule_catalog ADD COLUMNS (controls ARRAY<STRING>)" in done
+    assert ("ALTER TABLE cat.reg.framework_requirements ADD COLUMNS "
+            "(reviewed_by STRING, reviewed_at STRING)") in done

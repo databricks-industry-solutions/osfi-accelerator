@@ -111,7 +111,8 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     severities ARRAY<STRING>,
     citation STRING,
     source STRING,
-    loaded_at TIMESTAMP
+    loaded_at TIMESTAMP,
+    controls ARRAY<STRING>
 ) USING DELTA""",
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.rule_candidates (
     candidate_id STRING,
@@ -321,6 +322,8 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
                           ("data_fingerprint", "STRING"), ("evidence_hash", "STRING"),
                           ("evidence_format", "STRING"), ("submitted_by", "STRING"),
                           ("identity_source", "STRING"), ("source_system", "STRING")],
+    "rule_catalog": [("controls", "ARRAY<STRING>")],
+    "framework_requirements": [("reviewed_by", "STRING"), ("reviewed_at", "STRING")],
 }
 
 

@@ -416,6 +416,78 @@ SET met_at = current_timestamp(), met_by = current_user(), met_note = :met_note
 WHERE condition_id = :condition_id AND met_at IS NULL
 """
 
+# --- frameworks (docs/frameworks.md) -----------------------------------------------------------
+# :model_key = '' means every model in the inventory.
+FRAMEWORKS = f"""
+SELECT r.framework_id, any_value(r.framework_title) AS title, any_value(r.issuer) AS issuer,
+       any_value(r.jurisdiction) AS jurisdiction, any_value(r.review) AS review,
+       any_value(r.reviewed_by) AS reviewed_by, any_value(r.reviewed_at) AS reviewed_at,
+       count(*) AS requirements, max(r.loaded_at) AS loaded_at
+FROM {_t('framework_requirements')} r
+GROUP BY r.framework_id
+ORDER BY r.framework_id
+"""
+
+FRAMEWORK_STATUS_COUNTS = f"""
+SELECT framework_id, status, count(*) AS n
+FROM {_t('framework_status')}
+WHERE :model_key = '' OR model_key = :model_key
+GROUP BY framework_id, status
+"""
+
+FRAMEWORK_REQUIREMENTS = f"""
+SELECT r.ordinal, r.requirement_id, r.title, r.quote, r.page, r.controls, r.rationale,
+       r.source_document, f.status, f.max_severity, f.failing_controls, f.pending_controls,
+       f.failing_rules
+FROM {_t('framework_requirements')} r
+LEFT JOIN {_t('framework_status')} f
+  ON f.framework_id = r.framework_id AND f.requirement_id = r.requirement_id
+ AND f.model_key = :model_key
+WHERE r.framework_id = :framework_id
+ORDER BY r.ordinal
+"""
+
+CONTROLS = f"""
+SELECT control_id, domain, stage, title, description
+FROM {_t('controls')}
+WHERE NOT coalesce(deprecated, false)
+ORDER BY control_id
+"""
+
+MODEL_CONTROL_STATUS = f"""
+SELECT control_id, domain, stage, title, state, automated, rules, failing_rules, max_severity,
+       attestation_id, attestation, attested_for_all, evidence_uri, attestation_note,
+       attested_by, attested_at, valid_until
+FROM {_t('control_status')}
+WHERE model_key = :model_key
+ORDER BY CASE state WHEN 'gap' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, control_id
+"""
+
+ATTESTATION_TARGET = f"""
+SELECT i.model_key, i.model_version, i.owner AS model_owner,
+       i.details:developer::string AS developer,
+       (SELECT count(*) FROM {_t('controls')} c
+        WHERE c.control_id = :control_id AND NOT coalesce(c.deprecated, false)) AS control_known
+FROM {_t('model_inventory')} i
+WHERE i.model_key = :model_key
+"""
+
+# For an institution-wide attestation (model_key '*'): only the control must exist.
+CONTROL_KNOWN = f"""
+SELECT count(*) AS control_known FROM {_t('controls')}
+WHERE control_id = :control_id AND NOT coalesce(deprecated, false)
+"""
+
+# attested_by and attested_at come from the warehouse (the statement runs as the signed-in user).
+INSERT_ATTESTATION = f"""
+INSERT INTO {_t('control_attestations')}
+  (attestation_id, model_key, model_version, control_id, status, evidence_uri, note,
+   attested_by, attested_at, valid_until)
+SELECT :attestation_id, :model_key, nullif(:model_version, ''), :control_id, :status,
+       nullif(:evidence_uri, ''), :note, current_user(), current_timestamp(),
+       CAST(nullif(:valid_until, '') AS DATE)
+"""
+
 ALL = {
     name: value
     for name, value in dict(globals()).items()

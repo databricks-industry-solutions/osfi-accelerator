@@ -1,0 +1,81 @@
+contract: osfi-mrm/framework@1
+framework_id: US_Fed_SR-11-7_Model-Risk-Management_2011
+title: SR 11-7 — Guidance on Model Risk Management
+issuer: Federal Reserve
+jurisdiction: United States
+source:
+  document: US_Fed_SR-11-7_Model-Risk-Management_2011.pdf
+  url: https://www.federalreserve.gov/supervisionreg/srletters/sr1107.htm
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: Model Risk Management
+  page: 1
+  quote: Banking organizations should be attentive to the possible adverse consequences (including financial
+    loss) of decisions based on models that are incorrect or misused, and should address those consequences
+    through active model risk management.
+  title: Model Risk Management – Active Management and Framework
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "active model risk management"; governance.roles: "active model risk
+    management"'
+- id: Model Development, Implementation, and Use
+  page: 2
+  quote: 'A sound development process includes: a clear statement of purpose to ensure that the model
+    is developed in line with its intended use; sound design, theory, and logic underlying the model;
+    robust model methodologies and processing components'
+  title: Model Development, Implementation, and Use – Sound Development Process
+  controls:
+  - development.purpose
+  - development.methodology
+  - development.documentation
+  - testing.developmental
+  - development.limitations
+  rationale: 'development.purpose: "a clear statement of purpose to ensure that the model is developed
+    in line with its intended use"; development.methodology: "sound design, theory, and logic underlying
+    the model; robust model methodologies and processing components"; development.documentation: "appropriate
+    documentation"; testing.developmental: "An integral part of model development is testing, in which
+    the various components of a model and its overall functioning are evaluated"; development.limitations:
+    "to evaluate its limitations and assumptions"'
+- id: Model Validation
+  page: 3
+  quote: Model validation is the set of processes and activities intended to verify that models are performing
+    as expected, in line with their design objectives and business uses.
+  title: Model Validation – Scope, Independence, and Ongoing Activities
+  controls:
+  - validation.independent_review
+  - governance.third_party
+  - testing.monitoring
+  - validation.periodic_review
+  rationale: 'validation.independent_review: "Validation involves a degree of independence from model
+    development and use."; governance.third_party: "this applies equally to models developed in-house
+    and to those purchased from or developed by vendors or consultants"; testing.monitoring: "Validation
+    activities should continue on an ongoing basis after a model goes into use to track known model limitations
+    and to identify any new ones."; validation.periodic_review: "Banking organizations should conduct
+    a periodic review—at least annually but more frequently if warranted—of each model"'
+- id: Governance, Policies, and Controls
+  page: 4
+  quote: Developing and maintaining strong governance over the model risk management framework is fundamentally
+    important to its effectiveness. Strong governance provides explicit support and structure to risk
+    management functions through policies defining relevant risk management activities, procedures that
+    implement those policies, allocation of resources, and mechanisms for testing that policies and
+  title: Governance, Policies, and Controls – Framework, Board Oversight, Audit, and Inventory
+  controls:
+  - governance.framework
+  - governance.roles
+  - development.documentation
+  - governance.inventory
+  - validation.issue_management
+  - governance.third_party
+  rationale: 'governance.framework: "policies defining relevant risk management activities, procedures
+    that implement those policies, allocation of resources"; governance.roles: "Model risk governance
+    is provided at the highest level by the board of directors and senior management when they establish
+    an organization-wide approach to"; development.documentation: "documentation of model development
+    and validation that is sufficiently detailed to allow parties unfamiliar with a model to understand
+    how the model operates,"; governance.inventory: "organizations should maintain an inventory of models
+    implemented for use, under development for implementation, or recently retired"; validation.issue_management:
+    "A banking organization''s internal audit function should assess the overall effectiveness of the
+    model risk management framework"; governance.third_party: "Whenever a banking organization uses external
+    resources for model risk management, the organization should specify the activities to be conducted
+    in a clearly"'

@@ -24,6 +24,12 @@ resources:
           environment_key: core
           notebook_task:
             notebook_path: ../notebooks/12_model_consumers.py
+        - task_key: load_frameworks
+          depends_on:
+            - task_key: assess_e23_gaps
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/13_load_frameworks.py
         - task_key: risk_appetite
           depends_on:
             - task_key: assess_e23_gaps

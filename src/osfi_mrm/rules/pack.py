@@ -1,7 +1,9 @@
 """Rule packs: load, validate and evaluate deterministic evidence rules.
 
 A pack is one YAML file per guideline (see ``packs/``). Every rule names the guideline
-requirement it evidences, the gap dimension it reports under, and an ordered list of outcomes
+requirement it evidences, the universal controls it evidences (``controls``: ids from
+``osfi_mrm/frameworks/controls.yaml``, which is how one rule serves every framework that maps a
+requirement to those controls), the gap dimension it reports under, and an ordered list of outcomes
 (severity, message, detail); the first outcome whose ``when`` matches wins. Rules are pure data
 (see ``osfi_mrm.rules.dsl``), so the same loader accepts a rule written by a person and one
 proposed by an agent.
@@ -54,6 +56,7 @@ class Rule:
     status: str = "active"
     source: str = "authored"
     citation: dict = field(default_factory=dict)
+    controls: tuple[str, ...] = ()
 
     @property
     def severities(self) -> list[str]:
@@ -122,7 +125,7 @@ def rule_errors(raw: Any) -> list[str]:
     w = f"rule {rid!r}"
     errs: list[str] = []
     allowed = {"id", "title", "dimension", "requirement", "requirement_title", "status",
-               "source", "citation", "when", "outcomes"}
+               "source", "citation", "controls", "when", "outcomes"}
     if set(raw) - allowed:
         errs.append(f"{w}: unknown keys {sorted(set(raw) - allowed)}")
     if not isinstance(rid, str) or not _RULE_ID.fullmatch(rid):
@@ -138,6 +141,13 @@ def rule_errors(raw: Any) -> list[str]:
         errs.append(f"{w}: source must be one of {SOURCES}")
     if "citation" in raw and not isinstance(raw["citation"], dict):
         errs.append(f"{w}: citation must be a mapping")
+    ctrls = raw.get("controls", [])
+    if not isinstance(ctrls, list) or not all(isinstance(c, str) for c in ctrls):
+        errs.append(f"{w}: controls must be a list of control ids")
+    else:
+        unknown = sorted(set(ctrls) - _control_ids())
+        if unknown:
+            errs.append(f"{w}: unknown control ids {unknown}")
     errs += [f"{w}: {e}" for e in dsl.validate(raw.get("when"), "when")]
     outcomes = raw.get("outcomes")
     if not isinstance(outcomes, list) or not outcomes:
@@ -173,6 +183,7 @@ def parse_rule(raw: dict) -> Rule:
         requirement_title=(raw.get("requirement_title") or "").strip(),
         status=raw.get("status", "active"), source=raw.get("source", "authored"),
         citation=dict(raw.get("citation") or {}),
+        controls=tuple(dict.fromkeys(raw.get("controls") or [])),
     )
 
 
@@ -253,6 +264,19 @@ def tier_policy_rows(packs: tuple[RulePack, ...] | None = None) -> list[dict]:
             for p in (packs or default_packs()) for t in p.tier_policy]
 
 
+@functools.lru_cache(maxsize=1)
+def _control_ids() -> frozenset[str]:
+    from osfi_mrm.frameworks.contract import active_control_ids, load_controls
+
+    return frozenset(active_control_ids(load_controls()))
+
+
+def automated_controls(packs: tuple[RulePack, ...] | None = None) -> set[str]:
+    """Control ids that at least one ACTIVE rule evidences: the automated controls."""
+    return {c for p in (packs or default_packs()) for r in p.rules if r.status == "active"
+            for c in r.controls}
+
+
 def load_pack(path: str | Path) -> RulePack:
     return parse_pack(yaml.safe_load(Path(path).read_text()))
 
@@ -328,6 +352,6 @@ def catalog_rows(packs: tuple[RulePack, ...] | None = None) -> list[dict]:
                 "rule_id": r.id, "dimension": r.dimension, "requirement": r.requirement,
                 "requirement_title": r.requirement_title or None, "title": r.title,
                 "status": r.status, "severities": r.severities, "citation": citation,
-                "source": r.source,
+                "source": r.source, "controls": list(r.controls),
             })
     return rows
