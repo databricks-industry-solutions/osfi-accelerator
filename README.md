@@ -28,9 +28,10 @@ all in an app and a Genie space. It never changes the models it governs.
 | Refresh job | Discovers models in scope, harvests their evidence, runs the rule pack, measures the risk appetite, reports models not yet inventoried, and archives models that left scope |
 | Registry | Delta tables and views in one schema: inventory, lineage, monitoring, documentation, findings, decisions, sign-off status, appetite, history, coverage. See [docs/architecture.md](docs/architecture.md) |
 | Rule pack | `src/osfi_mrm/rules/packs/osfi_e23.yaml`: deterministic rules numbered by E-23 principle, and the risk-tier policy. See [docs/rule-packs.md](docs/rule-packs.md) |
+| Frameworks | 26 universal controls; every rule names the controls it evidences, so any regulation or internal policy, mapped requirement by requirement to those controls, reads the same evidence. 20 maps ship (E-23 hand-built, 19 agent-drafted for review); reviewers attest documentary controls once per model for every framework. See [docs/frameworks.md](docs/frameworks.md) |
 | Sign-off | Reviewers and approvers decide as themselves, with independence, residual risk and the tier policy enforced. See [docs/signoff.md](docs/signoff.md) |
 | Risk appetite | Published limits measured on every refresh; each alerts by email or blocks approvals until remediated. A synthetic sample statement ships. See [docs/risk-appetite.md](docs/risk-appetite.md) |
-| MRM app | Overview, printable evidence pack per model, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
+| MRM app | Overview, printable evidence pack per model, Frameworks, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
 | Genie space | Instructions, example SQL and benchmarks over the registry and the `mrm_metrics` metric view |
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
@@ -168,7 +169,8 @@ resources such as endpoints and schemas may then be left behind).
 ```
 databricks.yml        Bundle: variables and targets
 resources/            Jobs (install, setup, sample models, refresh, validate, load guidelines,
-                      pre-validate, propose rules, teardown) and the app
+                      pre-validate, propose rules, parse frameworks, teardown), the app and
+                      the framework parse ledger (Lakebase)
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown
@@ -176,6 +178,8 @@ dashboards/           The MRM executive AI/BI dashboard
 skills/               Genie One skills (mrm-board-pack)
 samples/              Four synthetic sample workloads (credit PD is the fully documented E-23 example)
 guidelines/           Guideline catalog (MANIFEST.md); PDFs are downloaded, not committed
+frameworks/           Framework maps (one per guideline) seeded into the frameworks volume
+agents/               framework-parser: the idempotent parse agent (Agent Bricks app)
 apps/mrm/             Databricks App (Flask + a static single-page UI) and mrm_agent, the
                       pre-validation agent shared by the app and the jobs
 docs/                 Requirements, interactive E-23 guide, brief, architecture and data model,

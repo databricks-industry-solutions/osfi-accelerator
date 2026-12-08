@@ -1,0 +1,14 @@
+# Idempotency ledger for the framework parse agent: a Lakebase Autoscaling project whose compute
+# suspends after 5 idle minutes (scale to zero) and resumes in well under a second on the next
+# query. It only memoizes parse results and model responses, so it is purged with the bundle.
+resources:
+  postgres_projects:
+    framework_ledger:
+      project_id: osfi-mrm-ledger-${bundle.target}
+      display_name: OSFI MRM framework parse ledger (${bundle.target})
+      pg_version: 17
+      purge_on_delete: true
+      default_endpoint_settings:
+        autoscaling_limit_min_cu: 0.5
+        autoscaling_limit_max_cu: 1
+        suspend_timeout_duration: 300s

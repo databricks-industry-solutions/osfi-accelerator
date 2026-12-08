@@ -1,0 +1,140 @@
+contract: osfi-mrm/framework@1
+framework_id: SG_MAS_FEAT-Principles
+title: Principles to Promote Fairness, Ethics, Accountability and Transparency (FEAT)
+issuer: MAS
+jurisdiction: Singapore
+source:
+  document: SG_MAS_FEAT-Principles.pdf
+  url: https://www.mas.gov.sg
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: '2.3'
+  page: 4
+  quote: Across all of the Principles set out in this document, firms can calibrate actions and requirements
+    under their internal governance framework based on the materiality of the AIDA-driven decisions.
+  title: Materiality-based calibration of governance actions
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  rationale: 'governance.risk_rating: "firms can calibrate actions and requirements under their internal
+    governance framework based on the materiality of the AIDA-driven decisions"; governance.classification:
+    "Complexity of AIDA model"'
+- id: Justifiability
+  page: 6
+  quote: Individuals or groups of individuals are not systematically disadvantaged through AIDA-driven
+    decisions, unless these decisions can be justified. 2. Use of personal attributes as input factors
+    for AIDA-driven decisions is justified.
+  title: Justifiability – individuals not systematically disadvantaged; personal attributes justified
+  controls:
+  - fairness.bias
+  - development.methodology
+  rationale: 'fairness.bias: "Individuals or groups of individuals are not systematically disadvantaged
+    through AIDA-driven decisions, unless these decisions can be justified."; development.methodology:
+    "Use of personal attributes as input factors for AIDA-driven decisions is justified."'
+- id: Accuracy and Bias
+  page: 6
+  quote: Data and models used for AIDA-driven decisions are regularly reviewed and validated for accuracy
+    and relevance, and to minimize unintentional bias. 4. AIDA-driven decisions are regularly reviewed
+    so that models behave as designed and intended.
+  title: Accuracy and Bias – regular review, validation and monitoring of data and models
+  controls:
+  - fairness.bias
+  - validation.periodic_review
+  - testing.monitoring
+  - data.quality
+  rationale: 'fairness.bias: "Data and models used for AIDA-driven decisions are regularly reviewed and
+    validated for accuracy and relevance, and to minimize unintentional bias."; validation.periodic_review:
+    "Data and models used for AIDA-driven decisions are regularly reviewed and validated for accuracy
+    and relevance"; testing.monitoring: "AIDA-driven decisions are regularly reviewed so that models behave
+    as designed and intended."; data.quality: "Data and models used for AIDA-driven decisions are regularly
+    reviewed and validated for accuracy and relevance"'
+- id: '5.6'
+  page: 8
+  quote: Based on an internal governance framework, an AIDA Firm puts in place requirements for model
+    validation exercises and testing for errors or unintentional biases. The frequency of exercises or
+    tests depends on the materiality of the decision and the complexity of the model.
+  title: Model validation frequency based on materiality and complexity
+  controls:
+  - validation.periodic_review
+  - governance.risk_rating
+  - fairness.bias
+  rationale: 'validation.periodic_review: "requirements for model validation exercises and testing for
+    errors or unintentional biases. The frequency of exercises or tests depends on the materiality of";
+    governance.risk_rating: "The frequency of exercises or tests depends on the materiality of the decision
+    and the complexity of the model."; fairness.bias: "requirements for model validation exercises and
+    testing for errors or unintentional biases"'
+- id: '5.7'
+  page: 8
+  quote: In addition to periodic reviews, the AIDA Firm's internal governance framework also identifies
+    specific triggers for review, including unexpected changes that invalidate basic model assumptions.
+  title: Trigger-based review of models
+  controls:
+  - validation.periodic_review
+  rationale: 'validation.periodic_review: "internal governance framework also identifies specific triggers
+    for review, including unexpected changes that invalidate basic model assumptions."'
+- id: Ethics
+  page: 6
+  quote: Use of AIDA is aligned with the firm's ethical standards, values and codes of conduct. 6. AIDA-driven
+    decisions are held to at least the same ethical standards as human driven decisions.
+  title: Ethics – alignment with ethical standards and codes of conduct
+  controls:
+  - governance.framework
+  - fairness.bias
+  rationale: 'governance.framework: "Use of AIDA is aligned with the firm''s ethical standards, values
+    and codes of conduct."; fairness.bias: "AIDA-driven decisions are held to at least the same ethical
+    standards as human driven decisions."'
+- id: Internal Accountability
+  page: 10
+  quote: Use of AIDA in AIDA-driven decision-making is approved by the appropriate internal authority.
+    8. Firms using AIDA are accountable for both internally developed and externally sourced AIDA models.
+    9. Firms using AIDA proactively raise management and Board awareness of their use of AIDA.
+  title: Internal Accountability – approval, accountability for all models, and Board awareness
+  controls:
+  - validation.approval
+  - governance.ownership
+  - governance.third_party
+  - governance.roles
+  rationale: 'validation.approval: "Use of AIDA in AIDA-driven decision-making is approved by the appropriate
+    internal authority."; governance.ownership: "Firms using AIDA are accountable for both internally
+    developed and externally sourced AIDA models."; governance.third_party: "Firms using AIDA are accountable
+    for both internally developed and externally sourced AIDA models."; governance.roles: "Firms using
+    AIDA proactively raise management and Board awareness of their use of AIDA."'
+- id: External Accountability
+  page: 6
+  quote: Data subjects are provided with channels to enquire about, submit appeals for and request reviews
+    of AIDA-driven decisions that affect them. 11. Verified and relevant supplementary data provided by
+    data subjects are taken into account when performing a review of AIDA-driven decisions.
+  title: External Accountability – channels for enquiry, appeals and data subject review
+  controls:
+  - fairness.human_oversight
+  - validation.issue_management
+  rationale: 'fairness.human_oversight: "Data subjects are provided with channels to enquire about, submit
+    appeals for and request reviews of AIDA-driven decisions that affect them."; validation.issue_management:
+    "Data subjects are provided with channels to enquire about, submit appeals for and request reviews
+    of AIDA-driven decisions that affect them."'
+- id: Transparency
+  page: 6
+  quote: To increase public confidence, use of AIDA is proactively disclosed to data subjects as part
+    of general communication. 13. Data subjects are provided, upon request, clear explanations on what
+    data is used to make AIDA-driven decisions about the data subject and how the data affects the decision.
+  title: Transparency – proactive disclosure and explanations to data subjects
+  controls:
+  - fairness.explainability
+  - data.lineage
+  rationale: 'fairness.explainability: "Data subjects are provided, upon request, clear explanations on
+    what data is used to make AIDA-driven decisions about the data subject and how the data affects";
+    data.lineage: "clear explanations on what data is used to make AIDA-driven decisions about the data
+    subject"'
+- id: '8.1'
+  page: 12
+  quote: While increased transparency in AIDA Firms' use of AIDA could improve public understanding and
+    confidence in AIDA, excessive transparency could create confusion or unintended opportunities for
+    individuals to exploit or manipulate AIDA models.
+  title: Balancing transparency with risk of model manipulation
+  controls:
+  - development.limitations
+  - fairness.explainability
+  rationale: 'development.limitations: "excessive transparency could create confusion or unintended opportunities
+    for individuals to exploit or manipulate AIDA models"; fairness.explainability: "It is important to
+    balance these considerations in determining the appropriate level of transparency in the use of AIDA."'

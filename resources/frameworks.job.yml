@@ -1,0 +1,26 @@
+resources:
+  jobs:
+    mrm_frameworks_parse:
+      name: "OSFI MRM - parse frameworks (optional)"
+      parameters: ${var.frameworks_job_parameters}
+      tasks:
+        - task_key: parse_frameworks
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/14_parse_frameworks.py
+        - task_key: load_frameworks
+          depends_on:
+            - task_key: parse_frameworks
+          run_if: ALL_DONE  # load the maps that were written even if one document failed
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/13_load_frameworks.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}
+              # Lakebase ledger client (only this job needs it).
+              - databricks-ai-bridge>=0.22.0
+              - psycopg[binary,pool]>=3.1

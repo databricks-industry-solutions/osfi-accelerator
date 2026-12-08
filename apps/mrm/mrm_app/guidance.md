@@ -115,6 +115,17 @@ The deterministic evidence checks from the rule packs. Each finding names the ru
 requirement it evidences, and its severity. A finding disappears on the next refresh once the
 evidence exists.
 
+## controls | Controls and attestations
+
+This model's evidence per universal control. A control is checked automatically when an active
+rule names it, and is in gap while one of those rules fails. A documentary control (no rule) stays
+pending until a reviewer attests it: met (with an evidence link), not met, or not applicable. One
+attestation counts for every framework that maps a requirement to the control, so the same
+evidence answers every loaded framework.
+
+Attestations are appended to `control_attestations` as the signed-in user. The model owner and
+developer cannot attest their own model.
+
 ## monitoring | Monitoring
 
 Liveness of the data-quality monitors attributed to the model, and the GenAI evaluation scores for

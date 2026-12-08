@@ -1,0 +1,282 @@
+contract: osfi-mrm/framework@1
+framework_id: CA_OSFI_E-23_Model-Risk-Management_2017
+title: Guideline E-23 — Enterprise-Wide Model Risk Management for Deposit-Taking Institutions
+issuer: OSFI
+jurisdiction: Canada
+source:
+  document: CA_OSFI_E-23_Model-Risk-Management_2017.pdf
+  url: https://www.osfi-bsif.gc.ca
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: 1. Introduction
+  page: 3
+  quote: It is an institution's responsibility to develop a consistent set of policies and/or procedures
+    in order to identify, assess, manage and control the risks inherent in any model – as defined in Section
+    2.
+  title: Introduction – Scope and proportionality of enterprise-wide MRM framework
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  - governance.inventory
+  rationale: 'governance.framework: "develop a consistent set of policies and/or procedures in order to
+    identify, assess, manage and control the risks inherent in any model"; governance.risk_rating: "this
+    Guideline should be interpreted in the context of a proportionality principle whereby applicability
+    is commensurate with the nature, size, complexity, and"; governance.inventory: "Provide an inventory
+    to OSFI of all models (not just capital models) that are in use"'
+- id: 3. Scope and Key Characteristics
+  page: 5
+  quote: 'Institutions should have model risk management frameworks that exhibit each of the following
+    key characteristics, which are elaborated on in the subsequent sections:'
+  title: Scope and Key Characteristics – Key characteristics of model risk management frameworks
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  - governance.inventory
+  - governance.classification
+  - validation.independent_review
+  - validation.change_control
+  - governance.decommission
+  rationale: 'governance.framework: "Institutions should have model risk management frameworks that exhibit
+    each of the following key characteristics"; governance.risk_rating: "Model materiality classifications
+    and limitations, where appropriate, over the use of individual models."; governance.inventory: "A
+    model inventory that catalogues the type, classification and performance of all models in use, or
+    that have been developed and approved for use, or recently"; governance.classification: "A model inventory
+    that catalogues the type, classification and performance of all models in use"; validation.independent_review:
+    "Independent vetting and ongoing validation/review processes that continually assess the model''s
+    performance and suitability."; validation.change_control: "Change control processes governing each
+    stage of the model''s life cycle."; governance.decommission: "recently decommissioned that could act
+    as a benchmark or necessary substitute for a model in use"'
+- id: 4. Model Risk Framework
+  page: 5
+  quote: model risk management begins with a sound governance framework consisting of policies and procedures
+    that identify all relevant stakeholders along with the necessary processes and controls to ensure
+    compliance with this guideline.
+  title: Model Risk Framework – Governance framework, policies, roles and responsibilities
+  controls:
+  - governance.framework
+  - governance.roles
+  - governance.ownership
+  - development.documentation
+  rationale: 'governance.framework: "a sound governance framework consisting of policies and procedures
+    that identify all relevant stakeholders along with the necessary processes and controls"; governance.roles:
+    "These policies and/or procedures should identify relevant model stakeholders and articulate their
+    roles, responsibilities and authorities in identifying,"; governance.ownership: "Ownership of each
+    in-use model should be clearly assigned to an individual and/or team"; development.documentation:
+    "Model owners should be responsible for maintaining thorough documentation – that is easily accessible
+    to all model stakeholders – at each stage of a model''s"'
+- id: 4.1 Model risk materiality
+  page: 6
+  quote: Senior Management should implement an appropriate model risk materiality classification scheme
+    applicable to the relevant models. Its design and approval should be integrated with the governance
+    structure for model approval.
+  title: Model risk materiality – Classification scheme and periodic review
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  - validation.periodic_review
+  rationale: 'governance.risk_rating: "an appropriate model risk materiality classification scheme applicable
+    to the relevant models"; governance.classification: "an institution should design a system that is
+    capable of ranking the level of risk posed by each of the models used"; validation.periodic_review:
+    "Model risk materiality assessments should be periodically reviewed by all institutions and updated
+    as appropriate based on experience."'
+- id: 5. The model management cycle
+  page: 7
+  quote: Institutions should ensure that each stage of a model's life cycle is addressed by the model
+    risk policy and adequately documented.
+  title: The model management cycle – Enterprise-wide lifecycle process
+  controls:
+  - governance.framework
+  - development.documentation
+  rationale: 'governance.framework: "each stage of a model''s life cycle is addressed by the model risk
+    policy and adequately documented"; development.documentation: "each stage of a model''s life cycle
+    is addressed by the model risk policy and adequately documented"'
+- id: 5.1 Rationale for modeling
+  page: 7
+  quote: Model owners should identify and understand the proposed purpose of the model and ensure that
+    modelling choices are documented and evidence is provided on the suitability of the selection for
+    the proposed purpose.
+  title: Rationale for modeling – Purpose, selection justification and documentation
+  controls:
+  - development.purpose
+  - development.methodology
+  - development.documentation
+  rationale: 'development.purpose: "Model owners should identify and understand the proposed purpose of
+    the model"; development.methodology: "modelling choices are documented and evidence is provided on
+    the suitability of the selection for the proposed purpose"; development.documentation: "modelling
+    choices are documented and evidence is provided on the suitability of the selection for the proposed
+    purpose"'
+- id: 5.2 Model development
+  page: 8
+  quote: Documentation related to the model development process should be comprehensive and address the
+    modelling techniques adopted, any assumptions and approximations employed (including justifications
+    and/or reasonability assessments for all key assumptions, covering both judgmental and qualitative
+    aspects), the data sources and data proxies utilized, and any relevant model weaknesses and limitations.
+  title: Model development – Development process, data, assumptions and documentation
+  controls:
+  - development.documentation
+  - development.methodology
+  - data.lineage
+  - data.quality
+  - development.limitations
+  rationale: 'development.documentation: "Documentation related to the model development process should
+    be comprehensive and address the modelling techniques adopted, any assumptions and approximations";
+    development.methodology: "the modelling techniques adopted, any assumptions and approximations employed
+    (including justifications and/or reasonability assessments for all key"; data.lineage: "the data sources
+    and data proxies utilized"; data.quality: "the determination of suitable data, and of critical assumptions
+    and the quantification of key parameters"; development.limitations: "any relevant model weaknesses
+    and limitations"'
+- id: 5.3 Independent review (vetting)
+  page: 8
+  quote: 'Independent review should include, at a minimum, the following features: Verification and assessment:
+    this includes checking that all documentation is up to date and available for third party review;
+    reviewing the model owner''s model selection decision relative to other possible candidates'
+  title: Independent review (vetting) – Verification, conceptual soundness and performance assessment
+  controls:
+  - validation.independent_review
+  - development.documentation
+  - data.quality
+  - development.methodology
+  - development.limitations
+  - testing.developmental
+  rationale: 'validation.independent_review: "IMAIs should have independent model vetting processes in
+    place as a second line of defence to check whether models are sound and fit for their intended purpose";
+    development.documentation: "checking that all documentation is up to date and available for third
+    party review"; data.quality: "The evaluation of inputs could include an assessment of the rationale
+    behind key assumption choices and data quality vetting."; development.methodology: "appraisal of conceptual
+    soundness and model performance against criteria for success that is reflective of model purpose and
+    product scope"; development.limitations: "sensitivity testing in order to assess the model''s predictive
+    capacity over a range of assumptions to identify weaknesses and limitations"; testing.developmental:
+    "evaluation against alternative benchmark models, where appropriate, that assess the accuracy of the
+    model; and, sensitivity testing"'
+- id: 5.4 Approval
+  page: 9
+  quote: Models used for regulatory capital inputs or internal risk assessment and control and related
+    valuations should not, unless an exception has been granted and documented, be approved for operational
+    use without first undergoing an independent review.
+  title: Approval – Independent review prior to approval and conditional approval
+  controls:
+  - validation.approval
+  - validation.independent_review
+  - development.limitations
+  rationale: 'validation.approval: "be approved for operational use without first undergoing an independent
+    review"; validation.independent_review: "approved for operational use without first undergoing an
+    independent review"; development.limitations: "If there are identified weaknesses or limitations,
+    the model could be recommended for conditional approval provided that compensating mitigations are
+    in place."'
+- id: 5.5 Ongoing monitoring and review (validation)
+  page: 9
+  quote: Models should be subject to a periodic review with a frequency that is consistent with their
+    model risk materiality assessments. This is an important part of model risk mitigation since, with
+    the passage of time, multiple aspects (e.g., changes to markets; regulations; theoretical advancements;
+    and financial institution policies) can alter the inherent level of model risk.
+  title: Ongoing monitoring and review (validation) – Periodic review, triggers and performance testing
+  controls:
+  - testing.monitoring
+  - validation.periodic_review
+  - testing.developmental
+  - development.limitations
+  - validation.issue_management
+  rationale: 'testing.monitoring: "ongoing monitoring becomes a joint responsibility of model users, owners
+    and validators"; validation.periodic_review: "Models should be subject to a periodic review with a
+    frequency that is consistent with their model risk materiality assessments"; testing.developmental:
+    "use various measures, such as backtesting, discriminatory analysis, stress-testing, sensitivity analysis,
+    etc., in their ongoing validation and review process"; development.limitations: "re-examining any
+    noted model limitations or documented weaknesses"; validation.issue_management: "Institutions should
+    have clear guidelines for determining a maximum tolerance on performance exceptions whereby once that
+    threshold is breached, an exception"'
+- id: Exceptions and Escalations
+  page: 10
+  quote: For models that pose material levels of model risk, institutions should have policies and processes
+    in place to manage model exceptions.
+  title: Exceptions and Escalations – Exception management and escalation processes
+  controls:
+  - validation.issue_management
+  - governance.roles
+  - validation.periodic_review
+  rationale: 'validation.issue_management: "institutions should have policies and processes in place to
+    manage model exceptions"; governance.roles: "Policies and/or procedures should specify notification
+    and reporting responsibilities of the model owner and reviewer in an exception event"; validation.periodic_review:
+    "Internal audit should maintain an ongoing review of the exception and escalation process and performance
+    to ensure it is being conducted in a manner that is"'
+- id: 6. Vendor products
+  page: 11
+  quote: Aside from outsourcing the model development phase, adopting a vendor product does not eliminate
+    the need to apply a similar process for vetting, approval, ongoing validation, decommissioning and
+    overall documentation, as would be conducted for in-house developed models and data sources.
+  title: Vendor products – Third-party model governance and accountability
+  controls:
+  - governance.third_party
+  - validation.independent_review
+  - governance.decommission
+  - testing.monitoring
+  rationale: 'governance.third_party: "adopting a vendor product does not eliminate the need to apply
+    a similar process for vetting, approval, ongoing validation, decommissioning and overall"; validation.independent_review:
+    "adopting a vendor product does not eliminate the need to apply a similar process for vetting, approval,
+    ongoing validation"; governance.decommission: "adopting a vendor product does not eliminate the need
+    to apply a similar process for vetting, approval, ongoing validation, decommissioning"; testing.monitoring:
+    "Institutions should establish policies and/or procedures, with clearly specified authorizations,
+    around the selection, ongoing monitoring and retention of"'
+- id: 7. Models of Foreign Bank Subsidiaries
+  page: 12
+  quote: If a foreign bank subsidiary relies on models which are approved for use by their parent institution,
+    it must demonstrate that, where material, such models are fit for intended purpose within their model
+    risk management processes.
+  title: Models of Foreign Bank Subsidiaries – Compliance and fit-for-purpose requirements
+  controls:
+  - governance.inventory
+  - development.purpose
+  - governance.risk_rating
+  rationale: 'governance.inventory: "all should maintain an inventory of models, identify and assess material
+    sources of model risk"; development.purpose: "such models are fit for intended purpose within their
+    model risk management processes"; governance.risk_rating: "The level of process required should be
+    interpreted in the context of a proportionality principle whereby the level expected is commensurate
+    with the nature,"'
+- id: 8. Internal Audit
+  page: 12
+  quote: Internal audit, as the third line of defence, should assess the overall effectiveness and adequacy
+    of the model risk policy, in general, and determine compliance by the various stakeholders with that
+    policy.
+  title: Internal Audit – Independent assessment of MRM policy and compliance
+  controls:
+  - governance.framework
+  - governance.roles
+  - validation.independent_review
+  - validation.issue_management
+  - development.documentation
+  - governance.inventory
+  rationale: 'governance.framework: "assess the overall effectiveness and adequacy of the model risk policy,
+    in general, and determine compliance by the various stakeholders with that policy"; governance.roles:
+    "This assessment should be undertaken by individuals that are independent of model development, validation
+    or use."; validation.independent_review: "assess whether validation work conducted by model reviewers
+    is sufficiently independent and occurring on schedule"; validation.issue_management: "confirm that
+    the exception and escalation record are consistent with stated policies and/or procedures"; development.documentation:
+    "perform a check for consistency and completeness in documentation and reporting including the model
+    inventory records"; governance.inventory: "perform a check for consistency and completeness in documentation
+    and reporting including the model inventory records"'
+- id: 9. Model inventory
+  page: 13
+  quote: OSFI expects IMAs and SIs to maintain an up-to-date inventory of all models in use and recently
+    decommissioned. All institutions should establish a list of individuals within the institution that
+    have the sole authority to control and maintain a centralized model inventory.
+  title: Model inventory – Inventory components and maintenance requirements
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - governance.classification
+  - governance.risk_rating
+  - data.lineage
+  - development.purpose
+  - development.limitations
+  - testing.developmental
+  - validation.change_control
+  - governance.decommission
+  rationale: 'governance.inventory: "maintain an up-to-date inventory of all models in use and recently
+    decommissioned"; governance.ownership: "Identification of the model owner and/or developer."; governance.classification:
+    "Model name and description of key features."; governance.risk_rating: "Model risk ranking and materiality
+    assessment."; data.lineage: "References to the type and sources of data used by the model."; development.purpose:
+    "Which products and business lines that the model is approved for use."; development.limitations:
+    "References to vetting and validation reports including an itemization of deficiencies and limitations.";
+    testing.developmental: "References to outcomes analysis (e.g., backtesting results)."; validation.change_control:
+    "Detailed summary of material model modifications."; governance.decommission: "maintain an up-to-date
+    inventory of all models in use and recently decommissioned"'

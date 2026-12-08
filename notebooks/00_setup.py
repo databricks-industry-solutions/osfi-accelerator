@@ -7,17 +7,24 @@
 # MAGIC that ground Genie. When run by the install job it also grants the app's service
 # MAGIC principal read access to the registry, and creates the "MRM Registry" Genie
 # MAGIC space (the Genie API needs the tables to exist first, so it is not a bundle resource).
+# MAGIC
+# MAGIC It also creates the `frameworks` volume and seeds `maps/` with the framework maps
+# MAGIC committed in the repo's `frameworks/` folder (see docs/frameworks.md).
 
 # COMMAND ----------
+
+from pathlib import Path
 
 from databricks.sdk import WorkspaceClient
 
 from osfi_mrm.config import Settings, declare_widgets
+from osfi_mrm.frameworks.store import MAPS, seed_maps, volume_path
 from osfi_mrm.registry.setup import run_setup
 
 declare_widgets(dbutils)
 dbutils.widgets.text("app_principal", "")
 dbutils.widgets.text("warehouse_id", "")
+dbutils.widgets.text("frameworks_seed_dir", "")
 settings = Settings.from_widgets(dbutils)
 space_id = run_setup(
     spark,
@@ -27,6 +34,9 @@ space_id = run_setup(
     dbutils.widgets.get("warehouse_id").strip() or None,
 )
 print(f"Genie space id: {space_id}")
+seed_dir = dbutils.widgets.get("frameworks_seed_dir").strip()
+if seed_dir:
+    print(f"Seeded {volume_path(settings) / MAPS}: {seed_maps(Path(seed_dir), volume_path(settings) / MAPS)}")
 
 # COMMAND ----------
 

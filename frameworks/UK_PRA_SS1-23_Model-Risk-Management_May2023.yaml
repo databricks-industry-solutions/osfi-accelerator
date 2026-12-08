@@ -1,0 +1,615 @@
+contract: osfi-mrm/framework@1
+framework_id: UK_PRA_SS1-23_Model-Risk-Management_May2023
+title: SS1/23 — Model risk management principles for banks (May 2023)
+issuer: PRA
+jurisdiction: United Kingdom
+source:
+  document: UK_PRA_SS1-23_Model-Risk-Management_May2023.pdf
+  url: https://www.bankofengland.co.uk
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: '1.3'
+  page: 3
+  quote: The purpose of this SS is to support firms to strengthen their policies, procedures, and practices
+    to identify, manage, and control the risks associated with the use of all models, developed in-house
+    or externally, including vendor models
+  title: Scope and purpose of the supervisory statement
+  controls:
+  - governance.framework
+  - governance.third_party
+  rationale: 'governance.framework: "strengthen their policies, procedures, and practices to identify,
+    manage, and control the risks associated with the use of all models"; governance.third_party: "all
+    models, developed in-house or externally, including vendor models"'
+- id: '1.6'
+  page: 4
+  quote: Before the policy comes into effect, firms are expected to conduct an initial self-assessment
+    of their implemented MRM frameworks against these principles and, where relevant, to prepare remediation
+    plans to address any identified shortcomings.
+  title: Initial self-assessment
+  controls:
+  - governance.framework
+  - validation.issue_management
+  rationale: 'governance.framework: "self-assessment of their implemented MRM frameworks against these
+    principles"; validation.issue_management: "prepare remediation plans to address any identified shortcomings"'
+- id: '1.7'
+  page: 4
+  quote: Self-assessments should be updated at least annually thereafter, and any remediation plans should
+    be reviewed and updated on a regular basis. Both the findings from the self-assessment and remediation
+    plans should be documented and shared with firms' boards in a timely manner.
+  title: Annual self-assessment updates
+  controls:
+  - governance.framework
+  - validation.issue_management
+  - governance.roles
+  rationale: 'governance.framework: "Self-assessments should be updated at least annually thereafter";
+    validation.issue_management: "remediation plans should be reviewed and updated on a regular basis";
+    governance.roles: "findings from the self-assessment and remediation plans should be documented and
+    shared with firms'' boards in a timely manner"'
+- id: '1.8'
+  page: 4
+  quote: The relevant SMF(s) accountable for overall MRM should be responsible for ensuring that remediation
+    plans are put in place where necessary with clear ownership of any necessary actions.
+  title: SMF accountability for remediation
+  controls:
+  - governance.roles
+  - validation.issue_management
+  rationale: 'governance.roles: "relevant SMF(s) accountable for overall MRM should be responsible for
+    ensuring that remediation plans are put in place"; validation.issue_management: "remediation plans
+    are put in place where necessary with clear ownership of any necessary actions"'
+- id: Principle 1 – Model identification and model risk classification
+  page: 8
+  quote: Firms should have an established definition of a model that sets the scope for MRM, a model inventory
+    and a risk-based tiering approach to categorise models to help identify and manage model risk.
+  title: Principle 1 – Model identification and model risk classification
+  controls:
+  - governance.inventory
+  - governance.risk_rating
+  rationale: 'governance.inventory: "a model inventory"; governance.risk_rating: "a risk-based tiering
+    approach to categorise models to help identify and manage model risk"'
+- id: Principle 2 – Governance
+  page: 8
+  quote: Firms should have strong governance oversight with a board that promotes an MRM culture from
+    the top through setting clear model risk appetite. The board should approve the MRM policy and appoint
+    an accountable individual to assume the responsibility to implement a sound MRM framework that will
+    ensure effective MRM practices.
+  title: Principle 2 – Governance
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "board should approve the MRM policy"; governance.roles: "appoint
+    an accountable individual to assume the responsibility to implement a sound MRM framework"'
+- id: Principle 3 – Model development, implementation, and use
+  page: 9
+  quote: Firms should have a robust model development process with standards for model design and implementation,
+    model selection, and model performance measurement. Testing of data, model construct, assumptions,
+    and model outcomes should be performed regularly in order to identify, monitor, record, and remediate
+    model limitations and weaknesses.
+  title: Principle 3 – Model development, implementation, and use
+  controls:
+  - development.methodology
+  - testing.developmental
+  - development.limitations
+  - testing.monitoring
+  rationale: 'development.methodology: "standards for model design and implementation, model selection";
+    testing.developmental: "Testing of data, model construct, assumptions, and model outcomes should be
+    performed regularly"; development.limitations: "identify, monitor, record, and remediate model limitations
+    and weaknesses"; testing.monitoring: "identify, monitor, record, and remediate model limitations and
+    weaknesses"'
+- id: Principle 4 – Independent model validation
+  page: 9
+  quote: Firms should have a validation process that provides ongoing, independent, and effective challenge
+    to model development and use. The individual or body within a firm responsible for the approval of
+    a model should ensure that validation recommendations for remediation or redevelopment are actioned
+    so that models are suitable for their intended purpose.
+  title: Principle 4 – Independent model validation
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - validation.issue_management
+  rationale: 'validation.independent_review: "a validation process that provides ongoing, independent,
+    and effective challenge to model development and use"; validation.approval: "individual or body within
+    a firm responsible for the approval of a model"; validation.issue_management: "validation recommendations
+    for remediation or redevelopment are actioned"'
+- id: Principle 5 – Model risk mitigants
+  page: 9
+  quote: Firms should have established policies and procedures for the use of model risk mitigants when
+    models are under-performing, and should have procedures for the independent review of post-model adjustments.
+  title: Principle 5 – Model risk mitigants
+  controls:
+  - governance.framework
+  - validation.independent_review
+  rationale: 'governance.framework: "established policies and procedures for the use of model risk mitigants";
+    validation.independent_review: "procedures for the independent review of post-model adjustments"'
+- id: '3.3'
+  page: 9
+  quote: The practical application of the principles by all firms should be commensurate with their size,
+    business activities, and the complexity and extent of their model use.
+  title: Proportionality in application of principles
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "commensurate with their size, business activities, and the complexity
+    and extent of their model use"'
+- id: '3.4'
+  page: 9
+  quote: The rigour, intensity, prioritisation, and frequency of model validation, application of risk
+    controls, independent review, performance monitoring and re-validation are expected to be commensurate
+    with the associated model tier assigned to a model.
+  title: Proportionality within each firm
+  controls:
+  - governance.risk_rating
+  - validation.periodic_review
+  rationale: 'governance.risk_rating: "commensurate with the associated model tier assigned to a model";
+    validation.periodic_review: "frequency of model validation, application of risk controls, independent
+    review, performance monitoring and re-validation"'
+- id: '3.6'
+  page: 10
+  quote: The PRA therefore expects firms to identify and allocate responsibility for the MRM framework
+    to the relevant SMF(s) most appropriate within the firm's organisational structure and risk profile
+    as part of Principle 2. Firms should ensure the responsibilities in the SMF(s)' Statement of Responsibilities
+    are updated to reflect this.
+  title: SMF accountability for MRM framework
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "identify and allocate responsibility for the MRM framework to the relevant
+    SMF(s)"'
+- id: '3.7'
+  page: 10
+  quote: The expectations in this SS are also relevant to models used for financial reporting purposes.
+    The PRA considers that the effectiveness of MRM for financial reporting is relevant to the auditor's
+    assessment of, and response to, the risk of material misstatement as part of the statutory audit.
+  title: Financial reporting and external auditors
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "expectations in this SS are also relevant to models used for financial
+    reporting purposes"'
+- id: '3.8'
+  page: 10
+  quote: The PRA expects firms to ensure a report on the effectiveness of MRM for financial reporting
+    is available to their audit committee on a regular basis, and at least annually.
+  title: MRM report for audit committee
+  controls:
+  - governance.roles
+  - validation.periodic_review
+  rationale: 'governance.roles: "report on the effectiveness of MRM for financial reporting is available
+    to their audit committee on a regular basis, and at least annually"; validation.periodic_review: "report
+    on the effectiveness of MRM for financial reporting is available to their audit committee on a regular
+    basis, and at least annually"'
+- id: Principle 1.1
+  page: 10
+  quote: 'Firms should adopt the following definition of a model as the basis for determining the scope
+    of their MRM frameworks: A model is a quantitative method, system, or approach that applies statistical,
+    economic, financial, or mathematical theories, techniques, and assumptions to process input data into
+    output.'
+  title: Model definition
+  controls:
+  - governance.framework
+  - governance.classification
+  rationale: 'governance.framework: "definition of a model as the basis for determining the scope of their
+    MRM frameworks"; governance.classification: "definition of a model sets the scope of an MRM framework
+    and promotes consistency across business units and legal entities"'
+- id: Principle 1.2
+  page: 11
+  quote: Firms should maintain a complete and accurate set of information relevant to manage model risk
+    for all of the models that are implemented for use, under development for implementation, or decommissioned.
+  title: Model inventory
+  controls:
+  - governance.inventory
+  - governance.decommission
+  - development.purpose
+  - development.limitations
+  - governance.ownership
+  - development.dependencies
+  rationale: 'governance.inventory: "maintain a complete and accurate set of information relevant to manage
+    model risk for all of the models that are implemented for use, under development for"; governance.decommission:
+    "models that are implemented for use, under development for implementation, or decommissioned"; development.purpose:
+    "the purpose and use of a model. For example, the relevant product or portfolio, the intended use
+    of the model with a comparison to its actual use"; development.limitations: "model assumptions and
+    limitations. For example, risks not captured in model and limitations in the data used to calibrate
+    the model"; governance.ownership: "governance details. For example, the names of individuals responsible
+    for validation"; development.dependencies: "firm-wide model inventory which would help to identify
+    all direct and indirect model inter-dependencies"'
+- id: Principle 1.3
+  page: 12
+  quote: Firms should implement a consistent, firm-wide model tiering approach that assigns a risk-based
+    materiality and complexity rating to each of their models.
+  title: Model tiering
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  - validation.periodic_review
+  - fairness.explainability
+  rationale: 'governance.risk_rating: "assigns a risk-based materiality and complexity rating to each
+    of their models"; governance.classification: "complexity assessment may also consider risk factors
+    related to"; validation.periodic_review: "firm-wide model tiering approach should be subject to periodic
+    validation, or other objective and critical review"; fairness.explainability: "measures of a model''s
+    interpretability"'
+- id: Principle 2.1
+  page: 13
+  quote: The board of directors should establish a comprehensive firm-wide MRM framework that is part
+    of its broader risk management framework and proportionate to its size and business activities; the
+    complexity of its models; and the nature and extent of use of models.
+  title: Board of directors' responsibilities
+  controls:
+  - governance.framework
+  - governance.roles
+  - governance.risk_rating
+  - testing.monitoring
+  - development.limitations
+  rationale: 'governance.framework: "establish a comprehensive firm-wide MRM framework that is part of
+    its broader risk management framework"; governance.roles: "framework should clearly define roles and
+    responsibilities in relation to model risk across business, risk and control functions"; governance.risk_rating:
+    "board should set a model risk appetite that articulates the level and types of model risk the firm
+    is willing to accept"; testing.monitoring: "significant changes in model performance over time"; development.limitations:
+    "understand: the capabilities and limitations of the models, the model operating boundaries under
+    which model performance is expected be acceptable"'
+- id: Principle 2.2
+  page: 14
+  quote: Firms should identify a relevant SMF(s) most appropriate within the firm's organisational structure
+    and risk profile to assume overall responsibility for the MRM framework, its implementation, and the
+    execution and maintenance of the framework.
+  title: SMF accountability for model risk management framework
+  controls:
+  - governance.roles
+  - governance.framework
+  - validation.independent_review
+  - validation.issue_management
+  rationale: 'governance.roles: "identify a relevant SMF(s) most appropriate within the firm''s organisational
+    structure and risk profile to assume overall responsibility for the MRM framework"; governance.framework:
+    "establishing policies and procedures to operationalise the MRM framework and ensure compliance";
+    validation.independent_review: "ensuring independent validation"; validation.issue_management: "taking
+    prompt remedial action when necessary to ensure the firm''s aggregate model risk remains within the
+    board approved risk appetite"'
+- id: Principle 2.3
+  page: 15
+  quote: Firms should have clearly documented policies and procedures that formalise the MRM framework,
+    and support its effective implementation. Firm-wide policies should be approved by the board and reviewed
+    on a regular basis to ensure their continued relevance.
+  title: Policies and procedures
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  - data.quality
+  - development.documentation
+  - testing.developmental
+  - testing.monitoring
+  - validation.independent_review
+  - validation.approval
+  - validation.change_control
+  - validation.periodic_review
+  rationale: 'governance.framework: "clearly documented policies and procedures that formalise the MRM
+    framework, and support its effective implementation. Firm-wide policies should be approved by"; governance.risk_rating:
+    "the model tiering approach, including: the data sources used in the model tiering approach; how model
+    tiers are used to determine the scope, intensity and"; data.quality: "data quality management procedures,
+    including: the rules and standards for data quality, accuracy and relevance"; development.documentation:
+    "standards for model development, including: model testing procedures; model selection criteria; documentation
+    standards"; testing.developmental: "standards for model development, including: model testing procedures;
+    model selection criteria; documentation standards; model performance assessment criteria"; testing.monitoring:
+    "standards for measuring and monitoring model performance, including: the criteria to be used to measure
+    model performance; the thresholds for acceptable model"; validation.independent_review: "standards
+    for model validation, including: clear roles and responsibilities; the validation procedures performed";
+    validation.approval: "the model approval process and model change, including clear roles and responsibilities
+    of dedicated model approval authorities"; validation.change_control: "the governance, validation,
+    independent review, approval and monitoring procedures that need to be followed when a material change
+    is made to a model"; validation.periodic_review: "how to determine prioritisation, scope, and frequency
+    of re-validation"'
+- id: Principle 2.4
+  page: 17
+  quote: Firms should clearly document the roles and responsibilities for each stage of the model lifecycle
+    together with the requisite skills, experience and expertise required for the roles, and the degree
+    of organisational independence and seniority required to perform the role effectively.
+  title: Roles and responsibilities
+  controls:
+  - governance.roles
+  - governance.ownership
+  - governance.inventory
+  - governance.risk_rating
+  - development.purpose
+  - development.limitations
+  - testing.monitoring
+  rationale: 'governance.roles: "clearly document the roles and responsibilities for each stage of the
+    model lifecycle together with the requisite skills, experience and expertise required for"; governance.ownership:
+    "Model owners should be documented for all models"; governance.inventory: "the model is recorded in
+    the model inventory and information about the model is accurate and up-to-date"; governance.risk_rating:
+    "the model is assigned to the correct model tier; has undergone appropriate validation in accordance
+    with the model tier"; development.purpose: "the model use is consistent with the intended purpose";
+    development.limitations: "known model limitations are taken into consideration when the output of
+    the model is used"; testing.monitoring: "Responsibility for model performance monitoring and the reassessment
+    of already implemented models should be clearly defined"'
+- id: Principle 2.5
+  page: 18
+  quote: Internal Audit (IA) should periodically assess both the effectiveness of the MRM framework over
+    each component of the model lifecycle, as well as the overall effectiveness of the MRM framework and
+    compliance with internal policies.
+  title: Internal Audit
+  controls:
+  - governance.framework
+  - governance.roles
+  - validation.independent_review
+  - validation.issue_management
+  rationale: 'governance.framework: "periodically assess both the effectiveness of the MRM framework over
+    each component of the model lifecycle, as well as the overall effectiveness of the MRM"; governance.roles:
+    "validation staff have the necessary experience, expertise, organisational standing, and incentives
+    to provide an objective, unbiased, and critical opinion"; validation.independent_review: "risk controls
+    and validation activities are adequate for the level of model risks"; validation.issue_management:
+    "findings of IA''s assessments should be documented and reported to the board and relevant committees
+    on a timely basis"'
+- id: Principle 2.6
+  page: 19
+  quote: Boards and senior management are ultimately responsible for the management of model risk, even
+    when they enter into an outsourcing or third-party arrangement.
+  title: Use of externally developed models, third-party vendor products
+  controls:
+  - governance.third_party
+  - validation.independent_review
+  - data.quality
+  - testing.monitoring
+  rationale: 'governance.third_party: "satisfy themselves that the vendor models have been validated to
+    the same standards as their own internal MRM expectations"; validation.independent_review: "satisfy
+    themselves that the vendor models have been validated to the same standards as their own internal
+    MRM expectations"; data.quality: "verify the relevance of vendor supplied data and their assumptions";
+    testing.monitoring: "conduct ongoing monitoring and outcomes analysis of vendor model performance
+    using their own outcomes"'
+- id: Principle 3
+  page: 20
+  quote: Firms should have a robust model development process with standards for model design and implementation,
+    model selection, and model performance measurement. Testing of data, model construct, assumptions,
+    and model outcomes should be performed regularly in order to identify, monitor, record, and remediate
+    model limitations and weaknesses.
+  title: Model development, implementation, and use
+  controls:
+  - development.methodology
+  - testing.developmental
+  - development.limitations
+  rationale: 'development.methodology: "standards for model design and implementation, model selection,
+    and model performance measurement"; testing.developmental: "Testing of data, model construct, assumptions,
+    and model outcomes should be performed regularly"; development.limitations: "identify, monitor, record,
+    and remediate model limitations and weaknesses"'
+- id: Principle 3.2
+  page: 21
+  quote: The model development process should demonstrate that the data used to develop the model are
+    suitable for the intended use; and are consistent with the chosen theory and methodology; are representative
+    of the underlying portfolios, products, assets, or customer base the model is intended to be used
+    for.
+  title: The use of data
+  controls:
+  - data.quality
+  - fairness.bias
+  - governance.inventory
+  - governance.classification
+  - development.limitations
+  - validation.independent_review
+  rationale: 'data.quality: "data used to develop the model are suitable for the intended use; and are
+    consistent with the chosen theory and methodology; are representative of the"; fairness.bias: "ensure
+    there is no inappropriate bias in the data used to develop the model, and that usage of the data is
+    compliant with data privacy and other relevant data"; governance.inventory: "recorded in the model
+    inventory"; governance.classification: "complexity introduced by interconnected data and increased
+    uncertainty of alternative and unstructured data should reflect in the model''s tier classification";
+    development.limitations: "potential impact should be assessed, and the potential limitation should
+    be taken into account in the model''s tier classification"; validation.independent_review: "assumptions
+    made, factors used to adjust the data, and rationale for the adjustment should be independently validated"'
+- id: Principle 3.3
+  page: 21
+  quote: Model development testing should demonstrate that a model works as intended. It should include
+    clear criteria (tests) as a basis to measure a model's quality (performance in development stage)
+    and to select between candidate models.
+  title: Model development testing
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  - validation.change_control
+  - fairness.human_oversight
+  rationale: 'testing.developmental: "Model development testing should demonstrate that a model works
+    as intended. It should include clear criteria (tests) as a basis to measure a model''s quality"; testing.monitoring:
+    "Model developers should provide the key outline of the monitoring pack (set of tests or criteria)
+    that will be used to monitor a model''s ongoing performance"; validation.change_control: "Model development
+    testing should also be conducted for material model changes"; fairness.human_oversight: "material
+    changes over a period of time in dynamic models (ie models able to adapt, recalibrate, or otherwise
+    change autonomously in response to new inputs)"'
+- id: Principle 3.5
+  page: 23
+  quote: Firms should have comprehensive, and up-to-date documentation on the design, theory, and logic
+    underlying the development of their models. Model development documentation should be sufficiently
+    detailed so that an independent third party with the relevant expertise would be able to understand
+    how the model operates, to identify the key model assumptions and limitations, and to replicate any
+  title: Model development documentation
+  controls:
+  - development.documentation
+  - data.lineage
+  - data.quality
+  - development.methodology
+  - testing.developmental
+  - development.limitations
+  - governance.third_party
+  rationale: 'development.documentation: "sufficiently detailed so that an independent third party with
+    the relevant expertise would be able to understand how the model operates, to identify the key"; data.lineage:
+    "a description of the data sources, any data proxies, and the results of data quality, accuracy, and
+    relevance tests"; data.quality: "results of data quality, accuracy, and relevance tests"; development.methodology:
+    "the modelling techniques adopted and assumptions or approximations made, details of the processing
+    components that implement the theory, mathematical"; testing.developmental: "performance testing:
+    details of the tests or criteria that will be used to monitor the model''s ongoing performance during
+    use"; development.limitations: "model limitations and use of expert judgement: the nature and extent
+    of model limitations, justification for using any model adjustments"; governance.third_party: "Firms
+    should ensure the level of detail in the documentation of third-party vendor models is sufficient
+    to validate the firm''s use of the model"'
+- id: Principle 3.6
+  page: 24
+  quote: 'Models should be implemented in: information systems or environments that have been thoroughly
+    tested for the intended model purposes and/or the systems for which models have been validated and
+    approved. The systems should be subject to rigorous quality control and change control processes.'
+  title: Supporting systems
+  controls:
+  - validation.change_control
+  - validation.approval
+  - development.documentation
+  - validation.periodic_review
+  rationale: 'validation.change_control: "systems should be subject to rigorous quality control and change
+    control processes"; validation.approval: "systems for which models have been validated and approved";
+    development.documentation: "The findings of any system and/or implementation tests should be documented";
+    validation.periodic_review: "Firms should periodically reassess the suitability of the systems for
+    the model purposes and take appropriate remedial action as needed"'
+- id: Principle 4
+  page: 24
+  quote: Firms should have a validation process that provides ongoing, independent, and effective challenge
+    to model development and use. The individual/body within a firm responsible for the approval of a
+    model should ensure that validation recommendations for remediation or redevelopment are actioned
+    so that models are suitable for their intended purpose.
+  title: Independent model validation
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - validation.issue_management
+  rationale: 'validation.independent_review: "validation process that provides ongoing, independent, and
+    effective challenge to model development and use"; validation.approval: "individual/body within a
+    firm responsible for the approval of a model"; validation.issue_management: "validation recommendations
+    for remediation or redevelopment are actioned"'
+- id: Principle 4.1
+  page: 24
+  quote: 'Firms should have a validation function to provide an objective, unbiased, and critical opinion
+    on: the suitability and soundness of models for their intended use; the design and integration of
+    the system supporting the model; the accuracy, relevance and completeness of the development data;
+    and the output and reports used to inform decisions.'
+  title: The independent validation function
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - governance.roles
+  rationale: 'validation.independent_review: "validation function to provide an objective, unbiased, and
+    critical opinion on: the suitability and soundness of models for their intended use"; validation.approval:
+    "provide their recommendations on model approvals to the appropriate model approval authority"; governance.roles:
+    "The validation function should operate independently from the model development process and from
+    model owners"'
+- id: Principle 4.2
+  page: 25
+  quote: All models should be subject to an independent review to ensure that models are suitable for
+    their intended use. The independent review should
+  title: Independent review
+  controls:
+  - validation.independent_review
+  - development.methodology
+  - data.quality
+  - development.limitations
+  - governance.risk_rating
+  rationale: 'validation.independent_review: "All models should be subject to an independent review to
+    ensure that models are suitable for their intended use"; development.methodology: "assess the conceptual
+    soundness of the underlying theory of the model, and the suitability of the model for its intended
+    use"; data.quality: "critically analyse the quality and extent of model development evidence, including
+    the relevance and completeness of the data used to develop the model"; development.limitations: "conduct
+    additional testing and analysis as necessary to enable potential model limitations to be identified
+    and addressed on a timely basis"; governance.risk_rating: "nature and extent of independent review
+    should be determined by the model tier and, where the validation regards a model change, commensurate
+    to the materiality"'
+- id: Principle 4.3
+  page: 26
+  quote: Firms should conduct appropriate verification of model processes and systems implementation to
+    confirm that all model components are operating effectively and are implemented as intended.
+  title: Process verification
+  controls:
+  - validation.independent_review
+  - data.quality
+  - validation.change_control
+  rationale: 'validation.independent_review: "appropriate verification of model processes and systems
+    implementation to confirm that all model components are operating effectively and are implemented
+    as"; data.quality: "internal or external data used as model inputs are representative of the underlying
+    portfolios, products, assets or customer base the model is intended to be"; validation.change_control:
+    "systems implementation (code), integration (processing), and user developed applications are accurate,
+    controlled and auditable"'
+- id: Principle 4.4
+  page: 26
+  quote: Model performance monitoring should be performed to assess model performance against thresholds
+    for acceptable model performance based on the model testing criteria used during the model development
+    stage.
+  title: Model performance monitoring
+  controls:
+  - testing.monitoring
+  - validation.independent_review
+  - validation.periodic_review
+  - development.limitations
+  rationale: 'testing.monitoring: "Model performance monitoring should be performed to assess model performance
+    against thresholds for acceptable model performance"; validation.independent_review: "Firms should
+    produce timely and accurate model performance monitoring reports that should be independently reviewed";
+    validation.periodic_review: "Model monitoring should be conducted on an ongoing basis with a frequency
+    determined by the model tier"; development.limitations: "assess whether changes in products, exposures,
+    activities, clients, or market conditions should be addressed through model adjustments, recalibration,
+    or"'
+- id: Principle 4.5
+  page: 27
+  quote: Firms should undertake regular independent revalidation of models (typically less detailed than
+    the validation applied during initial model development) to determine whether the model has operated
+    as intended, and whether the previous validation findings remain valid, should be updated, or whether
+    validation should be repeated or augmented with additional analysis.
+  title: Periodic revalidation
+  controls:
+  - validation.independent_review
+  - governance.risk_rating
+  rationale: 'validation.independent_review: "regular independent revalidation of models"; governance.risk_rating:
+    "periodic revalidation should be carried out with a frequency that is consistent with the model tier"'
+- id: Principle 5
+  page: 27
+  quote: Firms should have established policies and procedures for the use of model risk mitigants when
+    models are under-performing, and should have procedures for the independent review of post-model adjustments.
+  title: Model risk mitigants
+  controls:
+  - governance.framework
+  - validation.independent_review
+  rationale: 'governance.framework: "established policies and procedures for the use of model risk mitigants
+    when models are under-performing"; validation.independent_review: "procedures for the independent
+    review of post-model adjustments"'
+- id: Principle 5.1
+  page: 28
+  quote: Firms should have a consistent firm-wide process for applying post-model adjustments (PMAs) to
+    address model limitations where risks and uncertainties are not adequately reflected in models or
+    addressed as part of the model development process. The process should be documented in firms' policies
+    and procedures.
+  title: Process for applying post-model adjustments
+  controls:
+  - governance.framework
+  - development.limitations
+  - validation.independent_review
+  - validation.approval
+  - development.documentation
+  - validation.issue_management
+  - data.quality
+  rationale: 'governance.framework: "process should be documented in firms'' policies and procedures,
+    and should include a governance and control framework for reviewing and supporting the use of"; development.limitations:
+    "PMAs to address model limitations where risks and uncertainties are not adequately reflected in models";
+    validation.independent_review: "All PMAs should be subject to an independent review with intensity
+    commensurate to the materiality of the PMAs"; validation.approval: "PMAs for material models or portfolios
+    should be documented, supported by senior management, and approved by the appropriate level of authority";
+    development.documentation: "PMAs should be supported by appropriate documentation"; validation.issue_management:
+    "root cause analysis – to ensure a clear understanding of the underlying model limitations, and whether
+    they are due to significant model deficiencies that"; data.quality: "inputs – to ensure the integrity
+    of data used to calculate the PMA, and to ensure that the data used is representative of the underlying
+    portfolio"'
+- id: Principle 5.2
+  page: 29
+  quote: Firms should consider placing restrictions on model use when significant model deficiencies and/or
+    errors are identified during the validation process, or if model performance tests show a significant
+    breach has or is likely to occur.
+  title: Restrictions on model use
+  controls:
+  - development.limitations
+  - governance.inventory
+  - validation.issue_management
+  - development.purpose
+  - governance.roles
+  rationale: 'development.limitations: "significant model deficiencies and/or errors are identified during
+    the validation process"; governance.inventory: "recording the nature of the issues and tracking the
+    status of remediation in the model inventory"; validation.issue_management: "recording the nature
+    of the issues and tracking the status of remediation in the model inventory"; development.purpose:
+    "placing limits on the model''s use including prohibiting the model to be used for specific purposes";
+    governance.roles: "reported to key stakeholders (model owners, users, validation staff, and senior
+    management)"'
+- id: Principle 5.3
+  page: 28
+  quote: For material models
+  title: Exceptions and escalations
+  controls:
+  - validation.issue_management
+  - testing.monitoring
+  - governance.roles
+  rationale: 'validation.issue_management: "Exceptions for model use should be temporary, should be subject
+    to post-model adjustments (PMAs), should be reported to and supported by stakeholders and senior";
+    testing.monitoring: "more frequent monitoring post-model adjustments"; governance.roles: "key stakeholders
+    (model owners, users, validation staff, and senior management) are promptly made aware of a model
+    exception"'

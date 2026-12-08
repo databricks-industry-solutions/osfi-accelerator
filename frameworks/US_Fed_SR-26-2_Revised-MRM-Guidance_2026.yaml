@@ -1,0 +1,220 @@
+contract: osfi-mrm/framework@1
+framework_id: US_Fed_SR-26-2_Revised-MRM-Guidance_2026
+title: SR 26-2 — Revised Guidance on Model Risk Management
+issuer: Federal Reserve
+jurisdiction: United States
+source:
+  document: US_Fed_SR-26-2_Revised-MRM-Guidance_2026.pdf
+  url: https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: I
+  page: 1
+  quote: Model risk can be mitigated through active and appropriate risk management, recognizing that
+    the relevance of model risk depends on the nature, scale, and use of the models in relation to the
+    associated business risks.
+  title: Introduction
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "model risk can be mitigated through active and appropriate risk management"'
+- id: II
+  page: 2
+  quote: the agencies are issuing this revised model risk management guidance to clarify model risk management
+    principles, and to set forth a risk-based approach to model risk management, tailored to a banking
+    organization's model risk profile and the size and complexity of its operations.
+  title: Purpose and Scope
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  rationale: 'governance.framework: "a risk-based approach to model risk management, tailored to a banking
+    organization''s model risk profile and the size and complexity of its operations"; governance.risk_rating:
+    "a risk-based approach to model risk management, tailored to a banking organization''s model risk
+    profile"'
+- id: III
+  page: 4
+  quote: Model purpose, together with model exposure, determines model materiality. Assessing risk based
+    on model materiality is an important consideration for sound model risk management.
+  title: Overview of Model Risk and Model Risk Management
+  controls:
+  - governance.risk_rating
+  - development.purpose
+  - development.dependencies
+  - validation.independent_review
+  rationale: 'governance.risk_rating: "Assessing risk based on model materiality is an important consideration
+    for sound model risk management"; development.purpose: "Model purpose is a qualitative consideration
+    that involves the nature and importance of the models used by banking organizations."; development.dependencies:
+    "Aggregate risk reflects interactions and dependencies among models; reliance on common assumptions,
+    data, or methodologies"; validation.independent_review: "effective challenge, which refers to the
+    critical analysis conducted by objective experts who evaluate model risk and effect appropriate changes
+    throughout the"'
+- id: Model Development
+  page: 6
+  quote: An effective development process generally begins with a clear statement of purpose to maximize
+    the likelihood that model development is aligned with the intended use. This fundamental step supports
+    decision-making throughout the development lifecycle, including the selection of data, methodologies,
+    and testing approaches.
+  title: Model Development
+  controls:
+  - development.purpose
+  - development.methodology
+  - data.quality
+  - testing.developmental
+  rationale: 'development.purpose: "a clear statement of purpose to maximize the likelihood that model
+    development is aligned with the intended use"; development.methodology: "developer''s judgment influences
+    the model''s conceptual design and soundness, inputs, assumptions, and methodology"; data.quality:
+    "a critical assessment of data quality, relevance, and inputs"; testing.developmental: "Testing may
+    include a range of activities, from out-of-sample and out-of-time testing, to a comparison of alternative
+    assumptions and methodologies"'
+- id: Model Use
+  page: 7
+  quote: Effective model use depends on a clear understanding of a model's limitations. Model use enables
+    ongoing performance assessment as conditions evolve.
+  title: Model Use
+  controls:
+  - development.limitations
+  - testing.monitoring
+  - validation.change_control
+  rationale: 'development.limitations: "Effective model use depends on a clear understanding of a model''s
+    limitations"; testing.monitoring: "Model use enables ongoing performance assessment as conditions
+    evolve"; validation.change_control: "When extending a model''s use beyond its original application,
+    sound practice involves considering additional analysis of the new usage and its limitations,"'
+- id: V
+  page: 7
+  quote: Model validation evaluates whether models perform as expected and includes an assessment of a
+    model's reliability and its limitations. The nature and rigor of validation generally align with the
+    model's approach, use, and materiality.
+  title: Model Validation and Monitoring
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - validation.periodic_review
+  - development.limitations
+  rationale: 'validation.independent_review: "Model validation evaluates whether models perform as expected
+    and includes an assessment of a model''s reliability and its limitations"; validation.approval: "Validation
+    generally occurs prior to a model''s first use."; validation.periodic_review: "The timing, nature,
+    and frequency of validation activities vary based on model purpose, model methodology, frequency and
+    scope of model changes, data"; development.limitations: "Sound validation identifies model limitations
+    and errors and clarifies appropriate use and whether corrective actions may be warranted."'
+- id: Conceptual Soundness
+  page: 8
+  quote: Validating conceptual soundness involves assessing and documenting model design (including key
+    modeling choices, assumptions, qualitative judgments, and data selection), construction, and developmental
+    testing.
+  title: Conceptual Soundness
+  controls:
+  - validation.independent_review
+  - development.methodology
+  rationale: 'validation.independent_review: "Validating conceptual soundness involves assessing and documenting
+    model design (including key modeling choices, assumptions, qualitative judgments, and data"; development.methodology:
+    "key modeling choices, assumptions, qualitative judgments, and data selection"'
+- id: Outcomes Analysis
+  page: 9
+  quote: Outcomes analysis compares model outputs to corresponding real-world outcomes to assess model
+    performance relative to model objectives and business use. Outcomes analysis and other elements of
+    the validation process may identify material errors or persistent deviations outside of the banking
+    organization's established performance thresholds.
+  title: Outcomes Analysis
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  - validation.independent_review
+  - validation.issue_management
+  rationale: 'testing.developmental: "Outcomes analysis can take many forms, including testing conducted
+    during model development"; testing.monitoring: "reports or analysis performed as part of ongoing monitoring";
+    validation.independent_review: "As part of model validation, sound practice involves reviewing outcomes
+    analysis to evaluate the reasonableness and appropriateness of the results"; validation.issue_management:
+    "Outcomes analysis and other elements of the validation process may identify material errors or persistent
+    deviations outside of the banking organization''s"'
+- id: Ongoing Model Monitoring
+  page: 9
+  quote: Ongoing model monitoring involves an evaluation of the extent to which a model is performing
+    as expected given potential changes in products, exposures, activities, clients, data relevance, or
+    market conditions.
+  title: Ongoing Model Monitoring
+  controls:
+  - testing.monitoring
+  - validation.periodic_review
+  - development.limitations
+  - validation.issue_management
+  rationale: 'testing.monitoring: "Ongoing model monitoring involves an evaluation of the extent to which
+    a model is performing as expected given potential changes in products, exposures,"; validation.periodic_review:
+    "The frequency and scope of monitoring reports will depend on the nature of the model, the availability
+    of new data or modeling approaches, and model"; development.limitations: "regularly assessing any
+    model limitations at the development stage and over time, along with procedures for responding to
+    any issues that may occur"; validation.issue_management: "procedures for responding to any issues
+    that may occur, before and after a model is approved for use"'
+- id: VI
+  page: 10
+  quote: Effective policies define risk management expectations and establish a framework for assessing
+    the magnitude of model risk and for applying model risk management practices commensurate with that
+    risk.
+  title: Governance and Controls
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  rationale: 'governance.framework: "Effective policies define risk management expectations and establish
+    a framework for assessing the magnitude of model risk and for applying model risk"; governance.risk_rating:
+    "a framework for assessing the magnitude of model risk and for applying model risk management practices
+    commensurate with that risk"'
+- id: Roles and Responsibilities
+  page: 10
+  quote: Model risk management benefits from clear roles and responsibilities with well-defined accountability,
+    including with respect to potential conflicts of interest (e.g., misalignment of incentives between
+    different reporting lines, such as model development and validation groups).
+  title: Roles and Responsibilities
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "clear roles and responsibilities with well-defined accountability, including
+    with respect to potential conflicts of interest"; governance.ownership: "Sound governance practices
+    delineate the individual(s) responsible for key activities throughout the model lifecycle, from development
+    through validation and"'
+- id: Model Inventory
+  page: 11
+  quote: It is common industry practice for banking organizations to maintain a comprehensive set of information
+    for models under development or in use to support effective model risk management.
+  title: Model Inventory
+  controls:
+  - governance.inventory
+  - governance.risk_rating
+  rationale: 'governance.inventory: "maintain a comprehensive set of information for models under development
+    or in use to support effective model risk management"; governance.risk_rating: "the inventory may
+    contain varying levels of information to reflect different levels of model complexity"'
+- id: Documentation
+  page: 11
+  quote: Adequate documentation helps to support effective model risk management. For example, documentation
+    can help maximize the likelihood of continuity of operations, including supporting the tracking of
+    recommendations, responses, and exceptions; it can also be used to more effectively help manage any
+    model remediation efforts.
+  title: Documentation
+  controls:
+  - development.documentation
+  - validation.issue_management
+  rationale: 'development.documentation: "Adequate documentation helps to support effective model risk
+    management"; validation.issue_management: "supporting the tracking of recommendations, responses,
+    and exceptions; it can also be used to more effectively help manage any model remediation efforts"'
+- id: VII
+  page: 11
+  quote: An important element of model risk management is the validation of vendor products, either by
+    internal or outside parties. Sound practice includes developing an understanding of the vendor model,
+    including its conceptual soundness, design, development data, and performance.
+  title: Vendor and Other Third-Party Products
+  controls:
+  - governance.third_party
+  - validation.independent_review
+  - development.methodology
+  - data.lineage
+  - testing.monitoring
+  - development.documentation
+  - validation.change_control
+  rationale: 'governance.third_party: "the principles of model risk management remain applicable"; validation.independent_review:
+    "the validation of vendor products, either by internal or outside parties"; development.methodology:
+    "developing an understanding of the vendor model, including its conceptual soundness, design, development
+    data, and performance"; data.lineage: "developing an understanding of the vendor model, including
+    its conceptual soundness, design, development data, and performance"; testing.monitoring: "conducting
+    ongoing monitoring and outcome analysis to assess whether vendor models are accurate, remain fit for
+    purpose, and continue to be reliable"; development.documentation: "appropriately documenting, justifying,
+    and evaluating adjustments made to customize the model as part of model validation"; validation.change_control:
+    "appropriately documenting, justifying, and evaluating adjustments made to customize the model as
+    part of model validation"'

@@ -1,0 +1,4 @@
+# Vendored from ../../src/osfi_mrm by scripts/deploy_framework_agent.sh
+osfi_mrm/
+.venv/
+__pycache__/

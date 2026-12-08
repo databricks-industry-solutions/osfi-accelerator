@@ -245,3 +245,13 @@ details.decision summary .muted { display: block; margin-top: 4px; font-size: 12
   table.data { font-size: 11px; }
   a { color: var(--text); }
 }
+
+/* frameworks */
+.statusbar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--border); min-width: 160px; margin-bottom: 4px; }
+.statusbar .seg.ok { background: var(--green); }
+.statusbar .seg.warn { background: var(--amber); }
+.statusbar .seg.high { background: var(--lava-ink); }
+.statusbar .seg.muted { background: var(--border-strong); }
+.toolbar { display: flex; gap: 16px; align-items: center; margin: 8px 0 16px; }
+.picker select { margin-left: 6px; }
+blockquote.quote { margin: 0 0 4px; padding-left: 8px; border-left: 3px solid var(--border-strong); font-size: 0.92em; }
