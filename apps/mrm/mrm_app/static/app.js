@@ -869,7 +869,7 @@
     app.innerHTML = `
       <div class="hero"><h1>Sign-<span class="accent">off</span></h1>
         <p>Where each model version stands with its model reviewer and model approver.</p></div>
-      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded as you; your Unity Catalog grants on <code>signoff_decisions</code> decide whether you can write.</div>
+      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded with you as the decider. The app checks independence and approval authority as you, then writes the row with its own service principal, the only identity that can change <code>signoff_decisions</code>.</div>
       ${d.available ? '' : '<div class="note warn">The <code>signoff_status</code> view is missing. Re-run the setup job.</div>'}
       <div class="toolbar">${chips}</div>
       ${table([

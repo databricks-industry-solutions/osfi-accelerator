@@ -141,7 +141,7 @@ The decisions recorded for this model by its owner, reviewer and approver: appro
 conditions, or reject, with the conditions, approved uses, limitations and next review date.
 
 Reviewers and approvers record decisions below (**Record a decision**). Each one is appended to
-`signoff_decisions` as the signed-in user, with the open findings at that moment.
+`signoff_decisions` by the app, with you as `decided_by` and the open findings at that moment.
 
 ## prevalidation | Agentic pre-validation
 

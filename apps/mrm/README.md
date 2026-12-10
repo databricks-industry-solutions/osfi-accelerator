@@ -21,7 +21,8 @@ The REST API is under `/api`. Swagger UI is at `/swagger`.
 
 ## Authentication
 
-Every request runs **on behalf of the signed-in user**. Databricks Apps forwards the user's token
+Every read and every check runs **on behalf of the signed-in user**; sign-off writes then run with
+the app's service principal (see [Writes](#writes)). Databricks Apps forwards the user's token
 (`X-Forwarded-Access-Token`) with the scopes in `user_api_scopes` (`resources/app.yml`): `sql`,
 `dashboards.genie`, `serving.serving-endpoints` (on-demand pre-validation) and `files.files`
 (guideline page images for citations). Each viewer needs `CAN_USE` on the app and the SQL
@@ -31,8 +32,7 @@ Genie space. A request without a forwarded token is rejected. Per-role grants ar
 
 ## Writes
 
-The app writes only to its own registry tables, as the signed-in user, with `decided_by` /
-`attested_by` taken from `current_user()`:
+The app writes only to its own registry tables:
 
 | Action | API | Table |
 |---|---|---|
@@ -43,11 +43,27 @@ The app writes only to its own registry tables, as the signed-in user, with `dec
 | **Record approved board pack** | `POST /api/appetite/board-reports` | `signoff_decisions` |
 | **Attest** a control | `POST /api/frameworks/attestations` | `control_attestations` |
 
-Unity Catalog grants decide who can write (grant `MODIFY` on these tables to the deciding groups
-only), and the app enforces separation of duties before it writes. Append-only is the app's
-behaviour, not a storage control: anyone with `MODIFY` can change rows directly. See
-[docs/signoff.md](../../docs/signoff.md). The app never writes to source models, experiments or
-endpoints.
+**Sign-off writes** (every row above except **Attest**) follow the sign-off data contract 0.3,
+rule 6 (one point of modification):
+
+1. The app reads the user from the proxy header `X-Forwarded-Email` (else `X-Forwarded-User`) and
+   checks it against `current_user()` on the user's forwarded token. A missing header is `401`; a
+   different identity is `403`. Nothing is written.
+2. Every check (inventory, history, owner / developer / submitter / reviewer independence,
+   tier-policy and committee group membership, security attestation, appetite block, evidence
+   hash) runs with the user's token.
+3. Only then does the parameterized `INSERT` (or the one guarded `UPDATE` for **Mark met**) run with
+   the app's service principal (the SDK's default credentials) on the configured warehouse.
+   `decided_by` / `met_by` is the verified user, `identity_source` is `app_proxy_header` and
+   `source_system` is `mrm_app`. The request body cannot set any of them.
+
+The setup job grants the service principal `SELECT, MODIFY` on `signoff_decisions` and
+`signoff_conditions`. People hold `SELECT` only: revoke direct and inherited `MODIFY` from people
+and groups, so the app is the one point of modification. See
+[docs/signoff.md](../../docs/signoff.md#who-can-write-the-decision-tables).
+
+**Attest** runs as the signed-in user (`attested_by` = `current_user()`) and needs `MODIFY` on
+`control_attestations`. The app never writes to source models, experiments or endpoints.
 
 ## Configuration
 
@@ -59,6 +75,7 @@ Set by the bundle as environment variables:
 | `MRM_CATALOG` | Catalog of the registry |
 | `MRM_REGISTRY_SCHEMA` | Registry schema (default `mrm_registry`) |
 | `MRM_LLM_ENDPOINT` | Foundation model endpoint for on-demand pre-validation (bundle `llm_endpoint`) |
+| `MRM_EVIDENCE_PACKS` | The `evidence_packs` source, `catalog.schema.name`, read only (bundle `evidence_packs`; blank means `<catalog>.<schema>.evidence_packs`) |
 
 Read by the app but not set by the bundle: `MRM_LOCAL_DEV` (see below) and `MRM_LOG_LEVEL`
 (default `INFO`).
@@ -75,7 +92,8 @@ gunicorn mrm_app.wsgi:app -b 127.0.0.1:8080 --worker-class gthread --threads 8
 ```
 
 `MRM_LOCAL_DEV=1` uses your ambient SDK auth (a CLI profile or `DATABRICKS_HOST` /
-`DATABRICKS_TOKEN`) because there is no forwarded user token off-platform. Never set it on a
-deployed app.
+`DATABRICKS_TOKEN`) because there is no forwarded user token off-platform. Reads and sign-off writes
+then use the same ambient identity, recorded with `identity_source = 'current_user'`. Never set it
+on a deployed app.
 
 Tests: `uv run pytest tests/unit/app` from the repository root.

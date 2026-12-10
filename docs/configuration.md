@@ -3,8 +3,8 @@
 Most configuration is through Databricks Asset Bundle variables, declared in `databricks.yml`. The
 jobs receive them as job parameters (notebook widgets). Three other places also hold settings:
 
-- **App environment** (`resources/app.yml`): `MRM_CATALOG`, `MRM_REGISTRY_SCHEMA` and
-  `MRM_LLM_ENDPOINT` come from the variables below; `DATABRICKS_WAREHOUSE_ID` comes from the app's
+- **App environment** (`resources/app.yml`): `MRM_CATALOG`, `MRM_REGISTRY_SCHEMA`,
+  `MRM_LLM_ENDPOINT` and `MRM_EVIDENCE_PACKS` come from the variables below; `DATABRICKS_WAREHOUSE_ID` comes from the app's
   warehouse resource. `MRM_LOCAL_DEV` and `MRM_LOG_LEVEL` are read by the app but not set by the
   bundle (see [apps/mrm/README.md](../apps/mrm/README.md)).
 - **The framework parse agent** (`agents/framework-parser`) is deployed outside the bundle by
@@ -25,6 +25,7 @@ jobs receive them as job parameters (notebook widgets). Three other places also 
 | `discovery_scopes` | `<catalog>.<samples_schema>` | Widen to your catalog(s) or `catalog.schema` entries for a real inventory. Comma-separated |
 | `warehouse_id` | Lookup of the warehouse named "Shared Unity Catalog Serverless" | If your workspace has no warehouse with that name, set it on **every** bundle command (deploy, run, destroy, validate). Must be serverless or Pro (Genie requirement) |
 | `llm_endpoint` | `databricks-claude-sonnet-4-6` | If that foundation model endpoint is unavailable in your workspace |
+| `evidence_packs` | `<catalog>.<registry_schema>.evidence_packs` | When another system (for example the FINS review app) publishes evidence packs: set its full three-part name (`catalog.schema.name`). The accelerator only reads it. With the default, setup creates an empty placeholder table if nothing of that name exists; a configured source outside the registry schema must exist before setup runs, and app users need `SELECT` on it (the app reads the current hash as the user). See [signoff.md](signoff.md#evidence_packs-read-only) |
 | `refresh_schedule` | `0 0 6 * * ?` (daily 06:00 UTC, Quartz cron) | To change the cadence of the refresh job |
 | `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails. Empty removes the alert. See [risk-appetite.md](risk-appetite.md) |
 

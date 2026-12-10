@@ -31,11 +31,13 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    | `CAN_USE` | The app (`mrm-registry-<target>`) |
    | `CAN_USE` | The SQL warehouse |
    | `USE CATALOG`, `USE SCHEMA`, `SELECT` | The catalog and the registry schema (default `mrm_registry`) |
-   | `MODIFY` | `signoff_decisions` and `signoff_conditions` in the registry schema |
    | `CAN_RUN` | The "MRM Registry" Genie space (for Ask MRM) |
    | `CAN_VIEW` | The "MRM executive" dashboard |
 
-   See [L300-security-and-data-flows.md](L300-security-and-data-flows.md) for the full table.
+   They do **not** need `MODIFY` on `signoff_decisions` or `signoff_conditions`: the app checks
+   each decision as the signed-in user and writes it with its own service principal, which the
+   setup job grants. Do not grant people `MODIFY` on those tables. See
+   [L300-security-and-data-flows.md](L300-security-and-data-flows.md) for the full table.
 
 4. **Optional: guideline text and pre-validation.** To show cited verdicts, download the E-23
    PDF from the source listed in [`guidelines/MANIFEST.md`](../guidelines/MANIFEST.md), then:
@@ -111,8 +113,8 @@ the banner: this statement is the synthetic sample. Click **Record remediation**
 action and accountable owner in the plan prompt, then accept or change the due date.
 
 *Expected:* the plan, who recorded it and its due date appear in the Remediation column, and 4.1
-stops blocking. In the sample `committee_group` is empty, so anyone with `MODIFY` on
-`signoff_decisions` may record it; in a pilot, set it to your committee's group.
+stops blocking. In the sample `committee_group` is empty, so anyone who can open the app may
+record it; in a pilot, set it to your committee's group.
 
 ### 7. The approver approves with conditions
 
@@ -120,7 +122,10 @@ Back on credit PD, the approver submits the same decision again.
 
 *Expected:* recorded. The sign-off state becomes conditional, and **Conditions** lists the
 condition with its owner, due date and a **Mark met** button. The decision stores the open
-findings and the rule-pack version it was made on.
+findings and the rule-pack version it was made on, and the approver as `decided_by` (from the app
+proxy, `identity_source = app_proxy_header`). The standalone demo publishes no evidence packs, so
+`is_approved()` stays false for this version: the deployment gate needs an evidence hash on the
+decision that matches the current pack.
 
 ### 8. E-23 and SR 26-2 on the same evidence
 
