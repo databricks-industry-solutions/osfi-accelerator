@@ -107,8 +107,8 @@ on the Risk appetite page first (E-23 1.2, 2.2)."
 ### 6. Record remediation
 
 Open **Risk appetite**. Limit **4.1** shows *exceeded*, mode *block*, "blocking approvals". Note
-the banner: this statement is the synthetic sample. Click **Record remediation**, enter the plan
-and owner, and accept or change the due date.
+the banner: this statement is the synthetic sample. Click **Record remediation**, describe the
+action and accountable owner in the plan prompt, then accept or change the due date.
 
 *Expected:* the plan, who recorded it and its due date appear in the Remediation column, and 4.1
 stops blocking. In the sample `committee_group` is empty, so anyone with `MODIFY` on
@@ -137,9 +137,11 @@ written by hand; the SR 26-2 map and the other 18 were drafted by an agent for r
 ### 9. Pre-validation with citations (only if step 4 of preparation was done)
 
 On the credit PD page, choose **Pre-validate**, pick E-23 in **Assess against** and run it. A
-planner maps E-23's sections onto MRM domains, domain specialists assess in parallel, and each
-verdict (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred`, `not_applicable`) cites
-the guideline. Click a citation to see the passage highlighted on the page image.
+planner maps E-23's sections onto MRM domains. Domain specialists assess in parallel and return
+advisory verdicts (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred`,
+`not_applicable`) with guideline citations where valid. The app labels verdicts without surviving
+citations uncited; reviewers must check those before relying on them. Click an available citation
+to inspect the highlighted passage.
 
 *Say:* the verdicts are advisory. They never become gap findings and never change a decision.
 On-demand results are not stored; the `mrm_prevalidate` job stores them for the evidence pack.

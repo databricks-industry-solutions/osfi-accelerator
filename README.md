@@ -19,7 +19,7 @@ models or set governance tags only when you call them.
 
 | You are | Start here |
 |---|---|
-| CRO, Head of MRM, CIO | [L100 executive overview](docs/L100-executive-overview.md) (one page) and the [solution brief](docs/solution-brief.pdf) |
+| CRO, Head of MRM, CIO | [L100 executive overview](docs/L100-executive-overview.md) (one page) and the [solution brief](docs/solution-brief.html) (the PDF copy is pending regeneration from this HTML) |
 | Technical champion running a demo | [L200 demo guide](docs/L200-demo-guide.md): preparation, walkthrough with the credit PD sample, known sample limitations |
 | Security reviewer or developer | [L300 security and data flows](docs/L300-security-and-data-flows.md): identity, grants, write paths, LLM usage, residual risks |
 | Specialist | [Architecture and data model](docs/architecture.md), [sign-off](docs/signoff.md), [risk appetite](docs/risk-appetite.md), [frameworks](docs/frameworks.md), [rule packs](docs/rule-packs.md), [pre-validation](docs/agentic-evaluation.md), [bring your own models](docs/bring-your-own-models.md), [configuration](docs/configuration.md) |
@@ -29,8 +29,9 @@ models or set governance tags only when you call them.
 - **What it must do, and where each requirement is met:** [docs/requirements.md](docs/requirements.md)
 - **E-23 requirement by requirement, interactive:** [docs/e23-guide.html](docs/e23-guide.html)
   (also the app's **E-23 guide**, which boxes each passage on your loaded copy of E-23)
-- **Two-page customer brief:** [docs/solution-brief.pdf](docs/solution-brief.pdf)
-  (source `docs/solution-brief.html`; re-render with `scripts/render_brief.sh`)
+- **Two-page customer brief:** [docs/solution-brief.html](docs/solution-brief.html). The PDF
+  copy (`docs/solution-brief.pdf`) predates the current HTML and is pending regeneration with
+  `scripts/render_brief.sh`.
 - **Rule-level mapping:** [docs/e23-mapping.md](docs/e23-mapping.md)
 
 ![Architecture](docs/images/architecture.png)
@@ -50,7 +51,7 @@ models or set governance tags only when you call them.
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
 | Security assessment | Deployment rules over AI Gateway and endpoint evidence, a `security` attestation required per tier, and the `mrm-security-assessment` skill that drafts the B-13 / E-21 assessment |
-| Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, citing every verdict. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
+| Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, with guideline citations where valid (verdicts without one are labelled uncited). See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
 | Samples | Four synthetic workloads: a served credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent |
 
 ## One-call actions
@@ -130,7 +131,8 @@ databricks bundle run mrm_prevalidate --var catalog=<your_catalog>
 
 An agent reads the guideline section by section and judges each model's documentation and
 evidence against it (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred`,
-`not_applicable`). Every verdict is cited to the guideline text. The results are advisory, show on
+`not_applicable`), citing the guideline text where the citation is valid; the app labels
+verdicts without a surviving citation uncited. The results are advisory, show on
 the app's Model page, and never become gap findings. See
 [docs/agentic-evaluation.md](docs/agentic-evaluation.md).
 

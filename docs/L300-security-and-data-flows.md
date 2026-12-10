@@ -16,11 +16,13 @@ shipped; your deployment choices (grants, endpoints, networking) decide the rest
 
 ## Identity model
 
-- **On behalf of the user.** Every API request builds a `WorkspaceClient` from the token Databricks
-  Apps forwards in `X-Forwarded-Access-Token` (`apps/mrm/mrm_app/auth.py`). Warehouse queries,
-  Genie, serving calls and file reads run with that user's Unity Catalog grants. A request without
-  a forwarded token is rejected with 401, unless `MRM_LOCAL_DEV=1` is set for local development
-  (never set it on a deployed app). Tokens are not logged or returned.
+- **On behalf of the user.** Workspace data reads, writes and inference calls use the forwarded
+  user token: the app builds a `WorkspaceClient` from the token Databricks Apps forwards in
+  `X-Forwarded-Access-Token` (`apps/mrm/mrm_app/auth.py`), so warehouse queries, Genie, serving
+  calls and file reads run with that user's Unity Catalog grants. Without that token, these
+  operations return 401 unless local-development mode (`MRM_LOCAL_DEV=1`) is enabled; never set it
+  on a deployed app. The health endpoint (`/api/health/whoami`) reports configuration and
+  authentication metadata without making a workspace call. Tokens are not logged or returned.
 - **Who decided is the warehouse's answer.** Write statements store `current_user()` as
   `decided_by` / `attested_by` / `met_by`, not a header value. Group checks use
   `is_account_group_member()` as the user.
@@ -57,6 +59,7 @@ Setup creates none of these. "Registry" means `<catalog>.<registry_schema>` (def
 | Dashboard `CAN_VIEW` | ✓ | | ✓ | The "MRM executive" dashboard; `resources/dashboard.yml` sets no permissions |
 | Endpoint `CAN_QUERY` on `llm_endpoint` | | ✓ (optional) | | On-demand pre-validation from the Model page |
 | `READ VOLUME` on the `guidelines` volume | ✓ (optional) | ✓ (optional) | | Highlighted citation images; `SELECT` on the schema does not include it |
+| Optional: Genie One skills | ✓ (skill users) | ✓ (skill users) | ✓ (skill users) | `EXECUTE` on the registry functions each skill calls: `mrm-board-pack` calls `board_summary()`, `appetite_summary()` and `material_changes(DATE)`; `mrm-security-assessment` calls `security_evidence(STRING)` and `get_signoff(STRING)` (`skills/*/SKILL.md`, `src/osfi_mrm/registry/functions.py`). Also `USE CATALOG` / `USE SCHEMA` on the registry and `CAN_USE` on the warehouse the skill runs on. Setup does not grant `EXECUTE` (`src/osfi_mrm/registry/setup.py`) |
 
 Approval authority can be narrowed further in code: a tier policy's `reviewer_group` /
 `approver_group` (in the rule pack) and the appetite statement's `committee_group` are checked
@@ -113,8 +116,10 @@ most sensitive notebook in scope, and keep personal or customer data out of note
 
 ## LLM usage
 
-Every call goes to a Databricks Model Serving endpoint. Nothing in this repository calls a model
-provider directly; what the endpoint does with the request depends on the endpoint you configure.
+The repository's explicit foundation-model inference calls use Databricks Model Serving
+endpoints. Genie, Genie One and `ai_parse_document` use separate managed-service paths;
+`llm_endpoint` does not configure them. Nothing in this repository calls a model provider
+directly; what a serving endpoint does with the request depends on the endpoint you configure.
 
 | Feature | Trigger | Data sent | Endpoint set by |
 |---|---|---|---|
