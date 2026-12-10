@@ -1,7 +1,19 @@
 # Configuration
 
-All configuration is through Databricks Asset Bundle variables, declared in `databricks.yml`. The
-jobs receive them as job parameters (notebook widgets).
+Most configuration is through Databricks Asset Bundle variables, declared in `databricks.yml`. The
+jobs receive them as job parameters (notebook widgets). Three other places also hold settings:
+
+- **App environment** (`resources/app.yml`): `MRM_CATALOG`, `MRM_REGISTRY_SCHEMA` and
+  `MRM_LLM_ENDPOINT` come from the variables below; `DATABRICKS_WAREHOUSE_ID` comes from the app's
+  warehouse resource. `MRM_LOCAL_DEV` and `MRM_LOG_LEVEL` are read by the app but not set by the
+  bundle (see [apps/mrm/README.md](../apps/mrm/README.md)).
+- **The framework parse agent** (`agents/framework-parser`) is deployed outside the bundle by
+  `scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]`, which writes its
+  `LLM_ENDPOINT`, `LEDGER_PROJECT` and `LEDGER_BRANCH` ([frameworks.md](frameworks.md)).
+- **The parse ledger**: the `framework_ledger` variable names the Lakebase project
+  (`resources/ledger.yml`); blank disables the ledger. The rule pack's tier policy and the risk
+  appetite statement are YAML files in the repository ([rule-packs.md](rule-packs.md),
+  [risk-appetite.md](risk-appetite.md)).
 
 ## Variables
 

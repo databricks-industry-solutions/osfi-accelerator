@@ -95,7 +95,7 @@
   <p class="lede">One inventory of your models, a clear view of the evidence E-23 still needs, and a recorded sign-off.</p>
   <p class="sub">A free, source-available accelerator from Databricks
     (<a href="https://github.com/databricks-industry-solutions/osfi-accelerator">github.com/databricks-industry-solutions/osfi-accelerator</a>).
-    It runs in your own workspace, reads existing model records without changing them, and writes only to its own registry.</p>
+    It runs in your own workspace and reads existing model records without changing them. It writes its own registry and the decisions people record; governance tags change only through explicit actions you call.</p>
 
   <h2>The challenge</h2>
   <ul class="challenge">
@@ -162,18 +162,18 @@
   <h2 style="margin-top:14px">What leaders see</h2>
   <div class="cards">
     <div class="card"><h3>Model inventory</h3><p>One list of every registered and opted-in model, with its risk tier, status, scorecard and sign-off state. Retired models stay on record.</p></div>
-    <div class="card"><h3>Evidence scorecard</h3><p>Per model, eight checks, with missing evidence named and each gap ranked by severity. Two approval checks can be switched on once sign-off is in use.</p><div class="chips"><i></i><i></i><i class="w"></i><i></i><i></i><i class="h"></i><i></i></div></div>
+    <div class="card"><h3>Evidence scorecard</h3><p>Per model, 18 E-23 rules across eight evidence areas, with missing evidence named and each gap ranked by severity. Two approval checks can be switched on once sign-off is in use.</p><div class="chips"><i></i><i></i><i class="w"></i><i></i><i></i><i class="h"></i><i></i></div></div>
     <div class="card"><h3>Evidence pack &amp; sign-off</h3><p>A printable evidence pack per model. Reviewers and approvers record approve, condition or reject, and the residual risk, as themselves; the owner and developer cannot review or approve, and the reviewer cannot approve what they reviewed. Every decision is kept with the findings it was made on.</p></div>
     <div class="card"><h3>Plain-language assistant</h3><p>Ask the registry in plain English. Answers show the query behind them.</p><p class="eg">e.g. “Which tier 1 models have high-severity gaps?”</p></div>
   </div>
 
   <div class="get">
     <div><h2 style="margin-top:6px">Optional: agentic pre-validation</h2>
-      An agent reads a guideline section by section and assesses one model's documentation and evidence requirement by requirement, citing the guideline text for every verdict. It supports the reviewer; it is advisory and never changes a finding or a decision.</div>
+      An agent reads a guideline section by section and assesses one model's documentation and evidence requirement by requirement, citing the guideline text where valid and labelling the rest uncited. It supports the reviewer; it is advisory and never changes a finding or a decision.</div>
     <div><h2 style="margin-top:6px">Get started</h2>
       <ol><li>Deploy the bundle: <code>databricks bundle deploy --var catalog=&lt;catalog&gt;</code></li>
-        <li>Run the install job, then tag your models into scope.</li>
-        <li>Grant review and approval groups <code>MODIFY</code> on <code>signoff_decisions</code>.</li></ol></div>
+        <li>Run the install job, then add your model schemas to the discovery scope (registered models need no tags; tag experiment-only models to opt in).</li>
+        <li>Grant review and approval groups <code>MODIFY</code> on <code>signoff_decisions</code> and <code>signoff_conditions</code>.</li></ol></div>
   </div>
 
   <p class="note">The accelerator organizes evidence and records decisions. It does not perform model validation, set risk appetite or determine compliance; those remain the responsibility of the institution's model risk function. Source-available under the Databricks License.</p>
