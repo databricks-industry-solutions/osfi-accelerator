@@ -1,4 +1,5 @@
-"""The sign-off write path: validation, separation of duties, append-only insert."""
+"""The sign-off write path: validation, separation of duties as the caller, and an append-only
+insert by the app's service principal attributed to the verified proxy identity."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ import json
 import pytest
 from mrm_app import signoff
 
-from tests.unit.app.fakes import OBO, FakeExecutor, make_app
+from tests.unit.app.fakes import APP_SP, TOKEN, FakeExecutor, as_user, make_app
 
 TODAY = dt.date(2026, 12, 2)
 INV = [{"model_key": "cat.s.credit", "model_version": "3", "owner": "dev-one",
@@ -39,14 +40,22 @@ def responses(me="reviewer-one", history=None, inv=INV):
             "MODEL_FINDINGS": FINDINGS, "RULE_PACK_VERSIONS": PACKS, "INSERT_SIGNOFF": []}
 
 
-def post(payload, resp):
+def _whoami(resp) -> str:
+    return ((resp.get("WHOAMI") or [{}])[0].get("user")) or "nobody"
+
+
+def post(payload, resp, headers=None):
+    """POST a decision as the user WHOAMI answers with (their token and proxy header)."""
     ex = FakeExecutor(resp)
     c = make_app(ex).test_client()
-    return c.post("/api/signoff/decisions", json=payload, headers=OBO), ex
+    return c.post("/api/signoff/decisions", json=payload,
+                  headers=headers or as_user(_whoami(resp))), ex
 
 
 def inserted(ex):
-    rows = [p for n, p in ex.calls if n == "INSERT_SIGNOFF"]
+    """The decision the app's service principal inserted (never the caller's executor)."""
+    assert not any(n.startswith(("INSERT_", "MARK_")) for n, _ in ex.reads)
+    rows = [p for n, p in ex.writes if n == "INSERT_SIGNOFF"]
     return rows[0] if rows else None
 
 
@@ -94,7 +103,7 @@ def test_reviewer_decision_is_inserted_as_the_user():
     assert json.loads(row["findings_snapshot"]) == FINDINGS
     assert row["rule_pack_version"] == "osfi_e23@1.0.0"
     assert row["catalog"] == "cat" and row["schema"] == "reg"
-    assert "decided_by" not in row  # comes from current_user() in SQL, never the request
+    assert row["decided_by"] == "reviewer-one" and row["identity_source"] == "app_proxy_header"
 
 
 def test_owner_cannot_review_own_model():
@@ -144,13 +153,13 @@ def test_insert_is_append_only_sql():
     from mrm_app import queries
 
     sql = queries.INSERT_SIGNOFF.upper()
-    assert sql.lstrip().startswith("INSERT INTO") and "CURRENT_USER()" in sql
+    assert sql.lstrip().startswith("INSERT INTO") and ":DECIDED_BY" in sql
     for verb in ("UPDATE ", "DELETE ", "MERGE "):
         assert verb not in sql
     for name, stmt in queries.ALL.items():
         if name == "MARK_CONDITION_MET":
             # The contract's one allowed change: a condition marked met, once.
-            assert "AND MET_AT IS NULL" in stmt.upper() and "CURRENT_USER()" in stmt.upper()
+            assert "AND MET_AT IS NULL" in stmt.upper() and ":MET_BY" in stmt.upper()
             continue
         if not name.startswith("INSERT_"):
             assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
@@ -233,8 +242,8 @@ def _exempt(me="approver-one", item=None, policy=None, member=True):
     ex = FakeExecutor(resp)
     c = make_app(ex).test_client()
     r = c.post("/api/signoff/exemptions", json={"model_name": "cat.s.toy", "rationale": "Toy model."},
-               headers=OBO)
-    return r, [p for n, p in ex.calls if n == "INSERT_EXEMPTION"]
+               headers=as_user(me))
+    return r, [p for n, p in ex.writes if n == "INSERT_EXEMPTION"]
 
 
 def test_exemption_is_recorded_for_a_coverage_item():
@@ -270,8 +279,8 @@ def _remediate(limit_rows, payload=None):
     c = make_app(ex).test_client()
     body = payload or {"limit_id": "tier1_high_residual", "plan": "Re-validate two models by Q2.",
                        "due_date": "2027-06-30"}
-    r = c.post("/api/appetite/remediations", json=body, headers=OBO)
-    return r, [p for n, p in ex.calls if n == "INSERT_REMEDIATION"]
+    r = c.post("/api/appetite/remediations", json=body, headers=as_user("cro-one"))
+    return r, [p for n, p in ex.writes if n == "INSERT_REMEDIATION"]
 
 
 def test_remediation_is_recorded_only_for_a_breached_limit():
@@ -299,13 +308,15 @@ def test_remediation_needs_the_group_and_a_user():
     ex = FakeExecutor(resp)
     c = make_app(ex).test_client()
     body_ = {"limit_id": "tier1_high_residual", "plan": "p", "due_date": "2027-06-30"}
-    r = c.post("/api/appetite/remediations", json=body_, headers=OBO)
+    r = c.post("/api/appetite/remediations", json=body_, headers=as_user("cro-one"))
     assert r.status_code == 403 and "brc" in r.get_json()["message"]
     resp["WHOAMI"] = [{}]
     r = make_app(FakeExecutor(resp)).test_client().post("/api/appetite/remediations", json=body_,
-                                                         headers=OBO)
+                                                         headers=as_user("cro-one"))
     assert r.status_code == 403
-    r = c.post("/api/appetite/remediations", json={**body_, "due_date": "2020-01-01"}, headers=OBO)
+    resp["WHOAMI"] = [{"user": "cro-one"}]
+    r = c.post("/api/appetite/remediations", json={**body_, "due_date": "2020-01-01"},
+               headers=as_user("cro-one"))
     assert "due_date" in r.get_json()["message"]
 
 
@@ -315,15 +326,16 @@ def test_board_report_approval():
     ex = FakeExecutor(resp)
     c = make_app(ex).test_client()
     body_ = {"period": "2026-Q4", "uri": "https://drive.example/pack", "summary": "Within appetite."}
-    r = c.post("/api/appetite/board-reports", json=body_, headers=OBO)
+    chair = as_user("chair-one")
+    r = c.post("/api/appetite/board-reports", json=body_, headers=chair)
     assert r.status_code == 201 and r.get_json()["period"] == "2026-Q4"
-    ins = next(p for n, p in ex.calls if n == "INSERT_BOARD_REPORT")
-    assert ins["uri"] == "https://drive.example/pack"
+    ins = next(p for n, p in ex.writes if n == "INSERT_BOARD_REPORT")
+    assert ins["uri"] == "https://drive.example/pack" and ins["decided_by"] == "chair-one"
     resp["IS_GROUP_MEMBER"] = [{"member": False}]
     r = make_app(FakeExecutor(resp)).test_client().post("/api/appetite/board-reports", json=body_,
-                                                         headers=OBO)
+                                                         headers=chair)
     assert r.status_code == 403
-    r = c.post("/api/appetite/board-reports", json={**body_, "uri": "ftp://x"}, headers=OBO)
+    r = c.post("/api/appetite/board-reports", json={**body_, "uri": "ftp://x"}, headers=chair)
     assert r.status_code == 400
 
 
@@ -343,7 +355,7 @@ def test_security_attestation_block_and_role():
     assert r.status_code == 201 and inserted(ex)["role"] == "security"
 
 
-# --- sign-off data contract v0.1 (docs/signoff.md) ----------------------------------------------
+# --- sign-off data contract 0.3 (docs/signoff.md) ----------------------------------------------
 
 HASH_A, HASH_B = "a" * 64, "b" * 64
 
@@ -365,7 +377,7 @@ def test_condition_rows_are_written_with_the_decision():
                  responses(me="approver-one", history=[REVIEW]))
     assert r.status_code == 201, r.get_json()
     decision = inserted(ex)
-    rows = json.loads(next(p for n, p in ex.calls if n == "INSERT_CONDITIONS")["rows"])
+    rows = json.loads(next(p for n, p in ex.writes if n == "INSERT_CONDITIONS")["rows"])
     assert [c["description"] for c in rows] == ["Quarterly backtest", "Cap at 5%"]
     assert {c["decision_id"] for c in rows} == {decision["decision_id"]}
     assert all(c["owner"] == "owner-one" and c["due_date"] == "2027-03-31" for c in rows)
@@ -397,19 +409,20 @@ def test_submitter_cannot_decide():
     assert inserted(ex) is None
 
 
-def test_writer_identity_is_current_user():
+def test_write_statements_take_attribution_as_parameters():
     from mrm_app import queries
 
     for name in ("INSERT_SIGNOFF", "INSERT_EXEMPTION", "INSERT_REMEDIATION", "INSERT_BOARD_REPORT"):
         sql = getattr(queries, name)
-        assert "'current_user', 'mrm_app'" in sql and "current_user()" in sql, name
+        assert ":decided_by" in sql and ":identity_source, 'mrm_app'" in sql, name
+        assert "current_user()" not in sql, name  # the writer is the app, not the person
 
 
 def _met(payload, item, me="checker-one"):
     ex = FakeExecutor({"CONDITION_ITEM": [item], "WHOAMI": [{"user": me}],
                        "MARK_CONDITION_MET": []})
     c = make_app(ex).test_client()
-    return c.post("/api/signoff/conditions/met", json=payload, headers=OBO), ex
+    return c.post("/api/signoff/conditions/met", json=payload, headers=as_user(me)), ex
 
 
 ITEM = {"condition_id": "c1", "owner": "owner-one", "met_at": None, "model_key": "cat.s.credit",
@@ -419,7 +432,8 @@ ITEM = {"condition_id": "c1", "owner": "owner-one", "met_at": None, "model_key":
 def test_condition_is_marked_met_once_by_someone_independent():
     r, ex = _met({"condition_id": "c1", "met_note": "Backtest Q1 attached."}, ITEM)
     assert r.status_code == 201 and r.get_json()["met_by"] == "checker-one"
-    assert any(n == "MARK_CONDITION_MET" for n, _ in ex.calls)
+    (met,) = [p for n, p in ex.writes if n == "MARK_CONDITION_MET"]
+    assert met["met_by"] == "checker-one" and met["condition_id"] == "c1"
     for me in ("owner-one", "dev-one", "builder-one"):
         r, ex = _met({"condition_id": "c1", "met_note": "done"}, ITEM, me=me)
         assert r.status_code == 403 and not any(n == "MARK_CONDITION_MET" for n, _ in ex.calls)
@@ -427,3 +441,114 @@ def test_condition_is_marked_met_once_by_someone_independent():
     assert r.status_code == 409
     r, _ = _met({"condition_id": "c1"}, ITEM)
     assert r.status_code == 400
+
+
+# --- rule 6: one point of modification (contract 0.3) ----------------------------------------
+# Checks run as the caller; the write runs with the app's service principal; decided_by is the
+# proxy identity, verified against current_user() on the caller's token.
+
+WRITES = ("INSERT_SIGNOFF", "INSERT_CONDITIONS", "INSERT_EXEMPTION", "INSERT_REMEDIATION",
+          "INSERT_BOARD_REPORT", "MARK_CONDITION_MET")
+_COVERAGE = {"model_name": "cat.s.toy", "owner": "dev-one", "reason": "outside_scope"}
+_ENDPOINTS = [
+    ("/api/signoff/decisions",
+     approval(decision="condition", conditions=["Quarterly backtest"], condition_owner="owner-one",
+              condition_due_date="2027-03-31"),
+     {**responses(me="approver-one", history=[REVIEW])}, "INSERT_SIGNOFF", "decided_by"),
+    ("/api/signoff/conditions/met", {"condition_id": "c1", "met_note": "Attached."},
+     {"CONDITION_ITEM": [ITEM], "WHOAMI": [{"user": "approver-one"}]}, "MARK_CONDITION_MET",
+     "met_by"),
+    ("/api/signoff/exemptions", {"model_name": "cat.s.toy", "rationale": "Toy model."},
+     {"COVERAGE_ITEM": [_COVERAGE], "WHOAMI": [{"user": "approver-one"}]}, "INSERT_EXEMPTION",
+     "decided_by"),
+    ("/api/appetite/remediations",
+     {"limit_id": "tier1_high_residual", "plan": "Re-validate by Q2.", "due_date": "2027-06-30"},
+     {"APPETITE_LIMIT": [{"limit_id": "tier1_high_residual", "status": "breach"}],
+      "WHOAMI": [{"user": "approver-one"}]}, "INSERT_REMEDIATION", "decided_by"),
+    ("/api/appetite/board-reports",
+     {"period": "2026-Q4", "uri": "https://drive.example/pack", "summary": "Within appetite."},
+     {"WHOAMI": [{"user": "approver-one"}]}, "INSERT_BOARD_REPORT", "decided_by"),
+]
+_IDS = [e[0] for e in _ENDPOINTS]
+
+
+def _call(path, payload, resp, headers, writer=None, settings=None):
+    ex = FakeExecutor(resp)
+    kwargs = {"settings": settings} if settings else {}
+    app = make_app(ex, writer=writer, **kwargs)
+    return app.test_client().post(path, json=payload, headers=headers), ex, app
+
+
+@pytest.mark.parametrize("path, payload, resp, write, who", _ENDPOINTS, ids=_IDS)
+def test_writes_use_the_app_principal_and_checks_use_the_caller(path, payload, resp, write, who):
+    writer = FakeExecutor(resp)
+    r, ex, app = _call(path, payload, resp, as_user("Approver-One"), writer=writer)
+    assert r.status_code == 201, r.get_json()
+    # Every check (current_user, inventory, history, groups) ran on the caller's executor ...
+    assert ex.calls and not any(n in WRITES for n, _ in ex.calls)
+    assert ("WHOAMI", {}) in ex.calls
+    # ... and only the write ran on the app's, attributed to the proxy identity.
+    assert [n for n, _ in writer.calls] and all(n in WRITES for n, _ in writer.calls)
+    (row,) = [p for n, p in writer.calls if n == write]
+    assert row[who] == "Approver-One"
+    if write != "MARK_CONDITION_MET":
+        assert row["identity_source"] == "app_proxy_header"
+    seen = app.config["SEEN_TOKENS"]
+    assert seen[0] == TOKEN and APP_SP in seen  # the caller's client first, the app's to write
+
+
+@pytest.mark.parametrize("path, payload, resp, write, who", _ENDPOINTS, ids=_IDS)
+def test_a_mismatched_proxy_identity_is_refused(path, payload, resp, write, who):
+    r, ex, app = _call(path, payload, resp, as_user("someone-else"))
+    assert r.status_code == 403 and "proxy identity" in r.get_json()["message"]
+    assert ex.writes == [] and APP_SP not in app.config["SEEN_TOKENS"]
+
+
+@pytest.mark.parametrize("path, payload, resp, write, who", _ENDPOINTS, ids=_IDS)
+def test_a_missing_proxy_identity_is_refused(path, payload, resp, write, who):
+    r, ex, app = _call(path, payload, resp, {"X-Forwarded-Access-Token": TOKEN})
+    assert r.status_code == 401 and ex.writes == []
+    assert APP_SP not in app.config["SEEN_TOKENS"]
+    r, ex, _ = _call(path, payload, resp, {"X-Forwarded-Email": "approver-one"})  # no token
+    assert r.status_code == 401 and ex.calls == []
+
+
+def test_a_failed_check_never_builds_the_app_client():
+    r, ex, app = _call("/api/signoff/decisions", body(), responses(me="dev-one"),
+                       as_user("dev-one"))
+    assert r.status_code == 403 and "owner" in r.get_json()["message"]
+    assert ex.writes == [] and APP_SP not in app.config["SEEN_TOKENS"]
+
+
+def test_decided_by_comes_from_the_proxy_header_not_the_body():
+    payload = body(decided_by="mallory", identity_source="current_user", source_system="x",
+                   decided_at="2020-01-01T00:00:00Z", met_by="mallory")
+    r, ex = post(payload, responses())
+    assert r.status_code == 201, r.get_json()
+    row = inserted(ex)
+    assert row["decided_by"] == "reviewer-one" and row["identity_source"] == "app_proxy_header"
+    assert "source_system" not in row and "decided_at" not in row and "met_by" not in row
+    r, ex = _met({"condition_id": "c1", "met_note": "n", "met_by": "mallory"}, ITEM)
+    assert next(p for n, p in ex.writes if n == "MARK_CONDITION_MET")["met_by"] == "checker-one"
+
+
+def test_the_user_header_is_the_fallback_proxy_identity():
+    headers = {"X-Forwarded-Access-Token": TOKEN, "X-Forwarded-User": "reviewer-one"}
+    r, ex = post(body(), responses(), headers=headers)
+    assert r.status_code == 201 and inserted(ex)["decided_by"] == "reviewer-one"
+
+
+def test_local_dev_ambient_credentials_still_write():
+    """MRM_LOCAL_DEV=1 off-platform: no proxy and no token, so reads and the write both use the
+    ambient credentials, and decided_by is that identity's current_user()."""
+    from mrm_app.settings import Settings
+
+    local = Settings(catalog="cat", schema="reg", warehouse_id="wh", local_dev=True)
+    r, ex, _ = _call("/api/signoff/decisions", body(), responses(), {}, settings=local)
+    assert r.status_code == 201, r.get_json()
+    row = inserted(ex)
+    assert row["decided_by"] == "reviewer-one" and row["identity_source"] == "current_user"
+    # A proxy header, when present, must still match.
+    r, ex, _ = _call("/api/signoff/decisions", body(), responses(),
+                     {"X-Forwarded-Email": "someone-else"}, settings=local)
+    assert r.status_code == 403 and ex.writes == []

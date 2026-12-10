@@ -104,9 +104,30 @@ def test_every_call_passes_catalog_and_schema_params():
     c.get("/api/signoff/queue", headers=OBO)
     assert ex.calls
     for name, params in ex.calls:
-        assert params["catalog"] == "cat" and params["schema"] == "reg", name
+        sql = queries.ALL[name]
         for p in params:
-            assert f":{p}" in queries.ALL[name], (name, p)
+            assert f":{p}" in sql, (name, p)
+        if ":catalog" in sql:
+            assert params["catalog"] == "cat" and params["schema"] == "reg", name
+        else:  # the configured evidence_packs source, default <registry>.evidence_packs
+            assert params["evidence_packs"] == "cat.reg.evidence_packs", name
+
+
+def test_evidence_packs_source_comes_from_settings():
+    assert Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "cat"}
+                             ).evidence_packs == "cat.mrm_registry.evidence_packs"
+    ext = Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "cat",
+                             "MRM_EVIDENCE_PACKS": "pub.signoff.evidence_packs"})
+    assert ext.evidence_packs == "pub.signoff.evidence_packs"
+    for bad in ("pub.evidence_packs", "pub.s.e;drop", "a.b.c.d"):
+        with pytest.raises(SettingsError):
+            Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "cat",
+                               "MRM_EVIDENCE_PACKS": bad})
+    c, ex = client({"MODEL_INVENTORY": [SCORECARD[0]]},
+                   settings=Settings("cat", "reg", "wh", evidence_packs_source=ext.evidence_packs))
+    c.get("/api/registry/models/cat.s.credit", headers=OBO)
+    (params,) = [p for n, p in ex.calls if n == "EVIDENCE_PACK"]
+    assert params["evidence_packs"] == "pub.signoff.evidence_packs"
 
 
 def test_model_key_goes_in_a_parameter_not_the_sql():

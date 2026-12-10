@@ -1,11 +1,19 @@
-"""On-behalf-of-user authentication.
+"""Authentication: the caller's token for reads and checks, the app's own identity for writes.
 
 Databricks Apps forwards the signed-in user's token in ``X-Forwarded-Access-Token`` (scoped by the
 app's ``user_api_scopes``). Every request builds a ``WorkspaceClient`` from that token, so the
-registry reads, the warehouse queries and Genie all run with the user's own Unity Catalog grants.
+registry reads, the warehouse queries, Genie and every authorization and independence check run
+with the user's own Unity Catalog grants.
+
+Sign-off writes are the exception (sign-off data contract 0.3, rule 6: one point of
+modification). After the checks pass, the insert runs with :func:`app_client`: the SDK's default
+credentials, which inside Databricks Apps are the app's service principal. The person is named
+from the proxy's ``X-Forwarded-Email`` header (:func:`caller`), which ``signoff.verify_caller``
+compares with ``current_user()`` on the user's token before any write.
 
 Off-platform there is no forwarded token. Set ``MRM_LOCAL_DEV=1`` to fall back to the ambient SDK
-auth (a CLI profile or environment variables). Without it, a request with no token is rejected.
+auth (a CLI profile or environment variables) for both reads and writes. Without it, a request
+with no token is rejected.
 
 Tokens are never logged or returned.
 """
@@ -28,8 +36,10 @@ class AuthError(Exception):
 
 
 def caller() -> str | None:
-    """The signed-in user as forwarded by Databricks Apps (for display and audit only)."""
-    return request.headers.get("X-Forwarded-Email") or request.headers.get("X-Forwarded-User")
+    """The signed-in user as forwarded by the Databricks Apps proxy: ``X-Forwarded-Email``, else
+    ``X-Forwarded-User``. Writes record it as ``decided_by`` only after it matches the token."""
+    value = request.headers.get("X-Forwarded-Email") or request.headers.get("X-Forwarded-User")
+    return value.strip() if value and value.strip() else None
 
 
 def auth_mode(local_dev: bool) -> str:
@@ -45,6 +55,19 @@ def default_client_factory(token: str | None):
     if token is None:
         return WorkspaceClient()
     return WorkspaceClient(host=os.environ.get("DATABRICKS_HOST"), token=token, auth_type="pat")
+
+
+def ambient_local_dev(local_dev: bool) -> bool:
+    """True when this request runs on the ambient local-dev credentials (no forwarded token)."""
+    return local_dev and not request.headers.get(TOKEN_HEADER)
+
+
+def app_client(app_client_factory):
+    """The app's own client (its service principal in Databricks Apps), used only for writes."""
+    try:
+        return app_client_factory()
+    except ValueError as e:  # SDK config error
+        raise AuthError("Could not build the app's service principal client", 500) from e
 
 
 def user_client(client_factory, local_dev: bool):

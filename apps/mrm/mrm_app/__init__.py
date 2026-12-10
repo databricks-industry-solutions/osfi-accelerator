@@ -1,7 +1,8 @@
 """MRM Registry: a Flask app over the accelerator's registry tables.
 
-``/`` serves the single-page UI, ``/api`` the REST API, ``/swagger`` its docs. Every read runs on
-behalf of the signed-in user (see ``mrm_app.auth``).
+``/`` serves the single-page UI, ``/api`` the REST API, ``/swagger`` its docs. Every read and
+check runs on behalf of the signed-in user; sign-off writes run with the app's service principal
+after the checks pass (see ``mrm_app.auth``).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import os
 from flask import Flask, g, send_from_directory
 from flask_restx import Api
 
-from mrm_app.auth import AuthError, default_client_factory, user_client
+from mrm_app.auth import AuthError, app_client, default_client_factory, user_client
 from mrm_app.genie import SpaceResolver
 from mrm_app.settings import Settings, SettingsError
 from mrm_app.sql import SqlExecutor, StatementError
@@ -31,12 +32,19 @@ def _configure_logging() -> None:
 
 
 def create_app(settings: Settings | None = None, client_factory=None, executor_factory=None,
-               complete_factory=None):
-    """Application factory. The factories are injectable so tests run without a workspace."""
+               complete_factory=None, app_client_factory=None):
+    """Application factory. The factories are injectable so tests run without a workspace.
+
+    *client_factory(token)* builds the caller's client; *app_client_factory()* builds the app's
+    own client (default: the SDK's default credentials, the app's service principal); and
+    *executor_factory(client, settings)* runs SQL for either on the configured warehouse.
+    """
     _configure_logging()
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     app.config["MRM_SETTINGS"] = settings
     app.config["MRM_CLIENT_FACTORY"] = client_factory or default_client_factory
+    app.config["MRM_APP_CLIENT_FACTORY"] = app_client_factory or (
+        lambda: default_client_factory(None))
     app.config["MRM_EXECUTOR_FACTORY"] = executor_factory or (
         lambda client, s: SqlExecutor(client, s.warehouse_id)
     )
@@ -148,3 +156,17 @@ def current_executor():
             current_client(), current_settings()
         )
     return g.mrm_executor
+
+
+def current_writer_executor():
+    """The executor for sign-off writes: the app's service principal on the same warehouse.
+
+    Call it only after the caller's checks pass. It never carries the caller's token.
+    """
+    from flask import current_app
+
+    if "mrm_writer" not in g:
+        g.mrm_writer = current_app.config["MRM_EXECUTOR_FACTORY"](
+            app_client(current_app.config["MRM_APP_CLIENT_FACTORY"]), current_settings()
+        )
+    return g.mrm_writer

@@ -33,10 +33,17 @@ class Settings:
     warehouse_id: str
     local_dev: bool = False
     llm_endpoint: str = DEFAULT_LLM_ENDPOINT
+    # The evidence_packs source (sign-off data contract 0.3, 3.3): catalog.schema.name, read
+    # only. None means <catalog>.<schema>.evidence_packs.
+    evidence_packs_source: str | None = None
 
     @property
     def registry(self) -> str:
         return f"{self.catalog}.{self.schema}"
+
+    @property
+    def evidence_packs(self) -> str:
+        return self.evidence_packs_source or f"{self.registry}.evidence_packs"
 
     @classmethod
     def from_env(cls, env: dict | None = None) -> Settings:
@@ -52,7 +59,18 @@ class Settings:
             warehouse_id=warehouse,
             local_dev=(env.get("MRM_LOCAL_DEV") or "").strip() == "1",
             llm_endpoint=_endpoint((env.get("MRM_LLM_ENDPOINT") or DEFAULT_LLM_ENDPOINT).strip()),
+            evidence_packs_source=_qualified((env.get("MRM_EVIDENCE_PACKS") or "").strip()),
         )
+
+
+def _qualified(value: str) -> str | None:
+    """A ``catalog.schema.name`` of plain identifiers, or None when blank."""
+    if not value:
+        return None
+    parts = value.split(".")
+    if len(parts) != 3:
+        raise SettingsError(f"MRM_EVIDENCE_PACKS must be catalog.schema.name, got {value!r}")
+    return ".".join(identifier(p, "MRM_EVIDENCE_PACKS") for p in parts)
 
 
 def _endpoint(value: str) -> str:

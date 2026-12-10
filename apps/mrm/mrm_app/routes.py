@@ -1,6 +1,12 @@
-"""REST resources. Reads, plus append-only writes recorded as the signed-in user: sign-off
-decisions (``mrm_app.signoff``) and control attestations (``POST /api/frameworks/attestations``,
-``mrm_app.frameworks``). The app never writes to source assets."""
+"""REST resources. Reads run as the signed-in user. Two kinds of append-only write:
+
+- sign-off writes (``mrm_app.signoff``: decisions, conditions met, exemptions, remediation plans,
+  board-pack approvals) are checked as the signed-in user, then written with the app's service
+  principal and attributed to the verified proxy identity (sign-off data contract 0.3, rule 6);
+- control attestations (``POST /api/frameworks/attestations``, ``mrm_app.frameworks``) are written
+  as the signed-in user.
+
+The app never writes to source assets."""
 
 from __future__ import annotations
 
@@ -12,11 +18,12 @@ from mrm_app import (
     current_client,
     current_executor,
     current_settings,
+    current_writer_executor,
     frameworks,
     prevalidate,
     signoff,
 )
-from mrm_app.auth import auth_mode, caller
+from mrm_app.auth import ambient_local_dev, auth_mode, caller
 from mrm_app.genie import ask
 from mrm_app.services import SIGNOFF_STATES, RegistryReader
 
@@ -35,7 +42,30 @@ MAX_QUESTION = 2000
 
 def _reader() -> RegistryReader:
     s = current_settings()
-    return RegistryReader(current_executor(), s.catalog, s.schema)
+    return RegistryReader(current_executor(), s.catalog, s.schema, s.evidence_packs)
+
+
+class _LazyWriter:
+    """The app's service-principal writer, built on its first statement, so it exists only once
+    every check that runs before the write has passed."""
+
+    def run(self, statement: str, **params) -> list[dict]:
+        s = current_settings()
+        return RegistryReader(current_writer_executor(), s.catalog, s.schema,
+                              s.evidence_packs).run(statement, **params)
+
+
+def _signoff_write(fn):
+    """Run a sign-off write: verify the caller (proxy header vs the token's current_user()), run
+    *fn*'s checks as the caller, and write with the app's service principal. The body's own
+    attribution fields, if any, are never read."""
+    reader = _reader()
+    try:
+        who = signoff.verify_caller(reader, caller(),
+                                    ambient_local_dev(current_settings().local_dev))
+        return fn(reader, _LazyWriter(), who, request.get_json(silent=True)), 201
+    except signoff.SignoffError as e:
+        abort(e.status, str(e))
 
 
 @health_ns.route("/whoami")
@@ -116,11 +146,9 @@ decision_model = signoff_ns.model("SignoffDecision", {
 class SignoffDecisions(Resource):
     @signoff_ns.expect(decision_model)
     def post(self):
-        """Append one decision, as the signed-in user (separation of duties enforced)."""
-        try:
-            return signoff.record(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Append one decision: checked as the signed-in user (separation of duties enforced),
+        written by the app's service principal with decided_by from the proxy identity."""
+        return _signoff_write(signoff.record)
 
 
 condition_met_model = signoff_ns.model("ConditionMet", {
@@ -133,12 +161,9 @@ condition_met_model = signoff_ns.model("ConditionMet", {
 class ConditionMet(Resource):
     @signoff_ns.expect(condition_met_model)
     def post(self):
-        """Mark a condition met, once, as the signed-in user (not its owner, the model owner or
-        developer)."""
-        try:
-            return signoff.mark_condition_met(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Mark a condition met, once (not by its owner, the model owner or developer); met_by is
+        the signed-in user."""
+        return _signoff_write(signoff.mark_condition_met)
 
 
 exemption_model = signoff_ns.model("Exemption", {
@@ -151,11 +176,8 @@ exemption_model = signoff_ns.model("Exemption", {
 class Exemptions(Resource):
     @signoff_ns.expect(exemption_model)
     def post(self):
-        """Approve a negligible-risk exemption (E-23 2.2), as the signed-in user."""
-        try:
-            return signoff.record_exemption(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Approve a negligible-risk exemption (E-23 2.2), attributed to the signed-in user."""
+        return _signoff_write(signoff.record_exemption)
 
 
 appetite_ns = Namespace("appetite", description="Risk appetite limits vs the inventory (E-23 1.2)")
@@ -176,11 +198,8 @@ class Appetite(Resource):
 class Remediations(Resource):
     @appetite_ns.expect(remediation_model)
     def post(self):
-        """Record a remediation plan for an exceeded limit, as the signed-in user."""
-        try:
-            return signoff.record_remediation(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Record a remediation plan for an exceeded limit, attributed to the signed-in user."""
+        return _signoff_write(signoff.record_remediation)
 
 
 board_model = appetite_ns.model("BoardReport", {
@@ -194,11 +213,8 @@ board_model = appetite_ns.model("BoardReport", {
 class BoardReports(Resource):
     @appetite_ns.expect(board_model)
     def post(self):
-        """Record the committee's approval of a board pack, as the signed-in user."""
-        try:
-            return signoff.record_board_report(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Record the committee's approval of a board pack, attributed to the signed-in user."""
+        return _signoff_write(signoff.record_board_report)
 
 
 ask_model = ask_ns.model("AskRequest", {
