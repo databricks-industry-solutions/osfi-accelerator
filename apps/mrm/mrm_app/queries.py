@@ -431,7 +431,7 @@ ORDER BY c.met_at IS NULL DESC, c.due_date
 """
 
 CONDITION_ITEM = f"""
-SELECT c.condition_id, c.owner, c.met_at, c.met_by, d.model_key, d.decided_by,
+SELECT c.condition_id, c.owner, c.met_at, c.met_by, c.met_op_id, d.model_key, d.decided_by,
        i.owner AS model_owner,
        i.details:developer::string AS developer
 FROM {_t('signoff_conditions')} c
@@ -441,10 +441,11 @@ WHERE c.condition_id = :condition_id
 """
 
 # The one change the contract allows on a condition row: marking it met, once. met_by is the
-# verified caller; the met_at IS NULL guard keeps it to a single change.
+# verified caller; the met_at IS NULL guard keeps it to a single change; met_op_id is unique per
+# request, so the app can tell whether its own UPDATE is the one that landed.
 MARK_CONDITION_MET = f"""
 UPDATE {_t('signoff_conditions')}
-SET met_at = current_timestamp(), met_by = :met_by, met_note = :met_note
+SET met_at = current_timestamp(), met_by = :met_by, met_note = :met_note, met_op_id = :met_op_id
 WHERE condition_id = :condition_id AND met_at IS NULL
 """
 

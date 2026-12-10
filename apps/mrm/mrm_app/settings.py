@@ -31,6 +31,21 @@ def in_databricks_apps(env=None) -> bool:
     return any((env.get(m) or "").strip() for m in APPS_RUNTIME_MARKERS)
 
 
+def check_local_dev(local_dev: bool, env=None) -> None:
+    """Raise :class:`SettingsError` if local-dev mode is on in the Databricks Apps runtime."""
+    if local_dev and in_databricks_apps(env):
+        raise SettingsError(
+            "MRM_LOCAL_DEV=1 is set on a deployed Databricks App "
+            f"({' / '.join(APPS_RUNTIME_MARKERS)} present). Local-dev mode uses ambient "
+            "credentials and skips the proxy identity check; remove MRM_LOCAL_DEV.")
+
+
+def local_dev_flag(env=None) -> bool:
+    """``MRM_LOCAL_DEV`` from *env* (default: the process env)."""
+    env = os.environ if env is None else env
+    return (env.get("MRM_LOCAL_DEV") or "").strip() == "1"
+
+
 def identifier(value: str | None, what: str) -> str:
     """Return *value* if it is a plain SQL identifier, else raise :class:`SettingsError`."""
     if not isinstance(value, str) or not _IDENT.fullmatch(value):
@@ -63,12 +78,8 @@ class Settings:
         warehouse = (env.get("DATABRICKS_WAREHOUSE_ID") or "").strip()
         if not warehouse:
             raise SettingsError("DATABRICKS_WAREHOUSE_ID is not set")
-        local_dev = (env.get("MRM_LOCAL_DEV") or "").strip() == "1"
-        if local_dev and in_databricks_apps(env):
-            raise SettingsError(
-                "MRM_LOCAL_DEV=1 is set on a deployed Databricks App "
-                f"({' / '.join(APPS_RUNTIME_MARKERS)} present). Local-dev mode uses ambient "
-                "credentials and skips the proxy identity check; remove MRM_LOCAL_DEV.")
+        local_dev = local_dev_flag(env)
+        check_local_dev(local_dev, env)
         return cls(
             catalog=identifier((env.get("MRM_CATALOG") or "").strip(), "MRM_CATALOG"),
             schema=identifier(

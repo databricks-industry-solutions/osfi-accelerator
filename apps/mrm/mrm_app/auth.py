@@ -14,8 +14,8 @@ compares with ``current_user()`` on the user's token before any write.
 Off-platform there is no forwarded token. Set ``MRM_LOCAL_DEV=1`` to fall back to the ambient SDK
 auth (a CLI profile or environment variables) for both reads and writes. Without it, a request
 with no token is rejected. Local-dev mode is refused whenever a Databricks Apps runtime marker is
-set (``settings.APPS_RUNTIME_MARKERS``): ``Settings.from_env`` fails at startup, and every request
-ignores the flag.
+set (``settings.APPS_RUNTIME_MARKERS``): ``create_app()`` and ``Settings.from_env`` raise
+``SettingsError`` at startup, and every request ignores the flag.
 
 Tokens are never logged or returned.
 """

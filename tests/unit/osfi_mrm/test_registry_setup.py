@@ -162,7 +162,7 @@ class _Spark:
     def __init__(self, columns=("decision_id", "residual_risk", "justification",
                                 "data_fingerprint", "evidence_hash", "evidence_format",
                                 "submitted_by", "identity_source", "source_system",
-                                "controls", "reviewed_by", "reviewed_at")):
+                                "controls", "reviewed_by", "reviewed_at", "met_op_id")):
         self.statements = []
         self.columns = columns
         self.existing: set[str] = set()
@@ -239,7 +239,8 @@ def test_migrate_columns_adds_only_missing_signoff_columns():
                      "evidence_format STRING, submitted_by STRING, identity_source STRING, "
                      "source_system STRING)"),
                     ("ALTER TABLE cat.reg.control_attestations ADD COLUMNS "
-                     "(identity_source STRING, source_system STRING)")]
+                     "(identity_source STRING, source_system STRING)"),
+                    "ALTER TABLE cat.reg.signoff_conditions ADD COLUMNS (met_op_id STRING)"]
     assert migrate_columns(_Spark(), S) == []
 
 

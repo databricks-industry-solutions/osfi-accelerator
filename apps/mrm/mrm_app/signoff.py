@@ -554,21 +554,24 @@ def mark_condition_met(reader, writer, caller: Caller, body: dict) -> dict:
         if _same(me, who):
             raise SignoffError(f"Independence: the {label} cannot mark the condition met; "
                                "another person verifies it.", 403)
+    op_id = str(uuid.uuid4())
     result = writer.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note,
-                        met_by=me)
-    if not _updated_one(result, reader, condition_id, me):
+                        met_by=me, met_op_id=op_id)
+    if not _updated_one(result, reader, condition_id, op_id):
         # Another request marked it met between the check above and this UPDATE (the
         # met_at IS NULL guard matched no row).
         raise SignoffError("This condition is already marked met.", 409)
     return {"condition_id": condition_id, "met_by": me, "model_key": c.get("model_key")}
 
 
-def _updated_one(result: list[dict], reader, condition_id: str, me: str) -> bool:
-    """Whether the guarded UPDATE changed the row. The warehouse reports ``num_affected_rows``
-    for DML; if it does not, re-read the row and check that this caller's mark is the one set."""
+def _updated_one(result: list[dict], reader, condition_id: str, op_id: str) -> bool:
+    """Whether this request's guarded UPDATE changed the row. The warehouse reports
+    ``num_affected_rows`` for DML; if it does not, re-read the row and check that the stamped
+    ``met_op_id`` is this request's, so two overlapping requests (even from the same caller)
+    cannot both succeed."""
     count = (result[0] if result else {}).get("num_affected_rows")
     if count is not None:
         return int(count) > 0
     rows, _ = reader.optional(queries.CONDITION_ITEM, condition_id=condition_id)
     row = rows[0] if rows else {}
-    return bool(row.get("met_at")) and _same(row.get("met_by"), me)
+    return bool(row.get("met_at")) and row.get("met_op_id") == op_id

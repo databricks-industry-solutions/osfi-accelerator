@@ -40,11 +40,12 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     *executor_factory(client, settings)* runs SQL for either on the configured warehouse.
     """
     _configure_logging()
-    from mrm_app.settings import in_databricks_apps
+    from mrm_app.settings import check_local_dev, local_dev_flag
 
-    if settings is not None and settings.local_dev and in_databricks_apps():
-        logger.error("MRM_LOCAL_DEV is ignored: this process runs in Databricks Apps. Requests "
-                     "without a forwarded user token are refused.")
+    # Refuse to start with local-dev mode in the Databricks Apps runtime, for both paths: explicit
+    # settings, or settings read lazily from the environment (gunicorn's mrm_app.wsgi). The
+    # per-request guard in mrm_app.auth stays as a second line.
+    check_local_dev(settings.local_dev if settings is not None else local_dev_flag())
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     app.config["MRM_SETTINGS"] = settings
     app.config["MRM_CLIENT_FACTORY"] = client_factory or default_client_factory

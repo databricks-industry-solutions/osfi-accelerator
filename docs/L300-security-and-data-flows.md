@@ -28,11 +28,14 @@ shipped; your deployment choices (grants, endpoints, networking) decide the rest
 - **Sign-off writes use the app service principal (sign-off data contract 0.3, rule 6).**
   Review requests, decisions, **Mark met**, exemptions, remediation plans, board-pack approvals
   and control attestations are checked with the user's token, then written with the app's service principal
-  (the SDK's default credentials). `submitted_by` / `decided_by` / `met_by` / `attested_by` is the user
-  in the proxy header `X-Forwarded-Email` (else
+  (the SDK's default credentials). `decided_by` / `met_by` / `attested_by`, and the
+  `submitted_by` of a review request, is the user in the proxy header `X-Forwarded-Email` (else
   `X-Forwarded-User`), accepted only when it equals `current_user()` on the user's token (`401` if
   missing, `403` if different), and recorded with `identity_source = 'app_proxy_header'`. The
-  request body cannot set it. Group checks use `is_account_group_member()` as the user.
+  request body cannot set it. A decision's `submitted_by` is not the current caller: it is the
+  requester of the latest `signoff_submissions` row for that exact model version (by
+  `submitted_at`, then `submission_id`), and a decision with no review request is refused with
+  `409` ([signoff.md](signoff.md#flow)). Group checks use `is_account_group_member()` as the user.
 - **The app service principal.** The bundle gives it `CAN_USE` on the SQL warehouse (the app
   resource in `resources/app.yml`). Setup grants it `USE CATALOG`, `USE SCHEMA` and `SELECT` on the
   registry schema, `SELECT, MODIFY` on `signoff_decisions`, `signoff_conditions`,

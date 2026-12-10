@@ -569,22 +569,58 @@ def apps_runtime(monkeypatch):
     monkeypatch.setenv("DATABRICKS_APP_PORT", "8000")
 
 
-def test_local_dev_is_refused_in_the_databricks_apps_runtime(apps_runtime):
+def test_local_dev_is_refused_in_the_databricks_apps_runtime(apps_runtime, monkeypatch):
+    import importlib
+    import sys
+
+    from mrm_app import create_app
     from mrm_app.settings import Settings, SettingsError
 
     with pytest.raises(SettingsError, match="MRM_LOCAL_DEV"):
         Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "cat",
                            "MRM_LOCAL_DEV": "1", "DATABRICKS_APP_PORT": "8000"})
-    # A Settings built with local_dev=True (bypassing from_env) is still refused per request:
-    # no token means 401, nothing read, nothing written, no ambient or SP client built.
+    # Explicit settings: the factory refuses to build the app.
     local = Settings(catalog="cat", schema="reg", warehouse_id="wh", local_dev=True)
-    r, ex, app = _call("/api/signoff/decisions", body(), responses(), {}, settings=local)
+    with pytest.raises(SettingsError, match="MRM_LOCAL_DEV"):
+        create_app(settings=local)
+    # Lazy settings (gunicorn's mrm_app.wsgi calls create_app() with none): also refused.
+    monkeypatch.setenv("MRM_LOCAL_DEV", "1")
+    with pytest.raises(SettingsError, match="MRM_LOCAL_DEV"):
+        create_app()
+    monkeypatch.delitem(sys.modules, "mrm_app.wsgi", raising=False)
+    with pytest.raises(SettingsError, match="MRM_LOCAL_DEV"):
+        importlib.import_module("mrm_app.wsgi")
+    monkeypatch.delitem(sys.modules, "mrm_app.wsgi", raising=False)
+
+
+def test_the_per_request_guard_still_refuses_local_dev_in_the_apps_runtime(monkeypatch):
+    """Second line: an app built off-platform with local_dev=True that then finds itself in the
+    Apps runtime refuses a request without a token (401), with no client built."""
+    from mrm_app.settings import Settings
+
+    for marker in ("DATABRICKS_APP_NAME", "DATABRICKS_APP_PORT"):
+        monkeypatch.delenv(marker, raising=False)
+    local = Settings(catalog="cat", schema="reg", warehouse_id="wh", local_dev=True)
+    ex = FakeExecutor(responses())
+    app = make_app(ex, settings=local)
+    monkeypatch.setenv("DATABRICKS_APP_PORT", "8000")
+    r = app.test_client().post("/api/signoff/decisions", json=body(), headers={})
     assert r.status_code == 401 and ex.calls == [] and app.config["SEEN_TOKENS"] == []
-    r, ex, app = _call("/api/signoff/decisions", body(), responses(),
-                       {"X-Forwarded-Email": "reviewer-one"}, settings=local)
+    r = app.test_client().post("/api/signoff/decisions", json=body(),
+                               headers={"X-Forwarded-Email": "reviewer-one"})
     assert r.status_code == 401 and ex.calls == []
-    r = app.test_client().get("/api/health/whoami")
-    assert r.get_json()["auth_mode"] == "none"
+    assert app.test_client().get("/api/health/whoami").get_json()["auth_mode"] == "none"
+
+
+def test_local_dev_starts_off_platform_on_both_factory_paths(monkeypatch):
+    from mrm_app import create_app
+    from mrm_app.settings import Settings
+
+    for marker in ("DATABRICKS_APP_NAME", "DATABRICKS_APP_PORT"):
+        monkeypatch.delenv(marker, raising=False)
+    monkeypatch.setenv("MRM_LOCAL_DEV", "1")
+    assert create_app() is not None
+    assert create_app(settings=Settings("cat", "reg", "wh", local_dev=True)) is not None
 
 
 def test_local_dev_settings_are_accepted_off_platform(monkeypatch):
@@ -671,18 +707,59 @@ def test_mark_met_is_a_conflict_when_another_request_got_there_first():
     assert r.status_code == 409 and "already marked met" in r.get_json()["message"]
 
 
-def test_mark_met_without_a_row_count_checks_the_row_it_wrote():
-    def item(params, state={"n": 0}):  # noqa: B006 # first read: unmet; re-read: someone else's
+def _overlapping_mark_met(count_reported: bool):
+    """Two mark-met requests from the SAME caller that overlap: both pass the met_at check
+    (each reads the row before either UPDATE lands), then both UPDATE. The fake warehouse applies
+    the met_at IS NULL guard and, unless *count_reported*, omits num_affected_rows."""
+    row = {**ITEM, "met_by": None, "met_op_id": None}
+    state = {"after_update": False}
+
+    def item(params):
+        # A read right after an UPDATE is that request's re-read and sees the real row; any other
+        # read is a request's pre-check, taken before either UPDATE landed (the overlap).
+        if state["after_update"]:
+            state["after_update"] = False
+            return [dict(row)]
+        return [{**row, "met_at": None, "met_by": None, "met_op_id": None}]
+
+    def mark(params):
+        state["after_update"] = not count_reported  # the app re-reads only without a count
+        changed = row["met_at"] is None
+        if changed:
+            row.update(met_at="2027-01-01T00:00:00Z", met_by=params["met_by"],
+                       met_op_id=params["met_op_id"])
+        return [{"num_affected_rows": int(changed)}] if count_reported else []
+
+    ex = FakeExecutor({"CONDITION_ITEM": item, "WHOAMI": [{"user": "checker-one"}],
+                       "MARK_CONDITION_MET": mark})
+    c = make_app(ex).test_client()
+    payload = {"condition_id": "c1", "met_note": "n"}
+    first = c.post("/api/signoff/conditions/met", json=payload, headers=as_user("checker-one"))
+    second = c.post("/api/signoff/conditions/met", json=payload, headers=as_user("checker-one"))
+    ops = [p["met_op_id"] for n, p in ex.writes if n == "MARK_CONDITION_MET"]
+    return first.status_code, second.status_code, ops, row
+
+
+@pytest.mark.parametrize("count_reported", [False, True])
+def test_overlapping_mark_met_from_the_same_caller_succeeds_once(count_reported):
+    first, second, ops, row = _overlapping_mark_met(count_reported)
+    assert (first, second) == (201, 409)
+    assert len(ops) == 2 and len(set(ops)) == 2  # a fresh op id per request
+    assert row["met_op_id"] == ops[0]  # the first request's UPDATE is the one that landed
+
+
+def test_mark_met_without_a_row_count_checks_its_own_op_id():
+    def item(params, state={"n": 0}):  # noqa: B006 # first read: unmet; re-read: another op's
         state["n"] += 1
         return [ITEM] if state["n"] == 1 else [{**ITEM, "met_at": "2027-01-01",
-                                                "met_by": "other-one"}]
+                                                "met_by": "checker-one", "met_op_id": "other"}]
 
     ex = FakeExecutor({"CONDITION_ITEM": item, "WHOAMI": [{"user": "checker-one"}],
                        "MARK_CONDITION_MET": []})
     r = make_app(ex).test_client().post("/api/signoff/conditions/met",
                                         json={"condition_id": "c1", "met_note": "n"},
                                         headers=as_user("checker-one"))
-    assert r.status_code == 409
+    assert r.status_code == 409  # same caller as met_by, but not this request's op id
 
 
 def test_latest_reviewer_lookup_breaks_ties_on_decision_id():

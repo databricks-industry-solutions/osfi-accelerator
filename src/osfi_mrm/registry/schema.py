@@ -169,7 +169,8 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     due_date DATE,
     met_at TIMESTAMP,
     met_by STRING,
-    met_note STRING
+    met_note STRING,
+    met_op_id STRING
 ) USING DELTA""",
         # Sign-off data contract 0.3, process step 1 (Submit): one row per review request for a
         # registered version, written by the app with the verified requester. Append only. A
@@ -356,6 +357,8 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "framework_requirements": [("reviewed_by", "STRING"), ("reviewed_at", "STRING")],
     # How attested_by was established and who wrote the row, as on signoff_decisions.
     "control_attestations": [("identity_source", "STRING"), ("source_system", "STRING")],
+    # A unique id per mark-met request, so the app can tell its own UPDATE from a concurrent one.
+    "signoff_conditions": [("met_op_id", "STRING")],
 }
 
 

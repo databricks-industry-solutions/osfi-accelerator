@@ -61,7 +61,9 @@ clicks **Request review**; it is append only and never purged.
 
 `signoff_conditions` holds one row per condition of an approver's `condition` decision:
 `condition_id`, `decision_id`, `description`, `owner` (accountable), `due_date`, and `met_at`,
-`met_by`, `met_note`, set once when someone marks it met. A condition is overdue when it is unmet
+`met_by`, `met_note`, set once when someone marks it met, with `met_op_id`, a unique id per
+mark-met request that lets the app confirm its own guarded `UPDATE` landed (two overlapping
+requests, even from the same person, cannot both succeed). A condition is overdue when it is unmet
 after its due date. The `conditions` array on the decision keeps the descriptions for readers that
 do not join.
 

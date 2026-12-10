@@ -68,7 +68,7 @@ def test_signoff_contract_03_columns_and_tables():
                          "source_system"]
     assert [c.split()[0] for c in _columns(ddl[TABLES.index("signoff_conditions")])] == [
         "condition_id", "decision_id", "description", "owner", "due_date", "met_at", "met_by",
-        "met_note"]
+        "met_note", "met_op_id"]
     assert not any("evidence_packs" in stmt for stmt in ddl)
 
 

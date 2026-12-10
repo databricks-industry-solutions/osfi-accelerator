@@ -128,7 +128,7 @@ class _Spark:
     def __init__(self, columns=("decision_id", "residual_risk", "justification",
                                 "data_fingerprint", "evidence_hash", "evidence_format",
                                 "submitted_by", "identity_source", "source_system",
-                                "controls", "reviewed_by", "reviewed_at"), existing=()):
+                                "controls", "reviewed_by", "reviewed_at", "met_op_id"), existing=()):
         from types import SimpleNamespace as NS
 
         self.statements = []
