@@ -123,8 +123,8 @@ pending until a reviewer attests it: met (with an evidence link), not met, or no
 attestation counts for every framework that maps a requirement to the control, so the same
 evidence answers every loaded framework.
 
-Attestations are appended to `control_attestations` as the signed-in user. The model owner and
-developer cannot attest their own model.
+Attestations are appended to `control_attestations` by the app, with you as `attested_by`. The
+model owner and developer cannot attest their own model.
 
 ## monitoring | Monitoring
 

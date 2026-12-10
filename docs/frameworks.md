@@ -136,7 +136,10 @@ versioned in Git.
 ### Attesting a documentary control
 
 On a model's page in the app, **Controls and attestations** lists every control with its state and
-evidence. **Attest** records one row in `control_attestations` as the signed-in user:
+evidence. **Attest** records one row in `control_attestations`. The app checks it as the signed-in
+user and writes it with its service principal, with `attested_by` = the user from the app proxy
+(`identity_source = 'app_proxy_header'`), as for sign-off decisions
+([signoff.md](signoff.md#who-can-write-the-decision-tables)):
 
 - `status`: `met` (needs an evidence link: a `/Volumes/` path or an `https://` URL), `not_met`, or
   `not_applicable`;

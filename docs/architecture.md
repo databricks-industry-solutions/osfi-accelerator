@@ -5,9 +5,8 @@ Databricks capabilities; the accelerator harvests the resulting evidence into on
 schema and checks it with deterministic rule packs (OSFI E-23 first; see
 [rule-packs.md](rule-packs.md)). The harvest and the app never write to the source models,
 experiments, endpoints or monitors. The writes are the registry's own tables (including the app's
-decisions, conditions, remediation plans, exemptions and board-pack approvals, written by the
-app's service principal after checks run as the signed-in user, and control attestations, written
-as the signed-in user) and, only when someone calls them, the explicit actions in
+decisions, conditions, remediation plans, exemptions, board-pack approvals and control
+attestations, written by the app's service principal after checks run as the signed-in user) and, only when someone calls them, the explicit actions in
 `osfi_mrm.actions`: `register_external_model()` creates a metadata-only registered model, and
 `decommission_model()` / `reactivate_model()` set governance tags. See
 [L300-security-and-data-flows.md](L300-security-and-data-flows.md#app-write-paths).

@@ -5,8 +5,9 @@
 # MAGIC Creates (idempotently) the registry and samples schemas, the registry and framework tables,
 # MAGIC the registry views (including `mrm_scorecard` and `signoff_status`), the UC functions (sign-off, appetite and gap reads for Genie and MCP), and the UC comments
 # MAGIC that ground Genie. When run by the install job it also grants the app's service
-# MAGIC principal read access to the registry and `SELECT, MODIFY` on `signoff_decisions` and
-# MAGIC `signoff_conditions` (it is their only writer: sign-off data contract 0.3, rule 6), and
+# MAGIC principal read access to the registry and `SELECT, MODIFY` on `signoff_decisions`,
+# MAGIC `signoff_conditions` and `control_attestations` (it is their only writer: sign-off data
+# MAGIC contract 0.3, rule 6), and
 # MAGIC creates the "MRM Registry" Genie space (the Genie API needs the tables to exist first, so it
 # MAGIC is not a bundle resource).
 # MAGIC

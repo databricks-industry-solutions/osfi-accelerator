@@ -34,7 +34,8 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    | `CAN_RUN` | The "MRM Registry" Genie space (for Ask MRM) |
    | `CAN_VIEW` | The "MRM executive" dashboard |
 
-   They do **not** need `MODIFY` on `signoff_decisions` or `signoff_conditions`: the app checks
+   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions` or
+   `control_attestations`: the app checks
    each decision as the signed-in user and writes it with its own service principal, which the
    setup job grants. Do not grant people `MODIFY` on those tables. See
    [L300-security-and-data-flows.md](L300-security-and-data-flows.md) for the full table.
@@ -133,8 +134,8 @@ Open **Frameworks**, choose the credit PD model in the **Model** picker, and ope
 (2027) map and then **SR 26-2 — Revised Guidance on Model Risk Management**. Both read the same
 rule results through 26 universal controls, so no evidence is collected twice. Documentary
 controls with no rule are *pending* until an independent person attests them with **Attest** in
-the controls section of the Model page (that write also needs `MODIFY` on
-`control_attestations`).
+the controls section of the Model page (the app writes that row too, with its service principal;
+people need no `MODIFY`).
 
 *Say:* every map is labelled **draft** until your MRM function approves it. The E-23 map is
 written by hand; the SR 26-2 map and the other 18 were drafted by an agent for review.
@@ -188,7 +189,11 @@ Say these before someone asks:
   DTI, conventional / FHA / jumbo products). It shows the mechanism, not Canadian policy.
 - **Single-day trend.** The "Open findings over time" tile and the appetite trend need several
   refreshes. Right after install they show one point.
-- **Appetite is measured at refresh.** After the approval in step 7, limit 4.1 still reads
-  *exceeded* until the next `mrm_refresh` run.
+- **Approval counts need evidence packs.** The dashboard's Approved figure, the metrics and the
+  appetite limits count a version as approved only when it passes the deployment gate, which needs
+  an evidence hash on the decision equal to the published pack. The standalone demo publishes no
+  packs, so the conditional approval in step 7 shows as `conditional` in the app but Approved stays
+  0, and limit 4.1 stays *exceeded* after the next `mrm_refresh` run. Recording the remediation
+  plan in step 6 is what stops 4.1 blocking.
 - **Synthetic appetite.** The limits come from a fictional institution's statement.
 - **Draft framework maps.** As said in step 8.

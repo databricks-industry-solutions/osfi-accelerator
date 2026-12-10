@@ -1,5 +1,6 @@
-/* MRM Registry single-page UI. Plain JS, hash routes. Reads, plus append-only writes as the
-   signed-in user: sign-off decisions (POST /api/signoff/decisions) and control attestations
+/* MRM Registry single-page UI. Plain JS, hash routes. Reads as the signed-in user, plus
+   append-only writes attributed to them (the server checks as the user and writes with the app's
+   service principal): sign-off decisions (POST /api/signoff/decisions) and control attestations
    (POST /api/frameworks/attestations). */
 (function () {
   'use strict';

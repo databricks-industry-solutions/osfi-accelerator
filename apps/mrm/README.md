@@ -43,8 +43,8 @@ The app writes only to its own registry tables:
 | **Record approved board pack** | `POST /api/appetite/board-reports` | `signoff_decisions` |
 | **Attest** a control | `POST /api/frameworks/attestations` | `control_attestations` |
 
-**Sign-off writes** (every row above except **Attest**) follow the sign-off data contract 0.3,
-rule 6 (one point of modification):
+**Every write above** follows the sign-off data contract 0.3, rule 6 (one point of
+modification):
 
 1. The app reads the user from the proxy header `X-Forwarded-Email` (else `X-Forwarded-User`) and
    checks it against `current_user()` on the user's forwarded token. A missing header is `401`; a
@@ -54,16 +54,17 @@ rule 6 (one point of modification):
    hash) runs with the user's token.
 3. Only then does the parameterized `INSERT` (or the one guarded `UPDATE` for **Mark met**) run with
    the app's service principal (the SDK's default credentials) on the configured warehouse.
-   `decided_by` / `met_by` is the verified user, `identity_source` is `app_proxy_header` and
-   `source_system` is `mrm_app`. The request body cannot set any of them.
+   `decided_by` / `met_by` / `attested_by` is the verified user, `identity_source` is
+   `app_proxy_header` and `source_system` is `mrm_app`. The request body cannot set any of them.
+   A decision's condition rows are written before the decision row, so a failure never leaves a
+   `condition` approval without its conditions. **Mark met** answers `409` if the guarded
+   `UPDATE` changed no row (another request marked it first).
 
-The setup job grants the service principal `SELECT, MODIFY` on `signoff_decisions` and
-`signoff_conditions`. People hold `SELECT` only: revoke direct and inherited `MODIFY` from people
-and groups, so the app is the one point of modification. See
-[docs/signoff.md](../../docs/signoff.md#who-can-write-the-decision-tables).
-
-**Attest** runs as the signed-in user (`attested_by` = `current_user()`) and needs `MODIFY` on
-`control_attestations`. The app never writes to source models, experiments or endpoints.
+The setup job grants the service principal `SELECT, MODIFY` on `signoff_decisions`,
+`signoff_conditions` and `control_attestations`. People hold `SELECT` only: revoke direct and
+inherited `MODIFY` from people and groups, so the app is the one point of modification. See
+[docs/signoff.md](../../docs/signoff.md#who-can-write-the-decision-tables). The app never writes to
+source models, experiments or endpoints.
 
 ## Configuration
 
@@ -93,7 +94,9 @@ gunicorn mrm_app.wsgi:app -b 127.0.0.1:8080 --worker-class gthread --threads 8
 
 `MRM_LOCAL_DEV=1` uses your ambient SDK auth (a CLI profile or `DATABRICKS_HOST` /
 `DATABRICKS_TOKEN`) because there is no forwarded user token off-platform. Reads and sign-off writes
-then use the same ambient identity, recorded with `identity_source = 'current_user'`. Never set it
-on a deployed app.
+then use the same ambient identity, recorded with `identity_source = 'current_user'`. The app
+refuses local-dev mode in the Databricks Apps runtime (`DATABRICKS_APP_NAME` or
+`DATABRICKS_APP_PORT` set): startup fails with a settings error, and each request without a
+forwarded token is refused with `401` even if `MRM_LOCAL_DEV=1`.
 
 Tests: `uv run pytest tests/unit/app` from the repository root.
