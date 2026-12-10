@@ -436,6 +436,17 @@ def record(reader, writer, caller: Caller, body: dict, today: dt.date | None = N
     findings = reader.run(queries.MODEL_FINDINGS, model_key=d["model_key"])
     packs, _ = reader.optional(queries.RULE_PACK_VERSIONS)
     decision_id = str(uuid.uuid4())
+    # Write order (contract rule 3, no multi-statement transaction needed): the condition rows
+    # first, the decision row last. A condition row whose decision_id has no decision is inert
+    # (every reader joins conditions to their decision), so a failure at any point leaves either
+    # nothing visible or the complete decision; never a 'condition' approval without its rows.
+    conditions = []
+    if d["role"] == "approver" and d["decision"] == "condition" and d["condition_rows"]:
+        conditions = [{"condition_id": str(uuid.uuid4()), "decision_id": decision_id,
+                       "description": c["description"], "owner": c["owner"],
+                       "due_date": c["due_date"].isoformat(), "met_at": None, "met_by": None,
+                       "met_note": None} for c in d["condition_rows"]]
+        writer.run(queries.INSERT_CONDITIONS, rows=json.dumps(conditions))
     writer.run(
         queries.INSERT_SIGNOFF,
         decision_id=decision_id,
@@ -463,13 +474,6 @@ def record(reader, writer, caller: Caller, body: dict, today: dt.date | None = N
         evidence_format=pack.get("evidence_format"),
         submitted_by=d["submitted_by"],
     )
-    conditions = []
-    if d["role"] == "approver" and d["decision"] == "condition" and d["condition_rows"]:
-        conditions = [{"condition_id": str(uuid.uuid4()), "decision_id": decision_id,
-                       "description": c["description"], "owner": c["owner"],
-                       "due_date": c["due_date"].isoformat(), "met_at": None, "met_by": None,
-                       "met_note": None} for c in d["condition_rows"]]
-        writer.run(queries.INSERT_CONDITIONS, rows=json.dumps(conditions))
     return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
             "decision": d["decision"], "model_version": d["model_version"],
             "evidence_hash": pack.get("evidence_hash"),
@@ -500,5 +504,21 @@ def mark_condition_met(reader, writer, caller: Caller, body: dict) -> dict:
         if _same(me, who):
             raise SignoffError(f"Independence: the {label} cannot mark the condition met; "
                                "another person verifies it.", 403)
-    writer.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note, met_by=me)
+    result = writer.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note,
+                        met_by=me)
+    if not _updated_one(result, reader, condition_id, me):
+        # Another request marked it met between the check above and this UPDATE (the
+        # met_at IS NULL guard matched no row).
+        raise SignoffError("This condition is already marked met.", 409)
     return {"condition_id": condition_id, "met_by": me, "model_key": c.get("model_key")}
+
+
+def _updated_one(result: list[dict], reader, condition_id: str, me: str) -> bool:
+    """Whether the guarded UPDATE changed the row. The warehouse reports ``num_affected_rows``
+    for DML; if it does not, re-read the row and check that this caller's mark is the one set."""
+    count = (result[0] if result else {}).get("num_affected_rows")
+    if count is not None:
+        return int(count) > 0
+    rows, _ = reader.optional(queries.CONDITION_ITEM, condition_id=condition_id)
+    row = rows[0] if rows else {}
+    return bool(row.get("met_at")) and _same(row.get("met_by"), me)

@@ -420,7 +420,7 @@ def test_write_statements_take_attribution_as_parameters():
 
 def _met(payload, item, me="checker-one"):
     ex = FakeExecutor({"CONDITION_ITEM": [item], "WHOAMI": [{"user": me}],
-                       "MARK_CONDITION_MET": []})
+                       "MARK_CONDITION_MET": [{"num_affected_rows": 1}]})
     c = make_app(ex).test_client()
     return c.post("/api/signoff/conditions/met", json=payload, headers=as_user(me)), ex
 
@@ -456,7 +456,8 @@ _ENDPOINTS = [
               condition_due_date="2027-03-31"),
      {**responses(me="approver-one", history=[REVIEW])}, "INSERT_SIGNOFF", "decided_by"),
     ("/api/signoff/conditions/met", {"condition_id": "c1", "met_note": "Attached."},
-     {"CONDITION_ITEM": [ITEM], "WHOAMI": [{"user": "approver-one"}]}, "MARK_CONDITION_MET",
+     {"CONDITION_ITEM": [ITEM], "WHOAMI": [{"user": "approver-one"}],
+      "MARK_CONDITION_MET": [{"num_affected_rows": 1}]}, "MARK_CONDITION_MET",
      "met_by"),
     ("/api/signoff/exemptions", {"model_name": "cat.s.toy", "rationale": "Toy model."},
      {"COVERAGE_ITEM": [_COVERAGE], "WHOAMI": [{"user": "approver-one"}]}, "INSERT_EXEMPTION",
@@ -552,3 +553,148 @@ def test_local_dev_ambient_credentials_still_write():
     r, ex, _ = _call("/api/signoff/decisions", body(), responses(),
                      {"X-Forwarded-Email": "someone-else"}, settings=local)
     assert r.status_code == 403 and ex.writes == []
+
+
+# --- review follow-ups ---------------------------------------------------------------------
+
+@pytest.fixture
+def apps_runtime(monkeypatch):
+    """The process looks like a deployed Databricks App."""
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "mrm-registry-dev")
+    monkeypatch.setenv("DATABRICKS_APP_PORT", "8000")
+
+
+def test_local_dev_is_refused_in_the_databricks_apps_runtime(apps_runtime):
+    from mrm_app.settings import Settings, SettingsError
+
+    with pytest.raises(SettingsError, match="MRM_LOCAL_DEV"):
+        Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "cat",
+                           "MRM_LOCAL_DEV": "1", "DATABRICKS_APP_PORT": "8000"})
+    # A Settings built with local_dev=True (bypassing from_env) is still refused per request:
+    # no token means 401, nothing read, nothing written, no ambient or SP client built.
+    local = Settings(catalog="cat", schema="reg", warehouse_id="wh", local_dev=True)
+    r, ex, app = _call("/api/signoff/decisions", body(), responses(), {}, settings=local)
+    assert r.status_code == 401 and ex.calls == [] and app.config["SEEN_TOKENS"] == []
+    r, ex, app = _call("/api/signoff/decisions", body(), responses(),
+                       {"X-Forwarded-Email": "reviewer-one"}, settings=local)
+    assert r.status_code == 401 and ex.calls == []
+    r = app.test_client().get("/api/health/whoami")
+    assert r.get_json()["auth_mode"] == "none"
+
+
+def test_local_dev_settings_are_accepted_off_platform(monkeypatch):
+    from mrm_app.settings import Settings
+
+    for marker in ("DATABRICKS_APP_NAME", "DATABRICKS_APP_PORT"):
+        monkeypatch.delenv(marker, raising=False)
+    s = Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "cat",
+                           "MRM_LOCAL_DEV": "1"})
+    assert s.local_dev
+
+
+class _FailingWriter:
+    """The app's writer, failing on one statement (a warehouse error mid-request)."""
+
+    def __init__(self, fail_on):
+        self.fail_on, self.calls = fail_on, []
+
+    def run(self, statement, params):
+        from mrm_app.sql import StatementError
+
+        from tests.unit.app.fakes import NAME_OF
+
+        name = NAME_OF[statement]
+        self.calls.append((name, dict(params)))
+        if name == self.fail_on:
+            raise StatementError("[INTERNAL_ERROR] injected failure", "INTERNAL_ERROR")
+        return []
+
+
+CONDITIONAL = {"decision": "condition", "conditions": ["Quarterly backtest", "Cap at 5%"],
+               "condition_owner": "owner-one", "condition_due_date": "2027-03-31"}
+
+
+def test_condition_rows_are_written_before_the_decision():
+    writer = FakeExecutor({})
+    r, _, _ = _call("/api/signoff/decisions", approval(**CONDITIONAL),
+                    responses(me="approver-one", history=[REVIEW]), as_user("approver-one"),
+                    writer=writer)
+    assert r.status_code == 201, r.get_json()
+    assert [n for n, _ in writer.calls] == ["INSERT_CONDITIONS", "INSERT_SIGNOFF"]
+    rows = json.loads(writer.calls[0][1]["rows"])
+    assert {c["decision_id"] for c in rows} == {writer.calls[1][1]["decision_id"]}
+
+
+def test_a_failed_condition_write_never_exposes_the_approval():
+    """Contract rule 3: no 'condition' approval without its condition rows."""
+    writer = _FailingWriter("INSERT_CONDITIONS")
+    r, _, _ = _call("/api/signoff/decisions", approval(**CONDITIONAL),
+                    responses(me="approver-one", history=[REVIEW]), as_user("approver-one"),
+                    writer=writer)
+    assert r.status_code >= 500
+    assert [n for n, _ in writer.calls] == ["INSERT_CONDITIONS"]  # the decision never ran
+
+
+def test_orphan_condition_rows_are_inert():
+    """If the decision insert fails after the conditions were written, nothing reads them."""
+    from tests.unit.osfi_mrm.sqlite_registry import Registry
+
+    reg = Registry()
+    reg.model()
+    reg._insert("signoff_conditions", {"condition_id": "c1", "decision_id": "never-written",
+                                      "description": "x", "owner": "o",
+                                      "due_date": "2020-01-01"})
+    (row,) = reg.status()
+    assert row["signoff_state"] == "pending" and row["open_conditions_overdue"] == 0
+    writer = _FailingWriter("INSERT_SIGNOFF")
+    r, _, _ = _call("/api/signoff/decisions", approval(**CONDITIONAL),
+                    responses(me="approver-one", history=[REVIEW]), as_user("approver-one"),
+                    writer=writer)
+    assert r.status_code >= 500
+    assert [n for n, _ in writer.calls] == ["INSERT_CONDITIONS", "INSERT_SIGNOFF"]
+
+
+def test_mark_met_is_a_conflict_when_another_request_got_there_first():
+    resp = {"CONDITION_ITEM": [ITEM], "WHOAMI": [{"user": "checker-one"}],
+            "MARK_CONDITION_MET": [{"num_affected_rows": 0}]}
+    r, _ = _met({"condition_id": "c1", "met_note": "n"}, ITEM)
+    assert r.status_code == 201
+    ex = FakeExecutor(resp)
+    r = make_app(ex).test_client().post("/api/signoff/conditions/met",
+                                        json={"condition_id": "c1", "met_note": "n"},
+                                        headers=as_user("checker-one"))
+    assert r.status_code == 409 and "already marked met" in r.get_json()["message"]
+
+
+def test_mark_met_without_a_row_count_checks_the_row_it_wrote():
+    def item(params, state={"n": 0}):  # noqa: B006 # first read: unmet; re-read: someone else's
+        state["n"] += 1
+        return [ITEM] if state["n"] == 1 else [{**ITEM, "met_at": "2027-01-01",
+                                                "met_by": "other-one"}]
+
+    ex = FakeExecutor({"CONDITION_ITEM": item, "WHOAMI": [{"user": "checker-one"}],
+                       "MARK_CONDITION_MET": []})
+    r = make_app(ex).test_client().post("/api/signoff/conditions/met",
+                                        json={"condition_id": "c1", "met_note": "n"},
+                                        headers=as_user("checker-one"))
+    assert r.status_code == 409
+
+
+def test_latest_reviewer_lookup_breaks_ties_on_decision_id():
+    from mrm_app import queries
+
+    from tests.unit.osfi_mrm.sqlite_registry import Registry
+
+    # Run the app's own history query on SQLite: two reviewer rows with the same decided_at.
+    reg = Registry()
+    at = "2026-11-05 10:00:00"
+    reg.decision("approve", role="reviewer", decided_at=at, decision_id="r-1")
+    reg.decision("reject", role="reviewer", decided_at=at, decision_id="r-2",
+                 decided_by="reviewer-two")
+    sql = queries.MODEL_SIGNOFFS.replace(
+        "IDENTIFIER(:catalog || '.' || :schema || '.signoff_decisions')", "signoff_decisions")
+    history = [dict(row) for row in reg.db.execute(sql, {"model_key": "cat.s.credit"})]
+    assert [h["decision_id"] for h in history] == ["r-2", "r-1"]
+    # The writer takes the first reviewer row as the latest: the reject, so no approval.
+    r, ex = post(approval(), responses(me="approver-one", history=history))
+    assert r.status_code == 409 and inserted(ex) is None

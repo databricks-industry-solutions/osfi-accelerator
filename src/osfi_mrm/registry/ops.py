@@ -115,6 +115,17 @@ def scorecard_view_ddl(catalog: str, registry_schema: str) -> str:
 APPROVED_STATES = ("approved", "conditional")
 
 
+def approved_predicate(alias: str = "") -> str:
+    """The deployment gate over a ``signoff_status`` row: contract 0.3 section 6 plus the E-23
+    review triggers. ``is_approved()`` and ``model_facts.approved`` both use it, so reporting
+    and the gate agree. *alias* is the table alias (``"s."``) or empty."""
+    a = alias
+    states = ", ".join(f"'{s}'" for s in APPROVED_STATES)
+    return (f"{a}signoff_state IN ({states}) AND {a}decision IN ('approve', 'condition')"
+            f" AND {a}evidence_hash IS NOT NULL AND {a}current_evidence_hash IS NOT NULL"
+            f" AND lower({a}evidence_hash) = lower({a}current_evidence_hash)")
+
+
 def latest_evidence_packs_sql(evidence_packs: str) -> str:
     """One row per (model_key, model_version) of *evidence_packs*: the latest ``built_at``.
 
@@ -247,12 +258,13 @@ def model_facts_view_ddl(catalog: str, registry_schema: str) -> str:
 
     The single fact source for the ``mrm_metrics`` metric view, the risk appetite limits and Genie
     (see ``osfi_mrm.appetite.limits.FACT_FIELDS``). Every sign-off fact comes from
-    ``signoff_status``, so it follows the same fail-closed latest-approver-row rule: ``approved``
-    is true only in state ``approved`` or ``conditional`` (not pending, rejected, stale, due for
-    review or decommissioned).
+    ``signoff_status``, so it follows the same fail-closed latest-approver-row rule. ``approved``
+    is :func:`approved_predicate`, the same test as ``is_approved()``: state ``approved`` or
+    ``conditional`` and an evidence hash on the decision equal to the current pack hash.
+    ``conditional`` is ``approved`` in state ``conditional``.
     """
     r = f"{catalog}.{registry_schema}"
-    states = ", ".join(f"'{s}'" for s in APPROVED_STATES)
+    gate = approved_predicate("s.")
     return (
         f"CREATE OR REPLACE VIEW {r}.model_facts AS\n"
         "WITH g AS (\n"
@@ -271,8 +283,8 @@ def model_facts_view_ddl(catalog: str, registry_schema: str) -> str:
         "    s.review_trigger,\n"
         "    s.rating_status,\n"
         "    CASE WHEN s.decision IN ('approve', 'condition') THEN s.residual_risk END AS residual_risk,\n"
-        f"    coalesce(s.signoff_state IN ({states}), false) AS approved,\n"
-        "    coalesce(s.signoff_state = 'conditional', false) AS conditional,\n"
+        f"    coalesce({gate}, false) AS approved,\n"
+        f"    coalesce({gate} AND s.signoff_state = 'conditional', false) AS conditional,\n"
         "    coalesce(s.review_trigger = 'overdue', false) AS overdue,\n"
         "    coalesce(s.breached, false) AS breached,\n"
         "    CASE WHEN s.decision = 'condition'\n"

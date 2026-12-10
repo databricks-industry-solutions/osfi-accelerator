@@ -19,6 +19,18 @@ class SettingsError(RuntimeError):
     """A required setting is missing or malformed."""
 
 
+# Set by the Databricks Apps runtime for every deployed app (the bundle's gunicorn command binds
+# to DATABRICKS_APP_PORT). Their presence means the app is deployed, where local-dev mode (ambient
+# credentials, no proxy identity check) must never apply.
+APPS_RUNTIME_MARKERS = ("DATABRICKS_APP_NAME", "DATABRICKS_APP_PORT")
+
+
+def in_databricks_apps(env=None) -> bool:
+    """True when a Databricks Apps runtime marker is set in *env* (default: the process env)."""
+    env = os.environ if env is None else env
+    return any((env.get(m) or "").strip() for m in APPS_RUNTIME_MARKERS)
+
+
 def identifier(value: str | None, what: str) -> str:
     """Return *value* if it is a plain SQL identifier, else raise :class:`SettingsError`."""
     if not isinstance(value, str) or not _IDENT.fullmatch(value):
@@ -51,13 +63,19 @@ class Settings:
         warehouse = (env.get("DATABRICKS_WAREHOUSE_ID") or "").strip()
         if not warehouse:
             raise SettingsError("DATABRICKS_WAREHOUSE_ID is not set")
+        local_dev = (env.get("MRM_LOCAL_DEV") or "").strip() == "1"
+        if local_dev and in_databricks_apps(env):
+            raise SettingsError(
+                "MRM_LOCAL_DEV=1 is set on a deployed Databricks App "
+                f"({' / '.join(APPS_RUNTIME_MARKERS)} present). Local-dev mode uses ambient "
+                "credentials and skips the proxy identity check; remove MRM_LOCAL_DEV.")
         return cls(
             catalog=identifier((env.get("MRM_CATALOG") or "").strip(), "MRM_CATALOG"),
             schema=identifier(
                 (env.get("MRM_REGISTRY_SCHEMA") or "mrm_registry").strip(), "MRM_REGISTRY_SCHEMA"
             ),
             warehouse_id=warehouse,
-            local_dev=(env.get("MRM_LOCAL_DEV") or "").strip() == "1",
+            local_dev=local_dev,
             llm_endpoint=_endpoint((env.get("MRM_LLM_ENDPOINT") or DEFAULT_LLM_ENDPOINT).strip()),
             evidence_packs_source=_qualified((env.get("MRM_EVIDENCE_PACKS") or "").strip()),
         )

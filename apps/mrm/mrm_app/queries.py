@@ -6,7 +6,7 @@ validated three-part name from the app settings); nothing user-supplied is inter
 text. tests/test_bundle_contract.py enforces this.
 
 Writes (``INSERT_*`` and ``MARK_CONDITION_MET``) run with the app's service principal, so who
-decided is a bound parameter (``:decided_by`` / ``:met_by``): the caller's proxy identity, checked
+decided is a bound parameter (``:decided_by`` / ``:met_by`` / ``:attested_by``): the caller's proxy identity, checked
 against ``current_user()`` on the caller's own token first (``signoff.verify_caller``). The
 request body never supplies it.
 """
@@ -93,7 +93,7 @@ SELECT decision_id, model_version, role, decision, decided_by, decided_at, ratio
        submitted_by, identity_source, source_system
 FROM {_t('signoff_decisions')}
 WHERE model_key = :model_key
-ORDER BY decided_at DESC
+ORDER BY decided_at DESC, decision_id DESC
 """
 
 MODEL_SIGNOFF_STATUS = f"""
@@ -412,7 +412,8 @@ ORDER BY c.met_at IS NULL DESC, c.due_date
 """
 
 CONDITION_ITEM = f"""
-SELECT c.condition_id, c.owner, c.met_at, d.model_key, d.decided_by, i.owner AS model_owner,
+SELECT c.condition_id, c.owner, c.met_at, c.met_by, d.model_key, d.decided_by,
+       i.owner AS model_owner,
        i.details:developer::string AS developer
 FROM {_t('signoff_conditions')} c
 JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
@@ -490,14 +491,15 @@ SELECT count(*) AS control_known FROM {_t('controls')}
 WHERE control_id = :control_id AND NOT coalesce(deprecated, false)
 """
 
-# attested_by and attested_at come from the warehouse (the statement runs as the signed-in user).
+# Written by the app's service principal, like the sign-off writes: attested_at comes from the
+# warehouse; attested_by is the verified caller (see the module docstring).
 INSERT_ATTESTATION = f"""
 INSERT INTO {_t('control_attestations')}
   (attestation_id, model_key, model_version, control_id, status, evidence_uri, note,
-   attested_by, attested_at, valid_until)
+   attested_by, attested_at, valid_until, identity_source, source_system)
 SELECT :attestation_id, :model_key, nullif(:model_version, ''), :control_id, :status,
-       nullif(:evidence_uri, ''), :note, current_user(), current_timestamp(),
-       CAST(nullif(:valid_until, '') AS DATE)
+       nullif(:evidence_uri, ''), :note, :attested_by, current_timestamp(),
+       CAST(nullif(:valid_until, '') AS DATE), :identity_source, 'mrm_app'
 """
 
 ALL = {

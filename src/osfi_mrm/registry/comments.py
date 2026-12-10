@@ -47,7 +47,9 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         (f"COMMENT ON TABLE {r}.control_attestations IS 'Attestations of documentary controls per"
         " model (optionally per version): status met, not_met or not_applicable, with an evidence"
         " link and who attested. Append only; the latest unexpired row per model and control"
-        " counts, for every framework.'"),
+        " counts, for every framework. The MRM app writes it with its service principal;"
+        " attested_by is the caller from the app proxy header (identity_source"
+        " app_proxy_header).'"),
         (f"COMMENT ON TABLE {r}.control_status IS 'Per model and universal control: state gap,"
         " evidenced or pending (documentary, not yet attested), with the rules that check it,"
         " the rules that failed, and the attestation behind it.'"),

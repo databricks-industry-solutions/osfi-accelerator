@@ -4,18 +4,20 @@ from __future__ import annotations
 
 import pytest
 
-from tests.unit.app.fakes import OBO, FakeExecutor, make_app
+from tests.unit.app.fakes import APP_SP, OBO, TOKEN, FakeExecutor, as_user, make_app
 
 TARGET = [{"model_key": "cat.s.credit", "model_version": "3", "model_owner": "dev-one",
            "developer": "builder-one", "control_known": 1}]
 
 
-def attest(payload, me="reviewer-one", target=TARGET):
+def attest(payload, me="reviewer-one", target=TARGET, headers=None):
+    """POST an attestation as *me*; returns the response and the rows the app's SP inserted."""
     ex = FakeExecutor({"ATTESTATION_TARGET": target, "WHOAMI": [{"user": me}],
                        "INSERT_ATTESTATION": []})
     r = make_app(ex).test_client().post("/api/frameworks/attestations", json=payload,
-                                        headers=OBO)
-    return r, [p for n, p in ex.calls if n == "INSERT_ATTESTATION"]
+                                        headers=headers or as_user(me))
+    assert not any(n == "INSERT_ATTESTATION" for n, _ in ex.reads)
+    return r, [p for n, p in ex.writes if n == "INSERT_ATTESTATION"]
 
 
 def body(**over):
@@ -91,9 +93,41 @@ def test_an_institution_wide_attestation_needs_only_a_known_control():
     ex = FakeExecutor({"CONTROL_KNOWN": [{"control_known": 1}], "WHOAMI": [{"user": "dev-one"}],
                        "INSERT_ATTESTATION": []})
     c = make_app(ex).test_client()
-    r = c.post("/api/frameworks/attestations", headers=OBO, json=body(
+    r = c.post("/api/frameworks/attestations", headers=as_user("dev-one"), json=body(
         model_key="*", control_id="governance.framework", this_version_only=True))
     assert r.status_code == 201
-    ins = next(p for n, p in ex.calls if n == "INSERT_ATTESTATION")
+    ins = next(p for n, p in ex.writes if n == "INSERT_ATTESTATION")
     assert ins["model_key"] == "*" and ins["model_version"] == ""
     assert not [n for n, _ in ex.calls if n == "ATTESTATION_TARGET"]
+
+
+# --- attestations follow rule 6, like sign-off writes ----------------------------------------
+
+def test_attestation_is_written_by_the_app_principal_and_attributed_to_the_proxy_identity():
+    writer = FakeExecutor({"INSERT_ATTESTATION": []})
+    ex = FakeExecutor({"ATTESTATION_TARGET": TARGET, "WHOAMI": [{"user": "reviewer-one"}]})
+    app = make_app(ex, writer=writer)
+    payload = {**body(), "attested_by": "mallory", "identity_source": "current_user"}
+    r = app.test_client().post("/api/frameworks/attestations", json=payload,
+                               headers=as_user("Reviewer-One"))
+    assert r.status_code == 201, r.get_json()
+    assert ("WHOAMI", {}) in ex.calls and not any(n == "INSERT_ATTESTATION" for n, _ in ex.calls)
+    (row,) = [p for n, p in writer.calls if n == "INSERT_ATTESTATION"]
+    assert row["attested_by"] == "Reviewer-One" and row["identity_source"] == "app_proxy_header"
+    seen = app.config["SEEN_TOKENS"]
+    assert seen[0] == TOKEN and APP_SP in seen
+
+
+def test_attestation_refuses_a_missing_or_mismatched_proxy_identity():
+    r, ins = attest(body(), headers=as_user("someone-else"))
+    assert r.status_code == 403 and not ins
+    r, ins = attest(body(), headers={"X-Forwarded-Access-Token": TOKEN})
+    assert r.status_code == 401 and not ins
+
+
+def test_attestation_sql_takes_attribution_as_parameters():
+    from mrm_app import queries
+
+    sql = queries.INSERT_ATTESTATION
+    assert ":attested_by" in sql and ":identity_source, 'mrm_app'" in sql
+    assert "current_user()" not in sql

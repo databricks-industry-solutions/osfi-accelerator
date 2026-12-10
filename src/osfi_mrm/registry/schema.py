@@ -341,6 +341,8 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
                           ("identity_source", "STRING"), ("source_system", "STRING")],
     "rule_catalog": [("controls", "ARRAY<STRING>")],
     "framework_requirements": [("reviewed_by", "STRING"), ("reviewed_at", "STRING")],
+    # How attested_by was established and who wrote the row, as on signoff_decisions.
+    "control_attestations": [("identity_source", "STRING"), ("source_system", "STRING")],
 }
 
 

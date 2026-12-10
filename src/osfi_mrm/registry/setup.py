@@ -36,9 +36,10 @@ from osfi_mrm.registry.schema import (
     registry_ddl,
 )
 
-# The tables the app's endpoints write (sign-off data contract 0.3, rule 6: one point of
-# modification). Only the app's service principal holds MODIFY on them.
-APP_WRITE_TABLES = ("signoff_decisions", "signoff_conditions")
+# Every table the app's endpoints write (sign-off data contract 0.3, rule 6: one point of
+# modification): decisions and conditions, and control attestations. Only the app's service
+# principal holds MODIFY on them.
+APP_WRITE_TABLES = ("signoff_decisions", "signoff_conditions", "control_attestations")
 
 
 def setup_statements(settings: Settings, app_principal: str | None,

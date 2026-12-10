@@ -1,10 +1,9 @@
-"""REST resources. Reads run as the signed-in user. Two kinds of append-only write:
-
-- sign-off writes (``mrm_app.signoff``: decisions, conditions met, exemptions, remediation plans,
-  board-pack approvals) are checked as the signed-in user, then written with the app's service
-  principal and attributed to the verified proxy identity (sign-off data contract 0.3, rule 6);
-- control attestations (``POST /api/frameworks/attestations``, ``mrm_app.frameworks``) are written
-  as the signed-in user.
+"""REST resources. Reads run as the signed-in user. Every write is append-only and goes through
+``_signoff_write``: sign-off writes (``mrm_app.signoff``: decisions, conditions met, exemptions,
+remediation plans, board-pack approvals) and control attestations (``POST
+/api/frameworks/attestations``, ``mrm_app.frameworks``) are checked as the signed-in user, then
+written with the app's service principal and attributed to the verified proxy identity (sign-off
+data contract 0.3, rule 6: one point of modification).
 
 The app never writes to source assets."""
 
@@ -384,8 +383,6 @@ attestation_model = frameworks_ns.model("Attestation", {
 class Attestations(Resource):
     @frameworks_ns.expect(attestation_model)
     def post(self):
-        """Append one control attestation for a model, as the signed-in user."""
-        try:
-            return frameworks.record_attestation(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Append one control attestation for a model: checked as the signed-in user, written by
+        the app's service principal with attested_by from the proxy identity."""
+        return _signoff_write(frameworks.record_attestation)

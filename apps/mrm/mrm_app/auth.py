@@ -13,7 +13,9 @@ compares with ``current_user()`` on the user's token before any write.
 
 Off-platform there is no forwarded token. Set ``MRM_LOCAL_DEV=1`` to fall back to the ambient SDK
 auth (a CLI profile or environment variables) for both reads and writes. Without it, a request
-with no token is rejected.
+with no token is rejected. Local-dev mode is refused whenever a Databricks Apps runtime marker is
+set (``settings.APPS_RUNTIME_MARKERS``): ``Settings.from_env`` fails at startup, and every request
+ignores the flag.
 
 Tokens are never logged or returned.
 """
@@ -23,6 +25,8 @@ from __future__ import annotations
 import os
 
 from flask import request
+
+from mrm_app.settings import in_databricks_apps
 
 TOKEN_HEADER = "X-Forwarded-Access-Token"
 
@@ -42,10 +46,16 @@ def caller() -> str | None:
     return value.strip() if value and value.strip() else None
 
 
+def local_dev_allowed(local_dev: bool) -> bool:
+    """Local-dev mode, only off-platform: never when a Databricks Apps runtime marker is set,
+    whatever ``MRM_LOCAL_DEV`` says (checked per request, as well as at startup)."""
+    return local_dev and not in_databricks_apps()
+
+
 def auth_mode(local_dev: bool) -> str:
     if request.headers.get(TOKEN_HEADER):
         return "obo"
-    return "local-dev" if local_dev else "none"
+    return "local-dev" if local_dev_allowed(local_dev) else "none"
 
 
 def default_client_factory(token: str | None):
@@ -59,7 +69,7 @@ def default_client_factory(token: str | None):
 
 def ambient_local_dev(local_dev: bool) -> bool:
     """True when this request runs on the ambient local-dev credentials (no forwarded token)."""
-    return local_dev and not request.headers.get(TOKEN_HEADER)
+    return local_dev_allowed(local_dev) and not request.headers.get(TOKEN_HEADER)
 
 
 def app_client(app_client_factory):
@@ -78,6 +88,6 @@ def user_client(client_factory, local_dev: bool):
             return client_factory(token)
         except ValueError as e:  # SDK config error; the message never contains the token
             raise AuthError("Could not build a client for the forwarded user token", 500) from e
-    if local_dev:
+    if local_dev_allowed(local_dev):
         return client_factory(None)
     raise AuthError("No forwarded user token. Open the app through Databricks Apps.", 401)

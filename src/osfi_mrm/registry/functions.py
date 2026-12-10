@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from osfi_mrm.registry.ops import approved_predicate
+
 
 def assistant_function_ddl(catalog: str, registry_schema: str) -> list[str]:
     get_model_gaps_ddl = f"""
@@ -44,10 +46,7 @@ CREATE OR REPLACE FUNCTION {r}.is_approved(model_key STRING, model_version STRIN
 RETURNS BOOLEAN
 COMMENT 'Deployment gate (sign-off data contract 0.3, section 6, plus E-23 3.4 review triggers). True only when the latest approver decision for the version is approve or condition, that decision carries an evidence_hash equal to the version current hash in evidence_packs, and signoff_status is approved or conditional. False when either hash is missing, and for a pending, rejected (including any decision value other than approve or condition), stale, breached, overdue, changed or decommissioned version.'
 RETURN coalesce((
-    SELECT max(signoff_state IN ('approved', 'conditional')
-               AND decision IN ('approve', 'condition')
-               AND evidence_hash IS NOT NULL AND current_evidence_hash IS NOT NULL
-               AND lower(evidence_hash) = lower(current_evidence_hash))
+    SELECT max({approved_predicate()})
     FROM {r}.signoff_status
     WHERE model_key = is_approved.model_key AND model_version = is_approved.model_version
 ), false)

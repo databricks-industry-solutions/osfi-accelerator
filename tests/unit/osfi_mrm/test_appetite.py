@@ -94,18 +94,26 @@ def test_count_conditions_are_rejected_in_limits():
         L.parse_limit(raw)
 
 
-def test_model_facts_approval_follows_the_signoff_state():
-    """approved / conditional come from signoff_status (latest approver row, fail closed), so a
-    later exempt or unknown decision, a stale pack or a review trigger is not counted approved.
-    Scenarios in test_signoff_contract.py run the view itself."""
+def test_model_facts_approval_follows_the_gate():
+    """approved / conditional use the same predicate as is_approved(): the latest approver row
+    (fail closed) and an evidence hash equal to the current pack. So a later exempt or unknown
+    decision, a missing or changed hash, or a review trigger is not counted approved, and
+    reporting agrees with the gate. Scenarios in test_signoff_contract.py run the view itself."""
     from tests.unit.osfi_mrm.sqlite_registry import Registry
 
+    h = "a" * 64
     reg = Registry()
     reg.model()
-    reg.decision("condition", decided_at="2026-11-01 10:00:00")
-    assert (reg.facts()["approved"], reg.facts()["conditional"]) == (1, 1)
-    reg.decision("exempt", decided_at="2026-11-02 10:00:00")
+    reg.decision("condition", decided_at="2026-11-01 10:00:00")  # no evidence hash
+    assert reg.facts()["signoff_state"] == "conditional"
     assert (reg.facts()["approved"], reg.facts()["conditional"]) == (0, 0)
-    assert reg.facts()["signoff_state"] == "rejected"
+    assert reg.is_approved() is False
+    reg.pack(h)
+    reg.decision("condition", decided_at="2026-11-02 10:00:00", evidence_hash=h)
+    assert (reg.facts()["approved"], reg.facts()["conditional"]) == (1, 1)
+    assert reg.is_approved() is True
+    reg.decision("exempt", decided_at="2026-11-03 10:00:00")
+    assert (reg.facts()["approved"], reg.facts()["conditional"]) == (0, 0)
+    assert reg.facts()["signoff_state"] == "rejected" and reg.is_approved() is False
 
 

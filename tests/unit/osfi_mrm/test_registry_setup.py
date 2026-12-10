@@ -60,15 +60,17 @@ def test_setup_grants_app_principal_last():
     the tables its endpoints write; it reads the rest of the registry."""
     sp = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
     stmts = setup_statements(S, app_principal=sp)
-    assert stmts[-5:] == [
+    assert stmts[-6:] == [
         f"GRANT USE CATALOG ON CATALOG cat TO `{sp}`",
         f"GRANT USE SCHEMA ON SCHEMA cat.reg TO `{sp}`",
         f"GRANT SELECT ON SCHEMA cat.reg TO `{sp}`",
         f"GRANT SELECT, MODIFY ON TABLE cat.reg.signoff_decisions TO `{sp}`",
         f"GRANT SELECT, MODIFY ON TABLE cat.reg.signoff_conditions TO `{sp}`",
+        f"GRANT SELECT, MODIFY ON TABLE cat.reg.control_attestations TO `{sp}`",
     ]
     grants = [s for s in stmts if s.startswith("GRANT")]
-    assert all("MODIFY" not in g or "signoff_" in g for g in grants)
+    writable = ("signoff_decisions", "signoff_conditions", "control_attestations")
+    assert all("MODIFY" not in g or any(t in g for t in writable) for g in grants)
     assert not any("evidence_packs" in g for g in grants)
 
 
@@ -233,7 +235,9 @@ def test_migrate_columns_adds_only_missing_signoff_columns():
     assert done == [("ALTER TABLE cat.reg.signoff_decisions ADD COLUMNS "
                      "(justification STRING, data_fingerprint STRING, evidence_hash STRING, "
                      "evidence_format STRING, submitted_by STRING, identity_source STRING, "
-                     "source_system STRING)")]
+                     "source_system STRING)"),
+                    ("ALTER TABLE cat.reg.control_attestations ADD COLUMNS "
+                     "(identity_source STRING, source_system STRING)")]
     assert migrate_columns(_Spark(), S) == []
 
 

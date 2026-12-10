@@ -40,6 +40,11 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     *executor_factory(client, settings)* runs SQL for either on the configured warehouse.
     """
     _configure_logging()
+    from mrm_app.settings import in_databricks_apps
+
+    if settings is not None and settings.local_dev and in_databricks_apps():
+        logger.error("MRM_LOCAL_DEV is ignored: this process runs in Databricks Apps. Requests "
+                     "without a forwarded user token are refused.")
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     app.config["MRM_SETTINGS"] = settings
     app.config["MRM_CLIENT_FACTORY"] = client_factory or default_client_factory
