@@ -50,9 +50,14 @@ workflow writes to it. The harvester never writes to it, and pruning never purge
 | `justification` | Why the model may be used with known limitations, when there are no compensating mitigants |
 | `data_fingerprint` | Hash of the lineage data tables' schemas when the decision was made (set by the app from the inventory) |
 | `evidence_hash`, `evidence_format` | The version's current hash in `evidence_packs` when the decision was made, and the pack format (for example `rs.evidence.pack/1`). Null when no pack has been published |
-| `submitted_by` | Who requested the review that the decision answers (optional, from the request). The app refuses a decision whose decider equals it; it does not verify who submitted |
+| `submitted_by` | Who requested the review that the decision answers: the requester of the latest `signoff_submissions` row for the exact version, never a request value. They cannot decide |
 | `identity_source` | How `decided_by` was established; the app writes `app_proxy_header` (see [Who can write](#who-can-write-the-decision-tables)) |
 | `source_system` | Which system wrote the row: `mrm_app` for this app, for example `rs_review` for the review app |
+
+`signoff_submissions` holds one row per review request (contract process step 1, Submit):
+`submission_id`, `model_key`, `model_version`, `submitted_by`, `submitted_at`, an optional `note`,
+`identity_source` and `source_system`. The app writes it when the model owner or developer
+clicks **Request review**; it is append only and never purged.
 
 `signoff_conditions` holds one row per condition of an approver's `condition` decision:
 `condition_id`, `decision_id`, `description`, `owner` (accountable), `due_date`, and `met_at`,
@@ -119,8 +124,11 @@ grant.
 
 ## Flow
 
-1. **Owner submits.** The model owner registers the version and requests review, for example
-   with the `model_review=REQUESTED` tag.
+1. **Owner submits.** The model owner (or developer) registers the version and requests review
+   with **Request review** on the Model page (`POST /api/signoff/submissions`). The app records the
+   request in `signoff_submissions` with the verified requester. A decision needs a request for
+   its exact version (`409` otherwise) and takes `submitted_by` from the latest one. The
+   `model_review=REQUESTED` tag can still signal intent, but it is not the submission record.
 2. **Reviewer assesses.** The reviewer opens the model in the app, reads the evidence and the open
    findings, prints the evidence pack, and records a decision as `role = reviewer` with a rationale
    and any conditions.
@@ -151,9 +159,9 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   else the identity that created the version). The approver of a version cannot be the person who
   reviewed it. An approval (`approve` or `condition`) needs a
   reviewer recommendation of `approve` or `condition` for the same version first; a rejection
-  does not. If the request names a `submitted_by`, that person cannot decide. The value comes from
-  the request body and the app does not verify who submitted, so this check only stops a decider
-  who names themselves as the submitter.
+  does not. The person who requested review of the version (`submitted_by`, from the latest
+  `signoff_submissions` row) cannot decide on it; a `submitted_by` in the request body is
+  ignored.
 - **Complete decisions.** Every decision needs a rationale. `condition` needs a compensating
   mitigant (`conditions`) or a `justification` for using the model with known limitations (E-23
   3.4). An approver's conditions each need an accountable owner and a due date (`condition_owner`
@@ -198,8 +206,7 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   `rule_pack_version` are stored with each decision, so it can be replayed against the evidence
   the approver saw.
 
-Owner submission stays a tag on the model version (`model_review=REQUESTED`, step 1 above). Another
-system (the review app, a GRC tool) can write the same tables with its own service principal, as
+Submission is a recorded request (step 1 above), not only a tag. Another system (the review app, a GRC tool) can write the same tables with its own service principal, as
 long as it follows the data contract; the view counts its approver rows like the app's.
 
 ## Who can write the decision tables
@@ -208,10 +215,10 @@ Contract rule 6 asks each system to state who holds write access to the decision
 person with write access can insert or change an approver row from SQL. The accelerator's answer:
 
 - **Only the app's service principal writes.** The setup job grants it `SELECT, MODIFY` on
-  `signoff_decisions`, `signoff_conditions` and `control_attestations` (every table the app
-  writes), and `SELECT` on the rest of the registry. People and groups hold `SELECT` only. Every
-  write endpoint (decisions, **Mark met**, exemptions, remediation plans, board-pack approvals, and
-  control attestations) runs every read and check with the user's own token, and then writes with
+  `signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations`
+  (every table the app writes), and `SELECT` on the rest of the registry. People and groups hold
+  `SELECT` only. Every write endpoint (review requests, decisions, **Mark met**, exemptions,
+  remediation plans, board-pack approvals, and control attestations) runs every read and check with the user's own token, and then writes with
   the service principal's credentials, using parameterized `INSERT`s and the one guarded `UPDATE`
   that marks a condition met once (`met_at IS NULL`; the app answers `409` if it changed no row
   because another request marked it first). Decisions are never updated or deleted.
@@ -225,9 +232,10 @@ person with write access can insert or change an approver row from SQL. The acce
   `current_user()` on the user's forwarded token and refuses the request with `401` if it is
   missing or `403` if it differs. The row records `identity_source = 'app_proxy_header'` and
   `source_system = 'mrm_app'` (`control_attestations` has the same two columns, with the user as
-  `attested_by`). The request body cannot set `decided_by`, `met_by`, `attested_by`,
-  `identity_source` or `source_system`. Independence (owner, developer, reviewer before approver,
-  and a decider who names themselves as `submitted_by`), tier-policy and committee group
+  `attested_by`, and `signoff_submissions` with the user as `submitted_by`). The request body
+  cannot set `submitted_by`, `decided_by`, `met_by`, `attested_by`, `identity_source` or
+  `source_system`: a decision's `submitted_by` is the requester of the latest review request for
+  its version. Independence (owner, developer, submitter, reviewer before approver), tier-policy and committee group
   membership, and the security attestation are all checked as the user. In local development
   (`MRM_LOCAL_DEV=1`, no proxy and no token) the app reads and writes with the same ambient
   credentials and records `identity_source = 'current_user'`. The app refuses that mode in the
@@ -245,6 +253,7 @@ people and groups, and check that nobody but the app's service principal holds i
 GRANT SELECT ON TABLE <catalog>.mrm_registry.signoff_decisions TO `mrm-reviewers`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_decisions FROM `mrm-reviewers`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_conditions FROM `mrm-approvers`;
+REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_submissions FROM `mrm-owners`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.control_attestations FROM `mrm-attesters`;
 -- Also check grants inherited from the schema and catalog.
 SHOW GRANTS ON TABLE <catalog>.mrm_registry.signoff_decisions;
@@ -263,8 +272,8 @@ implements it as follows.
 `stale` state and `open_conditions_overdue` in `signoff_status`; the state from the latest approver
 row whatever its value or `source_system`, failing closed on any value other than `approve` or
 `condition` (0.3); the deployment rule in `is_approved()`; the writer rules (rationale required,
-separation of duties (with `submitted_by` taken from the request, see below), complete conditions
-with an owner and due date,
+separation of duties including `submitted_by`, taken from a recorded review request, complete
+conditions with an owner and due date,
 bound to the evidence read at decision time, current version only, append only); one point of
 modification (rule 6: only the app's service principal writes); and `model_version` as STRING.
 
@@ -283,7 +292,7 @@ triggers.
 | Roles `owner`, `reviewer`, `approver`; decisions `approve`, `condition`, `reject` | Also writes `security` and `committee` rows, and `exempt` and `remediate` decisions; remediation and board-pack rows use `appetite:<id>` / `board_report:<period>` keys with no version | B-13 / E-21 attestation (3.5), negligible-risk exemptions (2.2), appetite remediation (1.2) and board reporting (1.1). `security` and `committee` rows never affect the state; an `exempt` row on an approver version would make it `rejected` (fail closed), and exemptions name models outside the inventory with no version |
 | Reviewer step optional | An approval needs a reviewer recommendation of `approve` or `condition` for the version, by a different person | E-23 3.4 independent review. Enforced by the writer, not the view: a decision written by another system is shown as recorded |
 | `condition` has at least one condition row | `condition` with a `justification` and no conditions is accepted | E-23 3.4 allows approval with known limitations on a stakeholder justification. When conditions are given, each has an owner and a due date |
-| Separation of duties: not the owner or `submitted_by`; approver not the reviewer | Also not the model developer; tier-policy group membership; appetite block; security attestation per tier; no approval of a decommissioned model. The `submitted_by` check is limited: the value comes from the request body (submission is a tag, not a recorded row), so it refuses only a decider who names themselves | E-23 3.4 independence, 2.3 intensity, 1.2 appetite, 3.5, 3.6 |
+| Separation of duties: not the owner or `submitted_by`; approver not the reviewer | Also not the model developer; tier-policy group membership; appetite block; security attestation per tier; no approval of a decommissioned model. `submitted_by` is the verified requester of the latest review request for the version (`signoff_submissions`), and a decision with no request is refused | E-23 3.4 independence, 2.3 intensity, 1.2 appetite, 3.5, 3.6 |
 | An approval's other fields optional | Approved uses, next review date and residual risk required | E-23 Appendix 1 and 3.4 ("affirms … residual risk assessment") |
 | Deployment rule: latest approver decision approves and its hash matches | `is_approved()`: the contract's rule (false when either hash is missing), and also false on a review trigger (overdue, breach, data change, rating change) or decommission | E-23 3.4 review triggers |
 | Version tags `mrm_signoff_state`, `mrm_signoff_decision_id`, `mrm_signoff_evidence_hash` are optional (section 6); a system that sets them uses these names | Not written | The accelerator never changes the assets it governs, and the contract's own rule reads the table, not the tag. A deployment job can set them from `signoff_status` if a site wants them |

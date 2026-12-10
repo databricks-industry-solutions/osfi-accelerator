@@ -67,6 +67,11 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " evidence_hash binds a decision to the evidence pack it covered; source_system names the"
         " writer. Append only. The MRM app writes it with its service principal; decided_by is"
         " the caller from the app proxy header (identity_source app_proxy_header).'"),
+        (f"COMMENT ON TABLE {r}.signoff_submissions IS 'Review requests (sign-off data contract"
+        " 0.3, process step 1 Submit): one row per request by the model owner or developer for a"
+        " registered version. Written by the MRM app with its service principal; submitted_by is"
+        " the caller from the app proxy header (identity_source app_proxy_header). Append only."
+        " A decision takes submitted_by from the latest row for its exact version.'"),
         (f"COMMENT ON TABLE {r}.signoff_conditions IS 'Conditions of an approver condition"
         " decision (sign-off data contract 0.3): one row per condition with an accountable owner"
         " and a due date; marked met once (met_at, met_by, met_note). Overdue when unmet after"

@@ -93,6 +93,8 @@ class RegistryReader:
         conditions, _ = self._optional(queries.MODEL_CONDITIONS, model_key=model_key)
         packs, _ = self._optional(queries.EVIDENCE_PACK, model_key=model_key,
                                   model_version=inv[0].get("model_version"))
+        submission, _ = self._optional(queries.LATEST_SUBMISSION, model_key=model_key,
+                                       model_version=inv[0].get("model_version"))
         return {
             "inventory": inv[0],
             "documentation": decode_documentation(docs[0]) if docs else None,
@@ -109,6 +111,7 @@ class RegistryReader:
             "consumers": consumers,
             "conditions": conditions,
             "evidence_pack": packs[0] if packs else None,
+            "submission": submission[0] if submission else None,
         }
 
     # --- rules -----------------------------------------------------------------------------

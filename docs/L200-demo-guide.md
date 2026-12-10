@@ -34,8 +34,8 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    | `CAN_RUN` | The "MRM Registry" Genie space (for Ask MRM) |
    | `CAN_VIEW` | The "MRM executive" dashboard |
 
-   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions` or
-   `control_attestations`: the app checks
+   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions`,
+   `signoff_submissions` or `control_attestations`: the app checks
    each decision as the signed-in user and writes it with its own service principal, which the
    setup job grants. Do not grant people `MODIFY` on those tables. See
    [L300-security-and-data-flows.md](L300-security-and-data-flows.md) for the full table.
@@ -80,10 +80,17 @@ item came from Unity Catalog, MLflow, Model Serving or monitoring; nobody typed 
 *Expected:* the findings table lists each gap with its severity, the E-23 requirement and the
 rule id.
 
-### 3. Your own approval is refused (independence)
+### 3. The owner requests review, and cannot approve their own model (independence)
 
-As the presenter, open **Record a decision**, choose role *Model reviewer*, decision *Approve*,
-type a rationale and **Record decision**.
+As the presenter (the model owner and developer of the samples), click **Request review** in the
+sign-off section of the Model page, with an optional note.
+
+*Expected:* "Review of version … requested by" your name. Every decision on this version records
+you as `submitted_by`, taken from this request; a decision with no request is refused with
+"No review request for this version".
+
+Then open **Record a decision**, choose role *Model reviewer*, decision *Approve*, type a
+rationale and **Record decision**.
 
 *Expected:* refused with "Separation of duties: the model owner cannot review or approve their
 own model." (or the developer message, if the owner differs). E-23 3.4 asks for review that is

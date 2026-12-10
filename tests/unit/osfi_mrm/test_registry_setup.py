@@ -19,7 +19,7 @@ def test_setup_order_without_principal():
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
     tables = ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
               "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-              "signoff_conditions", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models")
+              "signoff_conditions", "signoff_submissions", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models")
     n = 2 + len(tables)
     assert [s.split("(")[0].strip() for s in stmts[2:n]] == [
         f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in tables]
@@ -60,16 +60,18 @@ def test_setup_grants_app_principal_last():
     the tables its endpoints write; it reads the rest of the registry."""
     sp = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0"
     stmts = setup_statements(S, app_principal=sp)
-    assert stmts[-6:] == [
+    assert stmts[-7:] == [
         f"GRANT USE CATALOG ON CATALOG cat TO `{sp}`",
         f"GRANT USE SCHEMA ON SCHEMA cat.reg TO `{sp}`",
         f"GRANT SELECT ON SCHEMA cat.reg TO `{sp}`",
         f"GRANT SELECT, MODIFY ON TABLE cat.reg.signoff_decisions TO `{sp}`",
         f"GRANT SELECT, MODIFY ON TABLE cat.reg.signoff_conditions TO `{sp}`",
+        f"GRANT SELECT, MODIFY ON TABLE cat.reg.signoff_submissions TO `{sp}`",
         f"GRANT SELECT, MODIFY ON TABLE cat.reg.control_attestations TO `{sp}`",
     ]
     grants = [s for s in stmts if s.startswith("GRANT")]
-    writable = ("signoff_decisions", "signoff_conditions", "control_attestations")
+    writable = ("signoff_decisions", "signoff_conditions", "signoff_submissions",
+                "control_attestations")
     assert all("MODIFY" not in g or any(t in g for t in writable) for g in grants)
     assert not any("evidence_packs" in g for g in grants)
 

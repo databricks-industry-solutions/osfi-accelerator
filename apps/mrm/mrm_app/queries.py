@@ -380,6 +380,25 @@ SELECT :decision_id, :model_key, :model_version, :role, :decision, :decided_by,
 """
 
 # --- sign-off data contract 0.3 (docs/signoff.md) ----------------------------------------------
+# Process step 1 (Submit): the latest review request for one exact version. A decision takes its
+# submitted_by from here, never from the request body.
+LATEST_SUBMISSION = f"""
+SELECT submission_id, submitted_by, submitted_at, note
+FROM {_t('signoff_submissions')}
+WHERE model_key = :model_key AND model_version <=> :model_version
+ORDER BY submitted_at DESC, submission_id DESC
+LIMIT 1
+"""
+
+# A review request, written by the app's service principal; submitted_by is the verified caller.
+INSERT_SUBMISSION = f"""
+INSERT INTO {_t('signoff_submissions')}
+  (submission_id, model_key, model_version, submitted_by, submitted_at, note, identity_source,
+   source_system)
+SELECT :submission_id, :model_key, :model_version, :submitted_by, current_timestamp(), :note,
+       :identity_source, 'mrm_app'
+"""
+
 # The version's current evidence pack hash, read at decision time (never cached). One row even
 # when the publisher left duplicates: the latest built_at, then the same tie-break as the view.
 # The source is configurable and may live outside the registry schema (contract 0.3, 3.3), so it

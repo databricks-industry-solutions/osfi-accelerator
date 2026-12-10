@@ -22,7 +22,7 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
         ``CREATE TABLE IF NOT EXISTS … USING DELTA`` strings in this order:
         ``model_inventory``, ``lineage_edges``, ``monitoring_snapshots``,
         ``gap_findings``, ``harvest_scopes``, ``model_documentation``, ``rule_catalog``, ``rule_candidates``,
-        ``signoff_decisions``, ``signoff_conditions``, ``prevalidation_runs``,
+        ``signoff_decisions``, ``signoff_conditions``, ``signoff_submissions``, ``prevalidation_runs``,
         ``prevalidation_findings``, and the history, appetite, consumer and retirement tables.
         ``evidence_packs`` is not here: the accelerator only reads it
         (:func:`evidence_packs_placeholder_ddl`).
@@ -170,6 +170,19 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     met_at TIMESTAMP,
     met_by STRING,
     met_note STRING
+) USING DELTA""",
+        # Sign-off data contract 0.3, process step 1 (Submit): one row per review request for a
+        # registered version, written by the app with the verified requester. Append only. A
+        # decision takes its submitted_by from the latest row for its exact version.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_submissions (
+    submission_id STRING,
+    model_key STRING,
+    model_version STRING,
+    submitted_by STRING,
+    submitted_at TIMESTAMP,
+    note STRING,
+    identity_source STRING,
+    source_system STRING
 ) USING DELTA""",
         # Written by the optional pre-validation job: one row per model x guideline run.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (

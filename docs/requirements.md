@@ -62,7 +62,7 @@ Design rules that apply to everything:
 | R4.4 | Approval is checkable natively (deployment gates, Genie, MCP), and fails closed | UC functions `is_approved()` (contract section 6: latest approver decision approves and its evidence hash matches the current pack, plus the review triggers), `get_signoff()`, `list_models_due_for_review()`; any latest approver decision other than `approve` or `condition` is `rejected` |
 | R4.5 | Reviewers get an advisory check of documentation against a guideline's text, cited | Agentic pre-validation (optional; D5) |
 | R4.6 | Other sign-off systems can write the same decisions | The sign-off data contract 0.3 ([signoff.md](signoff.md#sign-off-data-contract-03)): `evidence_packs` from a configured source, read only; `source_system`, `identity_source`; the latest approver row counts whichever system wrote it |
-| R4.7 | No person can alter the decision record from SQL | Only the app's service principal holds `MODIFY` on `signoff_decisions`, `signoff_conditions` and `control_attestations` (granted by setup); people hold `SELECT` ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
+| R4.7 | No person can alter the decision record from SQL | Only the app's service principal holds `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations` (granted by setup); people hold `SELECT` ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
 
 ## R5 Risk appetite and reporting (E-23 1.2, 2.2)
 

@@ -26,17 +26,17 @@ shipped; your deployment choices (grants, endpoints, networking) decide the rest
   app never falls back to ambient credentials or skips the proxy identity check. The health endpoint (`/api/health/whoami`) reports configuration and
   authentication metadata without making a workspace call. Tokens are not logged or returned.
 - **Sign-off writes use the app service principal (sign-off data contract 0.3, rule 6).**
-  Decisions, **Mark met**, exemptions, remediation plans, board-pack approvals and control
-  attestations are checked with the user's token, then written with the app's service principal
-  (the SDK's default credentials). `decided_by` / `met_by` / `attested_by` is the user in the
-  proxy header `X-Forwarded-Email` (else
+  Review requests, decisions, **Mark met**, exemptions, remediation plans, board-pack approvals
+  and control attestations are checked with the user's token, then written with the app's service principal
+  (the SDK's default credentials). `submitted_by` / `decided_by` / `met_by` / `attested_by` is the user
+  in the proxy header `X-Forwarded-Email` (else
   `X-Forwarded-User`), accepted only when it equals `current_user()` on the user's token (`401` if
   missing, `403` if different), and recorded with `identity_source = 'app_proxy_header'`. The
   request body cannot set it. Group checks use `is_account_group_member()` as the user.
 - **The app service principal.** The bundle gives it `CAN_USE` on the SQL warehouse (the app
   resource in `resources/app.yml`). Setup grants it `USE CATALOG`, `USE SCHEMA` and `SELECT` on the
-  registry schema, `SELECT, MODIFY` on `signoff_decisions`, `signoff_conditions` and
-  `control_attestations` (`src/osfi_mrm/registry/setup.py`) and `CAN_RUN` on the Genie space
+  registry schema, `SELECT, MODIFY` on `signoff_decisions`, `signoff_conditions`,
+  `signoff_submissions` and `control_attestations` (`src/osfi_mrm/registry/setup.py`) and `CAN_RUN` on the Genie space
   (`src/osfi_mrm/registry/genie.py`). Setup grants **nothing to users or groups**: you grant
   viewers, reviewers and approvers yourself (table below). The service principal's client is
   built only for a write, after every check has passed.
@@ -60,7 +60,7 @@ Setup creates none of these. "Registry" means `<catalog>.<registry_schema>` (def
 | App `CAN_USE` | ✓ | ✓ | ✓ | To open the app |
 | Warehouse `CAN_USE` | ✓ | ✓ | ✓ | Every query runs on it as the user |
 | `USE CATALOG`, `USE SCHEMA`, `SELECT` on the registry | ✓ | ✓ | ✓ | Grants read of everything in the registry, including harvested notebook source (see below) |
-| `MODIFY` on `signoff_decisions`, `signoff_conditions`, `control_attestations` | ✗ | ✗ | ✗ | **Nobody.** Only the app service principal holds it (setup grants it). Revoke direct and inherited `MODIFY` and `ALL PRIVILEGES` from people and groups ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
+| `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_submissions`, `control_attestations` | ✗ | ✗ | ✗ | **Nobody.** Only the app service principal holds it (setup grants it). Revoke direct and inherited `MODIFY` and `ALL PRIVILEGES` from people and groups ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
 | Genie space `CAN_RUN` | ✓ |  ✓ | ✓ | Ask MRM |
 | Dashboard `CAN_VIEW` | ✓ | | ✓ | The "MRM executive" dashboard; `resources/dashboard.yml` sets no permissions |
 | Endpoint `CAN_QUERY` on `llm_endpoint` | | ✓ (optional) | | On-demand pre-validation from the Model page |
@@ -84,6 +84,7 @@ conditions. **Mark met** answers `409` when the guarded `UPDATE` changed no row.
 
 | UI action | API | Statement | Written by | Table |
 |---|---|---|---|---|
+| **Request review** (model owner or developer) | `POST /api/signoff/submissions` | `INSERT` | app service principal | `signoff_submissions` |
 | **Record a decision** (reviewer, approver, security) | `POST /api/signoff/decisions` | `INSERT` | app service principal | `signoff_decisions` |
 | … an approver's conditions | same call | `INSERT` | app service principal | `signoff_conditions` |
 | **Mark met** on a condition | `POST /api/signoff/conditions/met` | `UPDATE` (sets `met_at`, `met_by`, `met_note` once, `met_at IS NULL` guard) | app service principal | `signoff_conditions` |
@@ -191,9 +192,7 @@ in the app's page. Registry data is not sent to them. To remove them, vendor bot
    `is_approved()` and `model_facts.approved` (the dashboard, metrics and appetite) are false for
    every version.
 5. Separation of duties compares identity strings (owner, developer, submitter, reviewer). A
-   group as owner, or a shared or service identity, is not resolved to its members. The
-   submitter is the `submitted_by` value in the request body, not a recorded submission, so the
-   submitter check only refuses a decider who names themselves as the submitter.
+   group as owner, or a shared or service identity, is not resolved to its members.
 6. With `reviewer_group`, `approver_group` and `committee_group` left `null`, approval authority
    is anyone who can open the app (independence rules still apply).
 7. Browser dependencies are fetched from public CDNs at runtime.

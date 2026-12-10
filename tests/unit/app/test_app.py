@@ -180,7 +180,7 @@ def test_model_document_shape():
     assert set(body) == {"inventory", "lineage", "monitoring", "findings", "signoffs",
                          "signoff_status", "signoff_available", "prevalidation",
                          "documentation", "documentation_available", "guidance", "tier_policy",
-                         "consumers", "conditions", "evidence_pack"}
+                         "consumers", "conditions", "evidence_pack", "submission"}
     assert body["findings"][0]["requirement"] == "3.6"
     assert body["signoffs"][0]["decision"] == "condition"
 
@@ -260,7 +260,8 @@ def test_only_ask_and_signoff_decisions_accept_writes():
     app = make_app(FakeExecutor())
     allowed = {"/api/ask", "/api/signoff/decisions", "/api/signoff/exemptions",
                "/api/appetite/remediations", "/api/appetite/board-reports",
-               "/api/signoff/conditions/met", "/api/frameworks/attestations"}
+               "/api/signoff/conditions/met", "/api/frameworks/attestations",
+               "/api/signoff/submissions"}
     for rule in app.url_map.iter_rules():
         if rule.rule.startswith("/api/") and rule.rule not in allowed:
             assert not (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}), rule.rule

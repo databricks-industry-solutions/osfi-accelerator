@@ -336,7 +336,8 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
         "next_review_date": _review_date(body, today),
         "residual_risk": _text(body, "residual_risk", limit=16),
         "justification": _text(body, "justification"),
-        "submitted_by": _text(body, "submitted_by", limit=256),
+        # submitted_by is never taken from the body: record() resolves it from the latest
+        # review request for the version (signoff_submissions).
         "evidence_hash": _text(body, "evidence_hash", limit=64),
     }
     d["conditions"] = [c["description"] for c in d["condition_rows"]]
@@ -391,6 +392,10 @@ def record(reader, writer, caller: Caller, body: dict, today: dt.date | None = N
     if _same(me, details.get("developer")):
         raise SignoffError("Independence: the model developer cannot review or approve the "
                            "model (E-23 3.4).", 403)
+    # Process step 1 (Submit): a decision answers a recorded review request for this exact
+    # version, and its submitted_by is that request's verified requester.
+    submission = _latest_submission(reader, d["model_key"], d["model_version"])
+    d["submitted_by"] = submission.get("submitted_by")
     if _same(me, d["submitted_by"]):
         raise SignoffError("Separation of duties: the person who submitted the version for "
                            "review cannot decide on it.", 403)
@@ -475,9 +480,54 @@ def record(reader, writer, caller: Caller, body: dict, today: dt.date | None = N
         submitted_by=d["submitted_by"],
     )
     return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
+            "submitted_by": d["submitted_by"], "submission_id": submission.get("submission_id"),
             "decision": d["decision"], "model_version": d["model_version"],
             "evidence_hash": pack.get("evidence_hash"),
             "condition_ids": [c["condition_id"] for c in conditions]}
+
+
+def _latest_submission(reader, model_key: str, model_version: str | None) -> dict:
+    """The latest review request for this exact version, or a 409 if there is none."""
+    rows, available = reader.optional(queries.LATEST_SUBMISSION, model_key=model_key,
+                                      model_version=model_version)
+    if not available:
+        raise SignoffError("The review-request table is not set up yet. Run the setup job.", 404)
+    if not rows or not rows[0].get("submitted_by"):
+        raise SignoffError("No review request for this version. The model owner or developer "
+                           "records one first (Request review on the Model page).", 409)
+    return rows[0]
+
+
+def record_submission(reader, writer, caller: Caller, body: dict) -> dict:
+    """Process step 1 (Submit): the model owner or developer requests review of the harvested
+    version. Checked as the caller, written by the app; append only. A later request for the
+    same version supersedes the earlier one for new decisions."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    model_key = _text(body, "model_key", required=True, limit=512)
+    model_version = _text(body, "model_version", limit=64)
+    note = _text(body, "note")
+    inv = reader.run(queries.MODEL_INVENTORY, model_key=model_key)
+    if not inv:
+        raise SignoffError("Model not found in the registry", 404)
+    inv = inv[0]
+    if (inv.get("model_version") or None) != model_version:
+        raise SignoffError("The model's harvested version has changed. Reload the page and "
+                           "request review of the current version.", 409)
+    details = details_of(inv)
+    if details.get("status") == "decommissioned":
+        raise SignoffError("The model is decommissioned (mrm_status). Reactivate it before "
+                           "requesting review.", 409)
+    me = caller.name
+    if not (_same(me, inv.get("owner")) or _same(me, details.get("developer"))):
+        raise SignoffError("Only the model owner or developer can request review of this "
+                           "version.", 403)
+    submission_id = str(uuid.uuid4())
+    writer.run(queries.INSERT_SUBMISSION, submission_id=submission_id, model_key=model_key,
+               model_version=model_version, submitted_by=me, note=note,
+               identity_source=caller.source)
+    return {"submission_id": submission_id, "model_key": model_key,
+            "model_version": model_version, "submitted_by": me}
 
 
 def mark_condition_met(reader, writer, caller: Caller, body: dict) -> dict:

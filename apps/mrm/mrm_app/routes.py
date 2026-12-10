@@ -136,7 +136,6 @@ decision_model = signoff_ns.model("SignoffDecision", {
     "next_review_date": fields.String(description="YYYY-MM-DD; required for an approval"),
     "residual_risk": fields.String(enum=list(signoff.RESIDUAL), description="Required for an approval"),
     "justification": fields.String(),
-    "submitted_by": fields.String(description="Who requested the review (cannot decide)"),
     "evidence_hash": fields.String(description="The pack hash you were shown; refused if changed"),
 })
 
@@ -148,6 +147,22 @@ class SignoffDecisions(Resource):
         """Append one decision: checked as the signed-in user (separation of duties enforced),
         written by the app's service principal with decided_by from the proxy identity."""
         return _signoff_write(signoff.record)
+
+
+submission_model = signoff_ns.model("Submission", {
+    "model_key": fields.String(required=True),
+    "model_version": fields.String(description="The harvested version to review"),
+    "note": fields.String(description="What changed, or what the reviewer should look at"),
+})
+
+
+@signoff_ns.route("/submissions")
+class Submissions(Resource):
+    @signoff_ns.expect(submission_model)
+    def post(self):
+        """Request review of the harvested version (model owner or developer); submitted_by is
+        the signed-in user, and decisions on the version take it from here."""
+        return _signoff_write(signoff.record_submission)
 
 
 condition_met_model = signoff_ns.model("ConditionMet", {

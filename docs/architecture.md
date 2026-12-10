@@ -96,6 +96,7 @@ by `model_key`.
 | `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
 | `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
 | `rule_candidates` | propose rules | proposal | Agent-proposed rules awaiting review |
+| `signoff_submissions` | app (**Request review**, written by the app's service principal) | review request | Who requested review of which version; a decision's `submitted_by` comes from the latest one (append only; never purged) |
 | `signoff_decisions` | app (checked as the user, written by the app's service principal) | decision | Reviewer / approver decisions, append only (audit; never purged) |
 | `retired_models` | refresh / scope removal | retired model | Last inventory row, versions and lineage of each model that left scope (E-23 3.6; never purged) |
 | `guideline_catalog` | load guidelines | guideline | The catalog from `guidelines/MANIFEST.md`: title, regulator, jurisdiction, dates, status, supersedes, source, loaded |

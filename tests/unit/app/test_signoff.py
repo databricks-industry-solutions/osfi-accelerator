@@ -34,8 +34,12 @@ def approval(**over):
     return body(**b)
 
 
-def responses(me="reviewer-one", history=None, inv=INV):
-    return {"MODEL_INVENTORY": inv, "WHOAMI": [{"user": me}],
+SUBMISSION = [{"submission_id": "s-1", "submitted_by": "dev-one",
+               "submitted_at": "2026-11-20T09:00:00Z"}]  # the model owner requested review
+
+
+def responses(me="reviewer-one", history=None, inv=INV, submission=SUBMISSION):
+    return {"MODEL_INVENTORY": inv, "WHOAMI": [{"user": me}], "LATEST_SUBMISSION": submission,
             "MODEL_SIGNOFFS": history if history is not None else [],
             "MODEL_FINDINGS": FINDINGS, "RULE_PACK_VERSIONS": PACKS, "INSERT_SIGNOFF": []}
 
@@ -404,7 +408,8 @@ def test_decision_on_changed_evidence_is_refused():
 
 
 def test_submitter_cannot_decide():
-    r, ex = post(body(submitted_by="reviewer-one"), responses())
+    resp = responses(submission=[{**SUBMISSION[0], "submitted_by": "Reviewer-One"}])
+    r, ex = post(body(), resp)
     assert r.status_code == 403 and "submitted" in r.get_json()["message"]
     assert inserted(ex) is None
 
@@ -698,3 +703,80 @@ def test_latest_reviewer_lookup_breaks_ties_on_decision_id():
     # The writer takes the first reviewer row as the latest: the reject, so no approval.
     r, ex = post(approval(), responses(me="approver-one", history=history))
     assert r.status_code == 409 and inserted(ex) is None
+
+
+# --- process step 1 (Submit): a trusted submitted_by -----------------------------------------
+
+def _submit(payload, me="dev-one", inv=INV, headers=None, writer=None):
+    ex = FakeExecutor({"MODEL_INVENTORY": inv, "WHOAMI": [{"user": me}]})
+    app = make_app(ex, writer=writer)
+    r = app.test_client().post("/api/signoff/submissions", json=payload,
+                               headers=headers or as_user(me))
+    return r, ex, app
+
+
+def test_submission_is_written_by_the_app_principal_with_proxy_attribution():
+    writer = FakeExecutor({})
+    r, ex, app = _submit({"model_key": "cat.s.credit", "model_version": "3", "note": "v3 ready",
+                          "submitted_by": "mallory"}, me="Dev-One", writer=writer)
+    assert r.status_code == 201, r.get_json()
+    assert not any(n == "INSERT_SUBMISSION" for n, _ in ex.calls)  # never the caller's token
+    (row,) = [p for n, p in writer.calls if n == "INSERT_SUBMISSION"]
+    assert row["submitted_by"] == "Dev-One" and row["identity_source"] == "app_proxy_header"
+    assert row["model_key"] == "cat.s.credit" and row["model_version"] == "3"
+    assert APP_SP in app.config["SEEN_TOKENS"]
+
+
+@pytest.mark.parametrize("payload, me, headers, code", [
+    ({"model_key": "cat.s.credit", "model_version": "3"}, "reviewer-one", None, 403),  # not owner
+    ({"model_key": "cat.s.credit", "model_version": "2"}, "dev-one", None, 409),  # stale version
+    ({"model_key": "cat.s.credit", "model_version": "3"}, "dev-one",
+     {"X-Forwarded-Access-Token": TOKEN, "X-Forwarded-Email": "someone-else"}, 403),
+    ({"model_key": "cat.s.credit", "model_version": "3"}, "dev-one",
+     {"X-Forwarded-Access-Token": TOKEN}, 401),
+])
+def test_submission_is_refused(payload, me, headers, code):
+    r, ex, _ = _submit(payload, me=me, headers=headers)
+    assert r.status_code == code and ex.writes == []
+
+
+def test_the_developer_can_also_request_review():
+    r, _, _ = _submit({"model_key": "cat.s.credit", "model_version": "3"}, me="builder-one")
+    assert r.status_code == 201
+
+
+def test_a_decision_without_a_submission_is_refused():
+    r, ex = post(body(), responses(submission=[]))
+    assert r.status_code == 409 and "review request" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_body_submitted_by_is_ignored_for_the_recorded_submitter():
+    r, ex = post(body(submitted_by="someone-made-up"), responses())
+    assert r.status_code == 201, r.get_json()
+    assert inserted(ex)["submitted_by"] == "dev-one"
+    assert r.get_json()["submission_id"] == "s-1"
+    # A body naming another submitter does not let the real submitter decide.
+    resp = responses(me="reviewer-one",
+                     submission=[{**SUBMISSION[0], "submitted_by": "reviewer-one"}])
+    r, ex = post(body(submitted_by="dev-one"), resp)
+    assert r.status_code == 403 and "submitted" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_the_submitter_cannot_approve_their_own_submission():
+    resp = responses(me="approver-one", history=[REVIEW],
+                     submission=[{**SUBMISSION[0], "submitted_by": "approver-one"}])
+    r, ex = post(approval(), resp)
+    assert r.status_code == 403 and "submitted" in r.get_json()["message"]
+    assert inserted(ex) is None
+
+
+def test_the_submission_lookup_is_for_the_exact_version():
+    _, ex = post(body(), responses())
+    (params,) = [p for n, p in ex.calls if n == "LATEST_SUBMISSION"]
+    assert params["model_key"] == "cat.s.credit" and params["model_version"] == "3"
+    from mrm_app import queries
+
+    assert "model_version <=> :model_version" in queries.LATEST_SUBMISSION
+    assert "ORDER BY submitted_at DESC, submission_id DESC" in queries.LATEST_SUBMISSION
