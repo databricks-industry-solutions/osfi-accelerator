@@ -31,11 +31,14 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    | `CAN_USE` | The app (`mrm-registry-<target>`) |
    | `CAN_USE` | The SQL warehouse |
    | `USE CATALOG`, `USE SCHEMA`, `SELECT` | The catalog and the registry schema (default `mrm_registry`) |
-   | `MODIFY` | `signoff_decisions` and `signoff_conditions` in the registry schema |
    | `CAN_RUN` | The "MRM Registry" Genie space (for Ask MRM) |
    | `CAN_VIEW` | The "MRM executive" dashboard |
 
-   See [L300-security-and-data-flows.md](L300-security-and-data-flows.md) for the full table.
+   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions`,
+   `signoff_submissions` or `control_attestations`: the app checks
+   each decision as the signed-in user and writes it with its own service principal, which the
+   setup job grants. Do not grant people `MODIFY` on those tables. See
+   [L300-security-and-data-flows.md](L300-security-and-data-flows.md) for the full table.
 
 4. **Optional: guideline text and pre-validation.** To show cited verdicts, download the E-23
    PDF from the source listed in [`guidelines/MANIFEST.md`](../guidelines/MANIFEST.md), then:
@@ -77,10 +80,17 @@ item came from Unity Catalog, MLflow, Model Serving or monitoring; nobody typed 
 *Expected:* the findings table lists each gap with its severity, the E-23 requirement and the
 rule id.
 
-### 3. Your own approval is refused (independence)
+### 3. The owner requests review, and cannot approve their own model (independence)
 
-As the presenter, open **Record a decision**, choose role *Model reviewer*, decision *Approve*,
-type a rationale and **Record decision**.
+As the presenter (the model owner and developer of the samples), click **Request review** in the
+sign-off section of the Model page, with an optional note.
+
+*Expected:* "Review of version … requested by" your name. Every decision on this version records
+you as `submitted_by`, taken from this request; a decision with no request is refused with
+"No review request for this version".
+
+Then open **Record a decision**, choose role *Model reviewer*, decision *Approve*, type a
+rationale and **Record decision**.
 
 *Expected:* refused with "Separation of duties: the model owner cannot review or approve their
 own model." (or the developer message, if the owner differs). E-23 3.4 asks for review that is
@@ -111,8 +121,8 @@ the banner: this statement is the synthetic sample. Click **Record remediation**
 action and accountable owner in the plan prompt, then accept or change the due date.
 
 *Expected:* the plan, who recorded it and its due date appear in the Remediation column, and 4.1
-stops blocking. In the sample `committee_group` is empty, so anyone with `MODIFY` on
-`signoff_decisions` may record it; in a pilot, set it to your committee's group.
+stops blocking. In the sample `committee_group` is empty, so anyone who can open the app may
+record it; in a pilot, set it to your committee's group.
 
 ### 7. The approver approves with conditions
 
@@ -120,7 +130,10 @@ Back on credit PD, the approver submits the same decision again.
 
 *Expected:* recorded. The sign-off state becomes conditional, and **Conditions** lists the
 condition with its owner, due date and a **Mark met** button. The decision stores the open
-findings and the rule-pack version it was made on.
+findings and the rule-pack version it was made on, and the approver as `decided_by` (from the app
+proxy, `identity_source = app_proxy_header`). The standalone demo publishes no evidence packs, so
+`is_approved()` stays false for this version: the deployment gate needs an evidence hash on the
+decision that matches the current pack.
 
 ### 8. E-23 and SR 26-2 on the same evidence
 
@@ -128,8 +141,8 @@ Open **Frameworks**, choose the credit PD model in the **Model** picker, and ope
 (2027) map and then **SR 26-2 — Revised Guidance on Model Risk Management**. Both read the same
 rule results through 26 universal controls, so no evidence is collected twice. Documentary
 controls with no rule are *pending* until an independent person attests them with **Attest** in
-the controls section of the Model page (that write also needs `MODIFY` on
-`control_attestations`).
+the controls section of the Model page (the app writes that row too, with its service principal;
+people need no `MODIFY`).
 
 *Say:* every map is labelled **draft** until your MRM function approves it. The E-23 map is
 written by hand; the SR 26-2 map and the other 18 were drafted by an agent for review.
@@ -183,7 +196,11 @@ Say these before someone asks:
   DTI, conventional / FHA / jumbo products). It shows the mechanism, not Canadian policy.
 - **Single-day trend.** The "Open findings over time" tile and the appetite trend need several
   refreshes. Right after install they show one point.
-- **Appetite is measured at refresh.** After the approval in step 7, limit 4.1 still reads
-  *exceeded* until the next `mrm_refresh` run.
+- **Approval counts need evidence packs.** The dashboard's Approved figure, the metrics and the
+  appetite limits count a version as approved only when it passes the deployment gate, which needs
+  an evidence hash on the decision equal to the published pack. The standalone demo publishes no
+  packs, so the conditional approval in step 7 shows as `conditional` in the app but Approved stays
+  0, and limit 4.1 stays *exceeded* after the next `mrm_refresh` run. Recording the remediation
+  plan in step 6 is what stops 4.1 blocking.
 - **Synthetic appetite.** The limits come from a fictional institution's statement.
 - **Draft framework maps.** As said in step 8.

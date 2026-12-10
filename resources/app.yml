@@ -6,12 +6,18 @@ resources:
       source_code_path: ../apps/mrm
       lifecycle:
         started: true
-      # Everything runs on behalf of the signed-in user: the app forwards the user's token
-      # (X-Forwarded-Access-Token) with these scopes:
+      # Reads, authorization and every independence check run on behalf of the signed-in user:
+      # the app forwards the user's token (X-Forwarded-Access-Token) with these scopes:
       #   sql                       - registry and guideline-corpus queries on the SQL warehouse
       #   dashboards.genie          - the Ask MRM tab (Genie)
       #   serving.serving-endpoints - on-demand pre-validation (foundation-model calls)
       #   files.files               - guideline page images for citation highlighting (volume)
+      # Writes (review requests, decisions, conditions met, exemptions, remediation plans,
+      # board-pack approvals, control attestations) run with the app's own service principal after
+      # those checks pass, so only the service principal holds MODIFY on signoff_decisions,
+      # signoff_conditions, signoff_submissions and control_attestations (sign-off data contract
+      # 0.3, rule 6). The setup job grants it; no
+      # extra user scope is needed.
       user_api_scopes:
         - sql
         - dashboards.genie
@@ -39,6 +45,8 @@ resources:
             value: ${var.registry_schema}
           - name: MRM_LLM_ENDPOINT
             value: ${var.llm_endpoint}
+          - name: MRM_EVIDENCE_PACKS
+            value: ${var.evidence_packs}
       resources:
         - name: sql-warehouse
           sql_warehouse:

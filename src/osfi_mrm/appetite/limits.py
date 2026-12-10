@@ -34,9 +34,12 @@ FACT_FIELDS = {
     "signoff_state": "pending, approved, conditional, rejected, stale, review_due, decommissioned",
     "review_trigger": "overdue, breach, data_changed, rating_changed (or null)",
     "rating_status": "provisional, confirmed or changed",
-    "residual_risk": "Residual risk affirmed by the latest approval: low, medium, high (or null)",
-    "approved": "True when the current version is approved or conditionally approved",
-    "conditional": "True when approved with conditions",
+    "residual_risk": ("Residual risk affirmed by the latest approver decision when it is approve"
+                      " or condition: low, medium, high (or null)"),
+    "approved": ("True when the version passes the deployment gate, as is_approved(): the latest"
+                 " approver decision is approve or condition, its evidence hash equals the current"
+                 " evidence pack hash, and it is not stale, due for review or decommissioned"),
+    "conditional": "True when approved (as above) with conditions",
     "overdue": "True when the scheduled review date has passed",
     "breached": "True when a monitoring threshold (SQL alert) is breached",
     "open_condition_days": "Days since a conditional approval (null if not conditional)",

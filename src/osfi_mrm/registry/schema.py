@@ -22,8 +22,10 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
         ``CREATE TABLE IF NOT EXISTS … USING DELTA`` strings in this order:
         ``model_inventory``, ``lineage_edges``, ``monitoring_snapshots``,
         ``gap_findings``, ``harvest_scopes``, ``model_documentation``, ``rule_catalog``, ``rule_candidates``,
-        ``signoff_decisions``, ``signoff_conditions``, ``evidence_packs``, ``prevalidation_runs``,
-        ``prevalidation_findings``.
+        ``signoff_decisions``, ``signoff_conditions``, ``signoff_submissions``, ``prevalidation_runs``,
+        ``prevalidation_findings``, and the history, appetite, consumer and retirement tables.
+        ``evidence_packs`` is not here: the accelerator only reads it
+        (:func:`evidence_packs_placeholder_ddl`).
     """
     return [
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.model_inventory (
@@ -157,7 +159,7 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     identity_source STRING,
     source_system STRING
 ) USING DELTA""",
-        # Sign-off data contract v0.1 (docs/signoff.md): one row per condition of an approver's
+        # Sign-off data contract 0.3 (docs/signoff.md): one row per condition of an approver's
         # 'condition' decision, with an accountable owner and a due date. Marked met once.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_conditions (
     condition_id STRING,
@@ -167,18 +169,21 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     due_date DATE,
     met_at TIMESTAMP,
     met_by STRING,
-    met_note STRING
+    met_note STRING,
+    met_op_id STRING
 ) USING DELTA""",
-        # Sign-off data contract v0.1: the current evidence pack hash per model version, published
-        # by whichever system builds packs (the accelerator reads it; it does not build packs).
-        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.evidence_packs (
+        # Sign-off data contract 0.3, process step 1 (Submit): one row per review request for a
+        # registered version, written by the app with the verified requester. Append only. A
+        # decision takes its submitted_by from the latest row for its exact version.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_submissions (
+    submission_id STRING,
     model_key STRING,
     model_version STRING,
-    evidence_hash STRING,
-    evidence_format STRING,
-    pack_json STRING,
-    evidence_pack_uri STRING,
-    built_at TIMESTAMP
+    submitted_by STRING,
+    submitted_at TIMESTAMP,
+    note STRING,
+    identity_source STRING,
+    source_system STRING
 ) USING DELTA""",
         # Written by the optional pre-validation job: one row per model x guideline run.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (
@@ -314,6 +319,32 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     ]
 
 
+EVIDENCE_PACKS_COMMENT = (
+    "Placeholder created by the OSFI MRM accelerator setup (sign-off data contract 0.3, section"
+    " 3.3): the current evidence pack per model version, one row per build. The system that builds"
+    " packs publishes it (the accelerator only reads it); a publisher may replace this table with"
+    " its own table or view of the same name and columns.")
+
+
+def evidence_packs_placeholder_ddl(catalog: str, schema: str) -> str:
+    """CREATE TABLE for an empty ``evidence_packs`` placeholder in the accelerator's schema.
+
+    Setup runs it only when the configured source is ``<registry>.evidence_packs`` and no object
+    of that name exists, so an existing table or view (a publisher's, or one an older setup
+    created) is never replaced, altered or commented. The comment is part of CREATE for the same
+    reason. The accelerator never writes rows to it.
+    """
+    return f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.evidence_packs (
+    model_key STRING,
+    model_version STRING,
+    evidence_hash STRING,
+    evidence_format STRING,
+    pack_json STRING,
+    evidence_pack_uri STRING,
+    built_at TIMESTAMP
+) USING DELTA
+COMMENT '{EVIDENCE_PACKS_COMMENT}'"""
+
 
 # Columns added after a table's first release, per table. ``run_setup`` adds any that an older
 # registry lacks (Delta ADD COLUMNS), so an upgrade only needs the setup job re-run.
@@ -324,6 +355,10 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
                           ("identity_source", "STRING"), ("source_system", "STRING")],
     "rule_catalog": [("controls", "ARRAY<STRING>")],
     "framework_requirements": [("reviewed_by", "STRING"), ("reviewed_at", "STRING")],
+    # How attested_by was established and who wrote the row, as on signoff_decisions.
+    "control_attestations": [("identity_source", "STRING"), ("source_system", "STRING")],
+    # A unique id per mark-met request, so the app can tell its own UPDATE from a concurrent one.
+    "signoff_conditions": [("met_op_id", "STRING")],
 }
 
 

@@ -5,8 +5,15 @@
 # MAGIC Creates (idempotently) the registry and samples schemas, the registry and framework tables,
 # MAGIC the registry views (including `mrm_scorecard` and `signoff_status`), the UC functions (sign-off, appetite and gap reads for Genie and MCP), and the UC comments
 # MAGIC that ground Genie. When run by the install job it also grants the app's service
-# MAGIC principal read access to the registry, and creates the "MRM Registry" Genie
-# MAGIC space (the Genie API needs the tables to exist first, so it is not a bundle resource).
+# MAGIC principal read access to the registry and `SELECT, MODIFY` on `signoff_decisions`,
+# MAGIC `signoff_conditions`, `signoff_submissions` and `control_attestations` (it is their only writer: sign-off data
+# MAGIC contract 0.3, rule 6), and
+# MAGIC creates the "MRM Registry" Genie space (the Genie API needs the tables to exist first, so it
+# MAGIC is not a bundle resource).
+# MAGIC
+# MAGIC `evidence_packs` (job parameter, `catalog.schema.name`) is the evidence pack source the
+# MAGIC registry reads and never writes. With the default `<registry>.evidence_packs`, an empty
+# MAGIC placeholder is created only if nothing of that name exists; a source elsewhere must exist.
 # MAGIC
 # MAGIC It also creates the `frameworks` volume and seeds `maps/` with the framework maps
 # MAGIC committed in the repo's `frameworks/` folder (see docs/frameworks.md).

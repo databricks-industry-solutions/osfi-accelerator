@@ -207,7 +207,7 @@
       crumb: 'C.2 Model risk rating', context: 'Institutions may include a risk rating category that implies a negligible level of inherent model risk …',
       quote: 'There should be a robust process to approve and track such exemptions.',
       anchor: 'approve and track such exemptions',
-      how: ['Approve: one click on a coverage row (or POST /api/signoff/exemptions) records an approver decision "exempt", as the signed-in user, with the rationale. The owner cannot exempt their own model.',
+      how: ['Approve: one click on a coverage row (or POST /api/signoff/exemptions) records an approver decision "exempt", attributed to the signed-in user, with the rationale. The owner cannot exempt their own model.',
             'Track: every exempted model stays listed in coverage_gaps with who exempted it and when, so exemptions are never silent.',
             'Pair it with the native mrm_exclude tag on the UC model; an approver group for exemptions can be set in tier_policy (tier: negligible).'],
       native: ['signoff_decisions (exempt)', 'coverage_gaps', 'mrm_exclude'], app: [['Not in the inventory', '#/']] },
@@ -235,7 +235,7 @@
       quote: 'ensure appropriate independence and objectivity are maintained,',
       anchor: 'independence and objectivity are maintained',
       how: ['The model owner and developer cannot review or approve their own model; the reviewer of a version cannot approve it.',
-            'Every decision is recorded as the signed-in user (current_user() on the warehouse), append-only, with the findings it was made on.',
+            'Every decision is checked as the signed-in user and written by the app service principal, the only identity that can write the decision tables; decided_by is the signed-in user (identity_source app_proxy_header), append-only, with the findings it was made on.',
             'Who can record decisions at all is a Unity Catalog grant (MODIFY on signoff_decisions).'],
       native: ['current_user()', 'UC grants', 'signoff_decisions'], app: [['Sign-off queue', '#/signoff']] },
 

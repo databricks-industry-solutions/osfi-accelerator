@@ -1,5 +1,6 @@
-/* MRM Registry single-page UI. Plain JS, hash routes. Reads, plus append-only writes as the
-   signed-in user: sign-off decisions (POST /api/signoff/decisions) and control attestations
+/* MRM Registry single-page UI. Plain JS, hash routes. Reads as the signed-in user, plus
+   append-only writes attributed to them (the server checks as the user and writes with the app's
+   service principal): sign-off decisions (POST /api/signoff/decisions) and control attestations
    (POST /api/frameworks/attestations). */
 (function () {
   'use strict';
@@ -484,9 +485,10 @@
           { label: 'Residual risk', render: (r) => val(r.residual_risk) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
         ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
-        ${d.signoff_available && details.status !== 'decommissioned' ? decisionForm(i, details, d.tier_policy, d.evidence_pack) : ''}`, gd)}
+        ${d.signoff_available && details.status !== 'decommissioned' ? submissionBox(i, d.submission) + decisionForm(i, details, d.tier_policy, d.evidence_pack) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
+    bindSubmission(key);
     bindDecisionForm(key);
     bindConditionMet();
     loadControls(key);
@@ -709,6 +711,41 @@
     });
   }
 
+  // ---------- requesting review (contract process step 1, Submit) ----------
+  function submissionBox(i, sub) {
+    const ver = i.model_version ? `version ${esc(i.model_version)}` : 'this model';
+    const state = sub
+      ? `Review of ${ver} requested by <strong>${esc(sub.submitted_by)}</strong> ${when(sub.submitted_at)}. Decisions on this version record them as the submitter; they cannot decide on it.`
+      : `No review request for ${ver} yet. The model owner or developer requests review before anyone can record a decision.`;
+    return `<div class="note no-print" id="submissionBox">${state}
+      <form id="submissionForm" class="decision-form">
+        <input type="hidden" name="model_version" value="${esc(i.model_version || '')}">
+        <label class="wide">Note for the reviewer <span class="muted">(optional)</span><input name="note" maxlength="4000"></label>
+        <div class="wide"><button type="submit" class="btn">Request review</button> <span id="submissionMsg" role="status"></span></div>
+      </form></div>`;
+  }
+  function bindSubmission(key) {
+    const form = document.getElementById('submissionForm');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('submissionMsg');
+      const btn = form.querySelector('button[type=submit]');
+      const f = new FormData(form);
+      btn.disabled = true;
+      msg.className = 'muted'; msg.textContent = 'Recording…';
+      try {
+        const r = await api('/api/signoff/submissions', { method: 'POST', body: JSON.stringify({
+          model_key: key, model_version: String(f.get('model_version') || '').trim() || null,
+          note: String(f.get('note') || '').trim() || null }) });
+        msg.className = 'ok'; msg.textContent = `Review requested by ${r.submitted_by}.`;
+        setTimeout(() => route(), 900);
+      } catch (err) {
+        msg.className = 'error'; msg.textContent = err.message; btn.disabled = false;
+      }
+    });
+  }
+
   // ---------- recording a decision ----------
   function decisionForm(i, details, policy, pack) {
     const tier = (details && details.risk_tier) || '';
@@ -869,7 +906,7 @@
     app.innerHTML = `
       <div class="hero"><h1>Sign-<span class="accent">off</span></h1>
         <p>Where each model version stands with its model reviewer and model approver.</p></div>
-      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded as you; your Unity Catalog grants on <code>signoff_decisions</code> decide whether you can write.</div>
+      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded with you as the decider. The app checks independence and approval authority as you, then writes the row with its own service principal, the only identity that can change <code>signoff_decisions</code>.</div>
       ${d.available ? '' : '<div class="note warn">The <code>signoff_status</code> view is missing. Re-run the setup job.</div>'}
       <div class="toolbar">${chips}</div>
       ${table([

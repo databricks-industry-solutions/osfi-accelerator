@@ -8,8 +8,8 @@ OSFI Guideline E-23 (effective May 1, 2027) expects federally regulated financia
 keep a complete model inventory, govern every model in proportion to its risk across its whole
 lifecycle, and show the evidence. On Databricks that evidence already exists, in Unity Catalog,
 MLflow, Model Serving and Lakehouse Monitoring. This accelerator **reads** it into one governed
-registry, checks it against E-23 with versioned rules, records review and approval as the people
-who make them, measures the published risk appetite against the approved inventory, and shows it
+registry, checks it against E-23 with versioned rules, records review and approval attributed to
+the people who make them, measures the published risk appetite against the approved inventory, and shows it
 all in an app and a Genie space. The harvest never changes the models it governs. The app writes
 only its own records (decisions, conditions, remediation plans, exemptions, board-pack approvals
 and control attestations), and the explicit actions in `osfi_mrm.actions` register external
@@ -46,7 +46,7 @@ models or set governance tags only when you call them.
 | Frameworks | 26 universal controls; every rule names the controls it evidences, so any regulation or internal policy, mapped requirement by requirement to those controls, reads the same evidence. 20 maps ship (E-23 hand-built, 19 agent-drafted for review); reviewers attest documentary controls once per model for every framework. See [docs/frameworks.md](docs/frameworks.md) |
 | Sign-off | Reviewers and approvers decide as themselves, with independence, residual risk and the tier policy enforced. See [docs/signoff.md](docs/signoff.md) |
 | Risk appetite | Published limits measured on every refresh; each alerts by email or blocks approvals until remediated. A synthetic sample statement ships. See [docs/risk-appetite.md](docs/risk-appetite.md) |
-| MRM app | Overview, printable evidence pack per model, Frameworks, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
+| MRM app | Overview, printable evidence pack per model, Frameworks, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all read on behalf of the signed-in user; sign-off writes by the app's service principal |
 | Genie space | Instructions, example SQL and benchmarks over the registry and the `mrm_metrics` metric view |
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
@@ -59,7 +59,7 @@ models or set governance tags only when you call them.
 | Task | Call | E-23 |
 |---|---|---|
 | Approve, condition or reject | **Record a decision** on the Model page, or `POST /api/signoff/decisions` | 3.4 |
-| Check approval (deployment gate, Genie, MCP) | UC function `is_approved(model_key, version)` | 3.4, 3.5 |
+| Check approval (deployment gate, Genie, MCP) | UC function `is_approved(model_key, version)`: the latest approver decision approves and its evidence hash matches the current pack, with no review trigger; anything else fails closed | 3.4, 3.5 |
 | Exempt a negligible-risk model | **Approve exemption** on the Overview, or `POST /api/signoff/exemptions` | 2.2 |
 | Record an appetite remediation plan | **Record remediation** on Risk appetite, or `POST /api/appetite/remediations` | 2.2 |
 | Inventory a vendor or off-platform model | `osfi_mrm.actions.register_external_model(name, description, origin="vendor")` | 2.1 |
@@ -109,11 +109,14 @@ The setup job creates the registry and samples schemas and marks them as acceler
 refuses to run if either schema already exists without that marker; choose other names with
 `--var registry_schema=<name>` / `--var samples_schema=<name>`.
 
-**Access to the app.** Every read and write runs on behalf of the signed-in user (scopes `sql`,
-`dashboards.genie`, `serving.serving-endpoints` and `files.files`; see `resources/app.yml`), so
-each viewer needs `CAN_USE` on the app and the warehouse, `SELECT` on the registry tables, and
-`CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Unity Catalog grants decide what each
-person sees and who can record decisions; setup grants nothing to users or groups. Per-role
+**Access to the app.** Every read and every check runs on behalf of the signed-in user (scopes
+`sql`, `dashboards.genie`, `serving.serving-endpoints` and `files.files`; see `resources/app.yml`),
+so each viewer needs `CAN_USE` on the app and the warehouse, `SELECT` on the registry tables, and
+`CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Sign-off decisions and control attestations are
+written by the app's service principal, the only identity setup grants `MODIFY` on
+`signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations`, and attributed to the signed-in user from the app proxy (sign-off data
+contract 0.3, [docs/signoff.md](docs/signoff.md#who-can-write-the-decision-tables)). People hold
+`SELECT` only; setup grants nothing to users or groups. Per-role
 grants: [docs/L300-security-and-data-flows.md](docs/L300-security-and-data-flows.md#grants-per-role).
 
 

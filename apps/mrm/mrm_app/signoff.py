@@ -1,10 +1,14 @@
-"""Record a sign-off decision (E-23 Principle 3.4): the app's one registry write.
+"""Record a sign-off decision (E-23 Principle 3.4): the app's registry writes.
 
-The write follows the contract in ``docs/signoff.md``:
+The write follows the contract in ``docs/signoff.md`` (sign-off data contract 0.3):
 
-- **On behalf of the signed-in user.** The statement runs with the user's token, so Unity Catalog
-  grants decide who may write (grant ``MODIFY`` on ``signoff_decisions`` to the review and approval
-  groups only), and ``decided_by`` is ``current_user()`` as the warehouse sees it, not a header.
+- **Checked as the caller, written by the app (rule 6: one point of modification).** Every read,
+  authorization and independence check runs with the caller's own token (``reader``). Only after
+  they pass does the insert run with the app's service principal (``writer``), the one identity
+  holding ``MODIFY`` on ``signoff_decisions`` and ``signoff_conditions``. ``decided_by`` (and
+  ``met_by``) is the caller from the app proxy's ``X-Forwarded-Email`` header, accepted only when
+  it matches ``current_user()`` on the caller's token (:func:`verify_caller`), and recorded with
+  ``identity_source = 'app_proxy_header'``. The request body cannot set it.
 - **Separation of duties.** Review is independent from development (E-23 3.4): a reviewer or
   approver may not be the model owner or the model developer, and the approver of a version may
   not be the person who reviewed it. An approval (``approve`` or ``condition``) needs a reviewer
@@ -14,10 +18,10 @@ The write follows the contract in ``docs/signoff.md``:
   mitigants (``conditions``) or a stakeholder justification.
 - **Append only.** Decisions are inserted, never updated or deleted. Correct one by adding another.
 - **Evidence captured.** The open findings and the rule-pack version are stored with the decision.
-- **Sign-off data contract v0.1.** ``evidence_hash`` is the version's current hash in
-  ``evidence_packs``, read at decision time (a decision made on a pack that has since changed is
-  refused); an approver's conditions are also written to ``signoff_conditions`` with an owner and
-  a due date; ``identity_source`` is ``current_user`` and ``source_system`` is ``mrm_app``.
+- **Bound to evidence.** ``evidence_hash`` is the version's current hash in ``evidence_packs``,
+  read at decision time (a decision made on a pack that has since changed is refused); an
+  approver's conditions are also written to ``signoff_conditions`` with an owner and a due date;
+  ``source_system`` is ``mrm_app``.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import datetime as dt
 import json
 import re
 import uuid
+from dataclasses import dataclass
 
 from mrm_app import queries
 
@@ -147,6 +152,37 @@ def _me(reader) -> str:
     return me
 
 
+PROXY_HEADER_SOURCE = "app_proxy_header"
+
+
+@dataclass(frozen=True)
+class Caller:
+    """Who is deciding: ``name`` is written as ``decided_by`` / ``met_by``, ``source`` as
+    ``identity_source``."""
+
+    name: str
+    source: str
+
+
+def verify_caller(reader, proxy: str | None, ambient: bool = False) -> Caller:
+    """The caller of a write, from the proxy header, checked against the caller's own token.
+
+    *proxy* is the identity the Databricks Apps proxy supplies (``X-Forwarded-Email``). It must be
+    present (401) and equal ``current_user()`` on the caller's token, case-insensitively (403).
+    *ambient* is local development without a proxy or forwarded token: reads and writes then use
+    the same ambient credentials, so ``current_user()`` is the writer and is recorded as such.
+    """
+    if not proxy:
+        if ambient:
+            return Caller(_me(reader), "current_user")
+        raise SignoffError("No proxy identity (X-Forwarded-Email). Open the app through "
+                           "Databricks Apps.", 401)
+    me = _me(reader)
+    if not _same(proxy, me):
+        raise SignoffError("The proxy identity does not match the signed-in user.", 403)
+    return Caller(proxy.strip(), PROXY_HEADER_SOURCE)
+
+
 def _require_member(reader, group: str | None, message: str) -> None:
     """Approval authority, checked natively as the user (is_account_group_member)."""
     if group:
@@ -155,11 +191,11 @@ def _require_member(reader, group: str | None, message: str) -> None:
             raise SignoffError(message, 403)
 
 
-def record_exemption(reader, body: dict) -> dict:
+def record_exemption(reader, writer, caller: Caller, body: dict) -> dict:
     """Approve a negligible-risk exemption (E-23 2.2) for a model listed in ``coverage_gaps``.
 
-    An approver decision with ``decision = 'exempt'``, recorded as the signed-in user, append
-    only; the model owner cannot exempt their own model. The tier policy for ``negligible`` (if
+    An approver decision with ``decision = 'exempt'``, checked as the caller and written by the
+    app, append only; the model owner cannot exempt their own model. The tier policy for ``negligible`` (if
     the pack has one) sets the approver group. Pair it with the native ``mrm_exclude`` tag.
     """
     if not isinstance(body, dict):
@@ -172,7 +208,7 @@ def record_exemption(reader, body: dict) -> dict:
     if not rows:
         raise SignoffError("Only a model in the 'Not in the inventory' list can be exempted.", 404)
     item = rows[0]
-    me = _me(reader)
+    me = caller.name
     if _same(me, item.get("owner")):
         raise SignoffError("Separation of duties: the model owner cannot exempt their own model.",
                            403)
@@ -180,15 +216,18 @@ def record_exemption(reader, body: dict) -> dict:
     group = (tier_policy_for(policies, "negligible") or {}).get("approver_group")
     _require_member(reader, group, f"Approval authority: exemptions need an approver in '{group}'.")
     decision_id = str(uuid.uuid4())
-    reader.run(queries.INSERT_EXEMPTION, decision_id=decision_id, model_name=name,
-               rationale=rationale, reason=json.dumps({"coverage_reason": item.get("reason")}))
+    writer.run(queries.INSERT_EXEMPTION, decision_id=decision_id, model_name=name,
+               rationale=rationale, reason=json.dumps({"coverage_reason": item.get("reason")}),
+               decided_by=me, identity_source=caller.source)
     return {"decision_id": decision_id, "model_name": name, "decided_by": me,
             "decision": "exempt"}
 
 
-def record_remediation(reader, body: dict, today: dt.date | None = None) -> dict:
+def record_remediation(reader, writer, caller: Caller, body: dict,
+                       today: dt.date | None = None) -> dict:
     """Record a remediation plan for an exceeded appetite limit (E-23 2.2): a committee decision
-    'remediate' with the plan and a due date, as the signed-in user, append-only. A limit set to
+    'remediate' with the plan and a due date, checked as the caller and written by the app,
+    append-only. A limit set to
     block stops blocking once a plan is recorded after the breach started."""
     if not isinstance(body, dict):
         raise SignoffError("the request body must be a JSON object")
@@ -202,12 +241,12 @@ def record_remediation(reader, body: dict, today: dt.date | None = None) -> dict
         raise SignoffError("Unknown appetite limit. Run the refresh job.", 404)
     if rows[0].get("status") != "breach":
         raise SignoffError("This limit is within appetite: there is nothing to remediate.", 409)
-    me = _me(reader)
+    me = caller.name
     group = rows[0].get("committee_group")
     _require_member(reader, group, f"Only members of '{group}' can record a remediation plan.")
     decision_id = str(uuid.uuid4())
-    reader.run(queries.INSERT_REMEDIATION, decision_id=decision_id, limit_id=limit_id, plan=plan,
-               due_date=due.isoformat())
+    writer.run(queries.INSERT_REMEDIATION, decision_id=decision_id, limit_id=limit_id, plan=plan,
+               due_date=due.isoformat(), decided_by=me, identity_source=caller.source)
     return {"decision_id": decision_id, "limit_id": limit_id, "decided_by": me,
             "due_date": due.isoformat()}
 
@@ -215,9 +254,10 @@ def record_remediation(reader, body: dict, today: dt.date | None = None) -> dict
 PERIOD = re.compile(r"[0-9A-Za-z][0-9A-Za-z _.-]{1,31}")
 
 
-def record_board_report(reader, body: dict) -> dict:
+def record_board_report(reader, writer, caller: Caller, body: dict) -> dict:
     """Record the committee's approval of a board pack (E-23 1.1, 1.2): one decision with the
-    period, a link to the approved pack and its summary, as the signed-in user, append-only.
+    period, a link to the approved pack and its summary, checked as the caller and written by
+    the app, append-only.
     The appetite statement's committee_group, when set, decides who may approve."""
     if not isinstance(body, dict):
         raise SignoffError("the request body must be a JSON object")
@@ -228,13 +268,13 @@ def record_board_report(reader, body: dict) -> dict:
     if not URI.fullmatch(uri):
         raise SignoffError("uri must be a /Volumes/ path or an https:// link to the approved pack")
     summary = _text(body, "summary", required=True)
-    me = _me(reader)
+    me = caller.name
     rows, _ = reader.optional(queries.COMMITTEE_GROUP)
     group = (rows[0] if rows else {}).get("committee_group")
     _require_member(reader, group, f"Only members of '{group}' can approve the board pack.")
     decision_id = str(uuid.uuid4())
-    reader.run(queries.INSERT_BOARD_REPORT, decision_id=decision_id, period=period, uri=uri,
-               summary=summary)
+    writer.run(queries.INSERT_BOARD_REPORT, decision_id=decision_id, period=period, uri=uri,
+               summary=summary, decided_by=me, identity_source=caller.source)
     return {"decision_id": decision_id, "period": period, "decided_by": me}
 
 
@@ -296,7 +336,8 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
         "next_review_date": _review_date(body, today),
         "residual_risk": _text(body, "residual_risk", limit=16),
         "justification": _text(body, "justification"),
-        "submitted_by": _text(body, "submitted_by", limit=256),
+        # submitted_by is never taken from the body: record() resolves it from the latest
+        # review request for the version (signoff_submissions).
         "evidence_hash": _text(body, "evidence_hash", limit=64),
     }
     d["conditions"] = [c["description"] for c in d["condition_rows"]]
@@ -314,7 +355,7 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
     if d["evidence_pack_uri"] and not URI.fullmatch(d["evidence_pack_uri"]):
         raise SignoffError("evidence_pack_uri must be a /Volumes/ path or an https:// URL")
     if role == "approver" and decision == "condition":
-        # Contract v0.1 "complete conditions": every condition has an accountable owner and a due
+        # Contract rule 3 "complete conditions": every condition has an accountable owner and a due
         # date. E-23 also allows a justification alone (approved with known limitations).
         for c in d["condition_rows"]:
             if not (c["owner"] and c["due_date"]):
@@ -331,8 +372,9 @@ def validate(body: dict, today: dt.date | None = None) -> dict:
     return d
 
 
-def record(reader, body: dict, today: dt.date | None = None) -> dict:
-    """Validate, check separation of duties against the registry, then insert one decision."""
+def record(reader, writer, caller: Caller, body: dict, today: dt.date | None = None) -> dict:
+    """Validate, check separation of duties against the registry as the caller (*reader*), then
+    insert one decision with the app's credentials (*writer*), attributed to *caller*."""
     d = validate(body, today)
     inv = reader.run(queries.MODEL_INVENTORY, model_key=d["model_key"])
     if not inv:
@@ -342,7 +384,7 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         raise SignoffError(
             "The model's harvested version has changed. Reload the page and decide on the "
             "current version.", 409)
-    me = _me(reader)
+    me = caller.name
     details = details_of(inv)
     if _same(me, inv.get("owner")):
         raise SignoffError("Separation of duties: the model owner cannot review or approve "
@@ -350,6 +392,10 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
     if _same(me, details.get("developer")):
         raise SignoffError("Independence: the model developer cannot review or approve the "
                            "model (E-23 3.4).", 403)
+    # Process step 1 (Submit): a decision answers a recorded review request for this exact
+    # version, and its submitted_by is that request's verified requester.
+    submission = _latest_submission(reader, d["model_key"], d["model_version"])
+    d["submitted_by"] = submission.get("submitted_by")
     if _same(me, d["submitted_by"]):
         raise SignoffError("Separation of duties: the person who submitted the version for "
                            "review cannot decide on it.", 403)
@@ -385,7 +431,7 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
             _check_security(reader, d, details, history)
     if d["role"] == "approver" and not d["risk_rating"]:
         d["risk_rating"] = details.get("risk_tier")
-    # Bound to evidence (contract v0.1): the current pack hash, read now, not cached.
+    # Bound to evidence (contract rule 4): the current pack hash, read now, not cached.
     pack_rows, _ = reader.optional(queries.EVIDENCE_PACK, model_key=d["model_key"],
                                    model_version=d["model_version"])
     pack = pack_rows[0] if pack_rows else {}
@@ -395,9 +441,22 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
     findings = reader.run(queries.MODEL_FINDINGS, model_key=d["model_key"])
     packs, _ = reader.optional(queries.RULE_PACK_VERSIONS)
     decision_id = str(uuid.uuid4())
-    reader.run(
+    # Write order (contract rule 3, no multi-statement transaction needed): the condition rows
+    # first, the decision row last. A condition row whose decision_id has no decision is inert
+    # (every reader joins conditions to their decision), so a failure at any point leaves either
+    # nothing visible or the complete decision; never a 'condition' approval without its rows.
+    conditions = []
+    if d["role"] == "approver" and d["decision"] == "condition" and d["condition_rows"]:
+        conditions = [{"condition_id": str(uuid.uuid4()), "decision_id": decision_id,
+                       "description": c["description"], "owner": c["owner"],
+                       "due_date": c["due_date"].isoformat(), "met_at": None, "met_by": None,
+                       "met_note": None} for c in d["condition_rows"]]
+        writer.run(queries.INSERT_CONDITIONS, rows=json.dumps(conditions))
+    writer.run(
         queries.INSERT_SIGNOFF,
         decision_id=decision_id,
+        decided_by=me,
+        identity_source=caller.source,
         model_key=d["model_key"],
         model_version=d["model_version"],
         role=d["role"],
@@ -420,21 +479,60 @@ def record(reader, body: dict, today: dt.date | None = None) -> dict:
         evidence_format=pack.get("evidence_format"),
         submitted_by=d["submitted_by"],
     )
-    conditions = []
-    if d["role"] == "approver" and d["decision"] == "condition" and d["condition_rows"]:
-        conditions = [{"condition_id": str(uuid.uuid4()), "decision_id": decision_id,
-                       "description": c["description"], "owner": c["owner"],
-                       "due_date": c["due_date"].isoformat(), "met_at": None, "met_by": None,
-                       "met_note": None} for c in d["condition_rows"]]
-        reader.run(queries.INSERT_CONDITIONS, rows=json.dumps(conditions))
     return {"decision_id": decision_id, "decided_by": me, "role": d["role"],
+            "submitted_by": d["submitted_by"], "submission_id": submission.get("submission_id"),
             "decision": d["decision"], "model_version": d["model_version"],
             "evidence_hash": pack.get("evidence_hash"),
             "condition_ids": [c["condition_id"] for c in conditions]}
 
 
-def mark_condition_met(reader, body: dict) -> dict:
-    """Mark one condition met, once, with a note (contract v0.1 "Track"), as the signed-in user.
+def _latest_submission(reader, model_key: str, model_version: str | None) -> dict:
+    """The latest review request for this exact version, or a 409 if there is none."""
+    rows, available = reader.optional(queries.LATEST_SUBMISSION, model_key=model_key,
+                                      model_version=model_version)
+    if not available:
+        raise SignoffError("The review-request table is not set up yet. Run the setup job.", 404)
+    if not rows or not rows[0].get("submitted_by"):
+        raise SignoffError("No review request for this version. The model owner or developer "
+                           "records one first (Request review on the Model page).", 409)
+    return rows[0]
+
+
+def record_submission(reader, writer, caller: Caller, body: dict) -> dict:
+    """Process step 1 (Submit): the model owner or developer requests review of the harvested
+    version. Checked as the caller, written by the app; append only. A later request for the
+    same version supersedes the earlier one for new decisions."""
+    if not isinstance(body, dict):
+        raise SignoffError("the request body must be a JSON object")
+    model_key = _text(body, "model_key", required=True, limit=512)
+    model_version = _text(body, "model_version", limit=64)
+    note = _text(body, "note")
+    inv = reader.run(queries.MODEL_INVENTORY, model_key=model_key)
+    if not inv:
+        raise SignoffError("Model not found in the registry", 404)
+    inv = inv[0]
+    if (inv.get("model_version") or None) != model_version:
+        raise SignoffError("The model's harvested version has changed. Reload the page and "
+                           "request review of the current version.", 409)
+    details = details_of(inv)
+    if details.get("status") == "decommissioned":
+        raise SignoffError("The model is decommissioned (mrm_status). Reactivate it before "
+                           "requesting review.", 409)
+    me = caller.name
+    if not (_same(me, inv.get("owner")) or _same(me, details.get("developer"))):
+        raise SignoffError("Only the model owner or developer can request review of this "
+                           "version.", 403)
+    submission_id = str(uuid.uuid4())
+    writer.run(queries.INSERT_SUBMISSION, submission_id=submission_id, model_key=model_key,
+               model_version=model_version, submitted_by=me, note=note,
+               identity_source=caller.source)
+    return {"submission_id": submission_id, "model_key": model_key,
+            "model_version": model_version, "submitted_by": me}
+
+
+def mark_condition_met(reader, writer, caller: Caller, body: dict) -> dict:
+    """Mark one condition met, once, with a note (contract section 5 "Track"): checked as the
+    caller, written by the app with ``met_by`` = the caller.
 
     Independent verification: the condition's owner, the model owner and the model developer
     cannot mark it met."""
@@ -450,11 +548,30 @@ def mark_condition_met(reader, body: dict) -> dict:
     c = rows[0]
     if c.get("met_at"):
         raise SignoffError("This condition is already marked met.", 409)
-    me = _me(reader)
+    me = caller.name
     for who, label in ((c.get("owner"), "condition owner"), (c.get("model_owner"), "model owner"),
                        (c.get("developer"), "model developer")):
         if _same(me, who):
             raise SignoffError(f"Independence: the {label} cannot mark the condition met; "
                                "another person verifies it.", 403)
-    reader.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note)
+    op_id = str(uuid.uuid4())
+    result = writer.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note,
+                        met_by=me, met_op_id=op_id)
+    if not _updated_one(result, reader, condition_id, op_id):
+        # Another request marked it met between the check above and this UPDATE (the
+        # met_at IS NULL guard matched no row).
+        raise SignoffError("This condition is already marked met.", 409)
     return {"condition_id": condition_id, "met_by": me, "model_key": c.get("model_key")}
+
+
+def _updated_one(result: list[dict], reader, condition_id: str, op_id: str) -> bool:
+    """Whether this request's guarded UPDATE changed the row. The warehouse reports
+    ``num_affected_rows`` for DML; if it does not, re-read the row and check that the stamped
+    ``met_op_id`` is this request's, so two overlapping requests (even from the same caller)
+    cannot both succeed."""
+    count = (result[0] if result else {}).get("num_affected_rows")
+    if count is not None:
+        return int(count) > 0
+    rows, _ = reader.optional(queries.CONDITION_ITEM, condition_id=condition_id)
+    row = rows[0] if rows else {}
+    return bool(row.get("met_at")) and row.get("met_op_id") == op_id

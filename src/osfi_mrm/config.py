@@ -14,7 +14,9 @@ _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 DEFAULT_REGISTRY_SCHEMA = "mrm_registry"
 DEFAULT_SAMPLES_SCHEMA = "mrm_samples"
 DEFAULT_LLM_ENDPOINT = "databricks-claude-sonnet-4-6"
-WIDGETS = ("catalog", "registry_schema", "samples_schema", "discovery_scopes", "llm_endpoint")
+EVIDENCE_PACKS_TABLE = "evidence_packs"
+WIDGETS = ("catalog", "registry_schema", "samples_schema", "discovery_scopes", "llm_endpoint",
+           "evidence_packs")
 
 
 def identifier(value: str, what: str) -> str:
@@ -36,6 +38,14 @@ class Scope:
 
     def __str__(self) -> str:
         return self.catalog if self.schema is None else f"{self.catalog}.{self.schema}"
+
+
+def qualified_name(value: str, what: str) -> str:
+    """Return *value* if it is ``catalog.schema.object`` of plain identifiers, else raise."""
+    parts = (value or "").split(".")
+    if len(parts) != 3:
+        raise ValueError(f"invalid {what} (expected catalog.schema.name): {value!r}")
+    return ".".join(identifier(p, what) for p in parts)
 
 
 def parse_scopes(raw: str) -> list[Scope]:
@@ -75,10 +85,24 @@ class Settings:
     samples_schema: str
     discovery_scopes: tuple[Scope, ...]
     llm_endpoint: str
+    # The evidence_packs source (sign-off data contract 0.3, section 3.3): a full three-part name
+    # published by the system that builds packs. None means <registry>.evidence_packs.
+    evidence_packs_source: str | None = None
 
     @property
     def registry(self) -> str:
         return f"{self.catalog}.{self.registry_schema}"
+
+    @property
+    def evidence_packs(self) -> str:
+        """The evidence_packs object every reader uses (read only to the accelerator)."""
+        return self.evidence_packs_source or f"{self.registry}.{EVIDENCE_PACKS_TABLE}"
+
+    @property
+    def evidence_packs_in_registry(self) -> bool:
+        """True when the source is ``<registry>.evidence_packs``, where setup may create a
+        placeholder; any other name is external and never created, altered or dropped."""
+        return self.evidence_packs == f"{self.registry}.{EVIDENCE_PACKS_TABLE}"
 
     @property
     def samples(self) -> str:
@@ -102,10 +126,13 @@ class Settings:
         scopes = parse_scopes(
             _widget(dbutils, "discovery_scopes") or f"{catalog}.{samples_schema}"
         )
+        evidence_packs = _widget(dbutils, "evidence_packs")
         return cls(
             catalog=catalog,
             registry_schema=registry_schema,
             samples_schema=samples_schema,
             discovery_scopes=tuple(scopes),
             llm_endpoint=_widget(dbutils, "llm_endpoint") or DEFAULT_LLM_ENDPOINT,
+            evidence_packs_source=(qualified_name(evidence_packs, "evidence_packs")
+                                   if evidence_packs else None),
         )

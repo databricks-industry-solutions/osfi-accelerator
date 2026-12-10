@@ -1,8 +1,9 @@
 """Frameworks: per-framework readiness, and attesting a documentary control for a model.
 
 Evidence is held per model and universal control (``control_status``), so one attestation answers
-every framework whose requirements map to that control. An attestation is append-only, written as
-the signed-in user; the latest unexpired one per model and control counts.
+every framework whose requirements map to that control. An attestation is append-only; the latest
+unexpired one per model and control counts. Like a sign-off decision, it is checked as the
+signed-in user and written by the app's service principal, attributed to the verified caller.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import re
 import uuid
 
 from mrm_app import queries
-from mrm_app.signoff import URI, SignoffError, _me, _same, _text
+from mrm_app.signoff import URI, Caller, SignoffError, _same, _text
 
 STATUSES = ("met", "not_met", "not_applicable")
 ALL_MODELS = "*"
@@ -47,8 +48,10 @@ def model_controls(reader, model_key: str) -> dict:
     return {"available": available, "controls": rows}
 
 
-def record_attestation(reader, body: dict, today: dt.date | None = None) -> dict:
-    """Append one attestation for (model, control), as the signed-in user.
+def record_attestation(reader, writer, caller: Caller, body: dict,
+                       today: dt.date | None = None) -> dict:
+    """Append one attestation for (model, control): checked as the caller (*reader*), written
+    with the app's credentials (*writer*), ``attested_by`` = the verified caller.
 
     ``met`` needs an evidence link (a UC volume path or an https URL), because an auditor will
     ask for it. Independence: the model owner and developer cannot attest their own model.
@@ -89,7 +92,7 @@ def record_attestation(reader, body: dict, today: dt.date | None = None) -> dict
         raise SignoffError("Unknown model", 404)
     if not int(target.get("control_known") or 0):
         raise SignoffError("Unknown control", 404)
-    me = _me(reader)
+    me = caller.name
     for who, label in ((target.get("model_owner"), "model owner"),
                        (target.get("developer"), "model developer")):
         if _same(me, who):
@@ -98,8 +101,9 @@ def record_attestation(reader, body: dict, today: dt.date | None = None) -> dict
     version = (target.get("model_version") if body.get("this_version_only")
                and model_key != ALL_MODELS else None)
     attestation_id = str(uuid.uuid4())
-    reader.run(queries.INSERT_ATTESTATION, attestation_id=attestation_id, model_key=model_key,
+    writer.run(queries.INSERT_ATTESTATION, attestation_id=attestation_id, model_key=model_key,
                model_version=version or "", control_id=control_id, status=status,
-               evidence_uri=evidence_uri, note=note, valid_until=valid_until)
+               evidence_uri=evidence_uri, note=note, valid_until=valid_until,
+               attested_by=me, identity_source=caller.source)
     return {"attestation_id": attestation_id, "model_key": model_key, "control_id": control_id,
             "status": status, "attested_by": me, "model_version": version}

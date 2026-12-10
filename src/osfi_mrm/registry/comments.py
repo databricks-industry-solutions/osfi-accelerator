@@ -47,7 +47,9 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         (f"COMMENT ON TABLE {r}.control_attestations IS 'Attestations of documentary controls per"
         " model (optionally per version): status met, not_met or not_applicable, with an evidence"
         " link and who attested. Append only; the latest unexpired row per model and control"
-        " counts, for every framework.'"),
+        " counts, for every framework. The MRM app writes it with its service principal;"
+        " attested_by is the caller from the app proxy header (identity_source"
+        " app_proxy_header).'"),
         (f"COMMENT ON TABLE {r}.control_status IS 'Per model and universal control: state gap,"
         " evidenced or pending (documentary, not yet attested), with the rules that check it,"
         " the rules that failed, and the attestation behind it.'"),
@@ -60,17 +62,20 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " a regulation section, with validation errors and dry-run hits; a person accepts or"
         " rejects each one before it enters a rule pack.'"),
         (f"COMMENT ON TABLE {r}.signoff_decisions IS 'Model sign-off decisions (E-23 3.4), sign-off"
-        " data contract v0.1: one row per decision; role reviewer, approver, security or"
+        " data contract 0.3: one row per decision; role reviewer, approver, security or"
         " committee; decision approve, condition or reject (plus exempt and remediate)."
         " evidence_hash binds a decision to the evidence pack it covered; source_system names the"
-        " writer. Written as the signed-in user; append only.'"),
+        " writer. Append only. The MRM app writes it with its service principal; decided_by is"
+        " the caller from the app proxy header (identity_source app_proxy_header).'"),
+        (f"COMMENT ON TABLE {r}.signoff_submissions IS 'Review requests (sign-off data contract"
+        " 0.3, process step 1 Submit): one row per request by the model owner or developer for a"
+        " registered version. Written by the MRM app with its service principal; submitted_by is"
+        " the caller from the app proxy header (identity_source app_proxy_header). Append only."
+        " A decision takes submitted_by from the latest row for its exact version.'"),
         (f"COMMENT ON TABLE {r}.signoff_conditions IS 'Conditions of an approver condition"
-        " decision (sign-off data contract v0.1): one row per condition with an accountable owner"
+        " decision (sign-off data contract 0.3): one row per condition with an accountable owner"
         " and a due date; marked met once (met_at, met_by, met_note). Overdue when unmet after"
         " due_date.'"),
-        (f"COMMENT ON TABLE {r}.evidence_packs IS 'Current evidence pack per model version (sign-off"
-        " data contract v0.1): evidence_hash is sha256 of the canonical pack. A changed hash after"
-        " an approval makes it stale in signoff_status.'"),
         (f"COMMENT ON TABLE {r}.retired_models IS 'Decommission record (E-23 3.6): the last"
         " inventory row, version history and declared dependencies of each model that left"
         " scope, archived before it was purged. Append only; never purged.'"),
@@ -84,8 +89,9 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         (f"COMMENT ON TABLE {r}.prevalidation_latest IS 'Findings of the latest successful"
         " pre-validation run per model, version and guideline.'"),
         (f"COMMENT ON TABLE {r}.signoff_status IS 'Sign-off state per model and version:"
-        " pending, approved, conditional, rejected, stale or review_due, from the latest approver"
-        " decision.'"),
+        " pending, approved, conditional, rejected, stale, review_due or decommissioned, from the"
+        " latest approver row (sign-off data contract 0.3). Any decision other than approve or"
+        " condition, including exempt, remediate, an unknown value or NULL, is rejected.'"),
         (f"ALTER TABLE {r}.gap_findings ALTER COLUMN severity COMMENT 'Gap severity: info"
         " (advisory) < warn (attention needed) < high (must remediate).'"),
     ]

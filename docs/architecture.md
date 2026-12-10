@@ -6,7 +6,7 @@ schema and checks it with deterministic rule packs (OSFI E-23 first; see
 [rule-packs.md](rule-packs.md)). The harvest and the app never write to the source models,
 experiments, endpoints or monitors. The writes are the registry's own tables (including the app's
 decisions, conditions, remediation plans, exemptions, board-pack approvals and control
-attestations, as the signed-in user) and, only when someone calls them, the explicit actions in
+attestations, written by the app's service principal after checks run as the signed-in user) and, only when someone calls them, the explicit actions in
 `osfi_mrm.actions`: `register_external_model()` creates a metadata-only registered model, and
 `decommission_model()` / `reactivate_model()` set governance tags. See
 [L300-security-and-data-flows.md](L300-security-and-data-flows.md#app-write-paths).
@@ -27,8 +27,9 @@ attestations, as the signed-in user) and, only when someone calls them, the expl
 | `mrm_propose_rules` | OSFI MRM - propose rules (optional) | Reads a parsed guideline section by section and writes rule candidates to `rule_candidates` |
 | `mrm_teardown` | OSFI MRM - teardown | Removes runtime-created resources (see below) |
 
-The app (`apps/mrm`, Flask) is deployed as `mrm-registry-<target>`. Every read runs on behalf of
-the signed-in user.
+The app (`apps/mrm`, Flask) is deployed as `mrm-registry-<target>`. Every read and check runs on
+behalf of the signed-in user. Sign-off writes run with the app's service principal, the only
+identity with `MODIFY` on the decision tables ([signoff.md](signoff.md#who-can-write-the-decision-tables)).
 
 ## Data flow
 
@@ -95,7 +96,8 @@ by `model_key`.
 | `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
 | `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
 | `rule_candidates` | propose rules | proposal | Agent-proposed rules awaiting review |
-| `signoff_decisions` | app (sign-off form, as the user) | decision | Reviewer / approver decisions, append only (audit; never purged) |
+| `signoff_submissions` | app (**Request review**, written by the app's service principal) | review request | Who requested review of which version; a decision's `submitted_by` comes from the latest one (append only; never purged) |
+| `signoff_decisions` | app (checked as the user, written by the app's service principal) | decision | Reviewer / approver decisions, append only (audit; never purged) |
 | `retired_models` | refresh / scope removal | retired model | Last inventory row, versions and lineage of each model that left scope (E-23 3.6; never purged) |
 | `guideline_catalog` | load guidelines | guideline | The catalog from `guidelines/MANIFEST.md`: title, regulator, jurisdiction, dates, status, supersedes, source, loaded |
 | `guideline_elements`, `guideline_sections` | load guidelines | element, section | The parsed corpus: text, page, bounding box and rendered page image per element (keyed by `guideline`) |
@@ -193,21 +195,27 @@ Rules proposed by the optional propose job, one row per proposal: `candidate_id`
 ### `signoff_decisions`
 
 One row per sign-off decision by a model owner, reviewer or approver (`approve` / `condition` /
-`reject`). The app writes it (append only, as the signed-in user, separation of duties enforced),
-never the harvester, and pruning never purges it. Columns are listed in [signoff.md](signoff.md).
+`reject`). The app writes it with its service principal (append only, separation of duties checked
+as the signed-in user, `decided_by` from the verified proxy identity, `identity_source =
+'app_proxy_header'`), never the harvester, and pruning never purges it. Another system such as
+the review app may write it with its own service principal. Columns are listed in [signoff.md](signoff.md).
 
 ### `signoff_status` (view)
 
 Per inventory model and version: `signoff_state` (`pending`, `approved`, `conditional`,
-`rejected`, `stale`, `review_due`, `decommissioned`), taken from the latest approver decision, plus
-the latest reviewer decision, `review_trigger`, the decision's and the current `evidence_hash`, and
+`rejected`, `stale`, `review_due`, `decommissioned`), taken from the latest approver row by
+`decided_at` then `decision_id`, whatever its value or writer: any decision other than `approve`
+or `condition` is `rejected` (fail closed). Plus the latest reviewer decision, `review_trigger`, the decision's and the current `evidence_hash`, and
 `open_conditions_overdue`.
 
 ### `signoff_conditions` and `evidence_packs`
 
-Sign-off data contract v0.1 ([signoff.md](signoff.md#data-contract)): one row per condition of an
-approver's `condition` decision (owner, due date, met once), and the current evidence pack hash per
-model version, published by whichever system builds packs.
+Sign-off data contract 0.3 ([signoff.md](signoff.md#data-contract)): one row per condition of an
+approver's `condition` decision (owner, due date, met once). `evidence_packs` holds the current
+evidence pack hash per model version, published by whichever system builds packs and read only by
+the accelerator, from the source named by the `evidence_packs` variable (default
+`<registry>.evidence_packs`, where setup creates an empty placeholder if nothing exists). Readers
+take one row per version, the latest `built_at`.
 
 ### `guideline_elements` and `guideline_sections`
 

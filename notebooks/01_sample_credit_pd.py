@@ -300,6 +300,10 @@ create_monitor_tolerantly(
 # MAGIC *E-23 Principle 3.4 (independent review and model approval). Later stage; not completed by
 # MAGIC the developer.*
 # MAGIC
+# MAGIC The model owner (or developer) first requests review of the version with **Request review**
+# MAGIC on the app's Model page; that request, in `signoff_submissions`, names the submitter, who
+# MAGIC cannot decide on the version. No decision can be recorded without it.
+# MAGIC
 # MAGIC The model reviewer assesses conceptual soundness and performance independently, and reports
 # MAGIC findings with a recommendation. The model approver then records **approve**, **condition**
 # MAGIC (approve with conditions or compensating mitigants) or **reject**. Both decisions go in the

@@ -110,50 +110,101 @@ def scorecard_view_ddl(catalog: str, registry_schema: str) -> str:
     )
 
 
-def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
+# The states a deployment may rely on. Everything else (pending, rejected, stale, review_due,
+# decommissioned) is not approved.
+APPROVED_STATES = ("approved", "conditional")
+
+
+def approved_predicate(alias: str = "") -> str:
+    """The deployment gate over a ``signoff_status`` row: contract 0.3 section 6 plus the E-23
+    review triggers. ``is_approved()`` and ``model_facts.approved`` both use it, so reporting
+    and the gate agree. *alias* is the table alias (``"s."``) or empty."""
+    a = alias
+    states = ", ".join(f"'{s}'" for s in APPROVED_STATES)
+    return (f"{a}signoff_state IN ({states}) AND {a}decision IN ('approve', 'condition')"
+            f" AND {a}evidence_hash IS NOT NULL AND {a}current_evidence_hash IS NOT NULL"
+            f" AND lower({a}evidence_hash) = lower({a}current_evidence_hash)")
+
+
+def latest_evidence_packs_sql(evidence_packs: str) -> str:
+    """One row per (model_key, model_version) of *evidence_packs*: the latest ``built_at``.
+
+    The publisher replaces a version's row on each build, but a reader must not assume it did:
+    duplicate rows would otherwise multiply every row they join to. Ties on ``built_at`` break on
+    ``evidence_hash`` so the choice is deterministic.
+    """
+    return (
+        "SELECT model_key, model_version, evidence_hash, evidence_format, built_at FROM (\n"
+        "    SELECT model_key, model_version, evidence_hash, evidence_format, built_at,\n"
+        "           row_number() OVER (PARTITION BY model_key, model_version\n"
+        "                              ORDER BY built_at DESC, evidence_hash DESC) AS pn\n"
+        f"    FROM {evidence_packs}) ep\n"
+        "WHERE pn = 1"
+    )
+
+
+def signoff_status_view_ddl(catalog: str, registry_schema: str,
+                            evidence_packs: str | None = None) -> str:
     """CREATE OR REPLACE VIEW DDL for ``signoff_status``: one row per inventory model.
 
-    ``signoff_state`` comes from the latest *approver* decision for the harvested version:
-    ``approved`` / ``conditional`` / ``rejected``; ``pending`` with no approver decision;
-    ``decommissioned`` for a model tagged ``mrm_status=decommissioned``; and ``review_due`` when
-    an E-23 3.4 review trigger fires after approval. ``review_trigger`` names it:
+    Sign-off data contract 0.3 (docs/signoff.md, sections 3.1 and 3.4). ``signoff_state`` comes
+    from the latest *approver* row for the harvested version, whatever its ``decision`` value and
+    whichever ``source_system`` wrote it, ordered by ``decided_at`` then ``decision_id`` (a fixed
+    tie-break). The reviewer columns use the same order. Rows with other roles (``security``,
+    ``committee``) never affect the state.
 
-    * ``overdue``: the decision's ``next_review_date`` has passed (scheduled periodic review);
-    * ``breach``: a monitoring threshold (SQL alert) is breached;
-    * ``data_changed``: the schemas of the model's lineage data tables changed since approval;
-    * ``rating_changed``: the model's risk tier is no longer the rating the approver affirmed.
+    * ``pending``: no approver row for the version;
+    * ``approved`` / ``conditional``: the latest approver decision is ``approve`` / ``condition``;
+    * ``rejected``: the latest approver decision is anything else: ``reject``, ``exempt``,
+      ``remediate``, an unknown value, or NULL. The rule fails closed;
+    * ``decommissioned``: the model is tagged ``mrm_status=decommissioned``;
+    * ``stale``: an approval whose ``evidence_hash`` differs from the version's current hash in
+      ``evidence_packs`` (both known);
+    * ``review_due``: an E-23 3.4 review trigger fired after approval. ``review_trigger`` names it:
+      ``overdue`` (``next_review_date`` passed), ``breach`` (a monitoring threshold is breached),
+      ``data_changed`` (the lineage data tables' schemas changed since approval) or
+      ``rating_changed`` (the risk tier is no longer the rating the approver affirmed).
 
+    Stale and the review triggers apply only to ``approve`` and ``condition``.
     ``rating_status`` is ``provisional`` (no approval yet), ``confirmed`` (the approver affirmed
     the current tier), or ``changed`` (2.1/2.2: the tier moved after approval).
+    ``open_conditions_overdue`` counts the approval's unmet ``signoff_conditions`` past due.
 
-    Sign-off data contract v0.1 (docs/signoff.md): ``stale`` when the approval's
-    ``evidence_hash`` differs from the version's current hash in ``evidence_packs`` (both known),
-    and ``open_conditions_overdue`` counts the approval's unmet ``signoff_conditions`` past due.
+    *evidence_packs* is the configured source (default ``<registry>.evidence_packs``). It is read
+    deduplicated to one row per version (:func:`latest_evidence_packs_sql`).
     """
     r = f"{catalog}.{registry_schema}"
+    packs = evidence_packs or f"{r}.evidence_packs"
     approved = "a.decision IN ('approve', 'condition')"
     return (
         f"CREATE OR REPLACE VIEW {r}.signoff_status AS\n"
         "WITH ranked AS (\n"
         "    SELECT *, row_number() OVER (\n"
-        "        PARTITION BY model_key, model_version, role ORDER BY decided_at DESC) AS rn\n"
-        f"    FROM {r}.signoff_decisions WHERE decision <> 'exempt'\n"
+        "        PARTITION BY model_key, model_version, role\n"
+        "        ORDER BY decided_at DESC, decision_id DESC) AS rn\n"
+        f"    FROM {r}.signoff_decisions\n"
+        "), packs AS (\n"
+        + latest_evidence_packs_sql(packs) + "\n"
         "), base AS (\n"
         "SELECT\n"
         "    i.model_key,\n"
         "    i.model_version,\n"
         "    i.details:status::string AS status,\n"
         "    i.details:risk_tier::string AS risk_tier,\n"
+        "    a.rn IS NOT NULL AS has_approver,\n"
+        f"    coalesce({approved}, false) AS approves,\n"
+        "    a.decision_id,\n"
         "    a.decision,\n"
         "    a.decided_by,\n"
         "    a.decided_at,\n"
         "    a.next_review_date,\n"
         "    a.conditions,\n"
+        "    a.residual_risk,\n"
         "    a.risk_rating AS confirmed_rating,\n"
         "    a.evidence_hash,\n"
         "    p.evidence_hash AS current_evidence_hash,\n"
         f"    coalesce({approved} AND a.evidence_hash IS NOT NULL AND p.evidence_hash IS NOT NULL\n"
-        "             AND a.evidence_hash <> p.evidence_hash, false) AS stale,\n"
+        "             AND lower(a.evidence_hash) <> lower(p.evidence_hash), false) AS stale,\n"
         "    (SELECT count(*) FROM "
         f"{r}.signoff_conditions c WHERE c.decision_id = a.decision_id\n"
         "        AND c.met_at IS NULL AND c.due_date < current_date()) AS open_conditions_overdue,\n"
@@ -179,22 +230,21 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str) -> str:
         "LEFT JOIN (SELECT DISTINCT model_key FROM "
         f"{r}.gap_findings WHERE rule_id = 'e23.monitoring.breach') b\n"
         "    ON b.model_key = i.model_key\n"
-        f"LEFT JOIN {r}.evidence_packs p ON p.model_key = i.model_key\n"
-        "    AND p.model_version <=> i.model_version\n"
+        "LEFT JOIN packs p ON p.model_key = i.model_key AND p.model_version <=> i.model_version\n"
         ")\n"
         "SELECT\n"
         "    model_key, model_version,\n"
         "    CASE\n"
         "        WHEN status = 'decommissioned' THEN 'decommissioned'\n"
-        "        WHEN decision IS NULL THEN 'pending'\n"
-        "        WHEN decision = 'reject' THEN 'rejected'\n"
+        "        WHEN NOT has_approver THEN 'pending'\n"
+        "        WHEN NOT approves THEN 'rejected'\n"
         "        WHEN stale THEN 'stale'\n"
         "        WHEN review_trigger IS NOT NULL THEN 'review_due'\n"
         "        WHEN decision = 'condition' THEN 'conditional'\n"
         "        ELSE 'approved'\n"
         "    END AS signoff_state,\n"
-        "    decision, decided_by, decided_at, next_review_date, conditions,\n"
-        "    reviewer_decision, reviewer_decided_at, breached, review_trigger,\n"
+        "    decision_id, decision, decided_by, decided_at, next_review_date, conditions,\n"
+        "    residual_risk, reviewer_decision, reviewer_decided_at, breached, review_trigger,\n"
         "    confirmed_rating, evidence_hash, current_evidence_hash, open_conditions_overdue,\n"
         "    CASE WHEN confirmed_rating IS NULL THEN 'provisional'\n"
         "         WHEN lower(confirmed_rating) <=> lower(risk_tier) THEN 'confirmed'\n"
@@ -207,17 +257,17 @@ def model_facts_view_ddl(catalog: str, registry_schema: str) -> str:
     """CREATE OR REPLACE VIEW DDL for ``model_facts``: one row per model, flat and typed.
 
     The single fact source for the ``mrm_metrics`` metric view, the risk appetite limits and Genie
-    (see ``osfi_mrm.appetite.limits.FACT_FIELDS``).
+    (see ``osfi_mrm.appetite.limits.FACT_FIELDS``). Every sign-off fact comes from
+    ``signoff_status``, so it follows the same fail-closed latest-approver-row rule. ``approved``
+    is :func:`approved_predicate`, the same test as ``is_approved()``: state ``approved`` or
+    ``conditional`` and an evidence hash on the decision equal to the current pack hash.
+    ``conditional`` is ``approved`` in state ``conditional``.
     """
     r = f"{catalog}.{registry_schema}"
+    gate = approved_predicate("s.")
     return (
         f"CREATE OR REPLACE VIEW {r}.model_facts AS\n"
-        "WITH approver AS (\n"
-        "    SELECT model_key, model_version, decision, residual_risk, decided_at,\n"
-        "           row_number() OVER (PARTITION BY model_key, model_version\n"
-        "                              ORDER BY decided_at DESC) AS rn\n"
-        f"    FROM {r}.signoff_decisions WHERE role = 'approver' AND decision <> 'exempt'\n"
-        "), g AS (\n"
+        "WITH g AS (\n"
         "    SELECT model_key, count_if(severity = 'high') AS high_findings, count(*) AS gap_count\n"
         f"    FROM {r}.gap_findings GROUP BY model_key\n"
         ")\n"
@@ -232,9 +282,9 @@ def model_facts_view_ddl(catalog: str, registry_schema: str) -> str:
         "    s.signoff_state,\n"
         "    s.review_trigger,\n"
         "    s.rating_status,\n"
-        "    CASE WHEN a.decision IN ('approve', 'condition') THEN a.residual_risk END AS residual_risk,\n"
-        "    coalesce(s.decision IN ('approve', 'condition'), false) AS approved,\n"
-        "    coalesce(s.decision = 'condition', false) AS conditional,\n"
+        "    CASE WHEN s.decision IN ('approve', 'condition') THEN s.residual_risk END AS residual_risk,\n"
+        f"    coalesce({gate}, false) AS approved,\n"
+        f"    coalesce({gate} AND s.signoff_state = 'conditional', false) AS conditional,\n"
         "    coalesce(s.review_trigger = 'overdue', false) AS overdue,\n"
         "    coalesce(s.breached, false) AS breached,\n"
         "    CASE WHEN s.decision = 'condition'\n"
@@ -246,8 +296,6 @@ def model_facts_view_ddl(catalog: str, registry_schema: str) -> str:
         "    coalesce(i.details:alert_count::int, 0) AS alert_count\n"
         f"FROM {r}.model_inventory i\n"
         f"LEFT JOIN {r}.signoff_status s ON s.model_key = i.model_key\n"
-        "LEFT JOIN approver a ON a.model_key = i.model_key\n"
-        "    AND a.model_version <=> i.model_version AND a.rn = 1\n"
         "LEFT JOIN g ON g.model_key = i.model_key"
     )
 

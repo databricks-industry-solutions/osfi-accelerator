@@ -1,4 +1,5 @@
-"""Run parameterized statements on the SQL warehouse as the signed-in user."""
+"""Run parameterized statements on the SQL warehouse, as the client it is built with: the
+signed-in user's for reads and checks, the app service principal's for sign-off writes."""
 
 from __future__ import annotations
 

@@ -40,8 +40,8 @@ recording decisions in the app (see [signoff.md](signoff.md)).
 
 | Principle | Evidence | Rule (dimension) and severity |
 |---|---|---|
-| 3.4 Independent review and model approval | An approver decision of `approve` or `condition` for the served version | `e23.approval.current_version` (`approval`): `high` when a served version has none |
-| 3.4 Independent review and model approval | No approver `reject` for the served version | `e23.approval.rejected` (`approval`): `high` when a served version was rejected |
+| 3.4 Independent review and model approval | The latest approver decision for the served version is `approve` or `condition` | `e23.approval.current_version` (`approval`): `high` when it is not (none, `reject`, or any other value) |
+| 3.4 Independent review and model approval | The latest approver decision for the served version is not a rejection | `e23.approval.rejected` (`approval`): `high` when it is `reject` or any value other than `approve` or `condition` |
 
 ## Not automated
 

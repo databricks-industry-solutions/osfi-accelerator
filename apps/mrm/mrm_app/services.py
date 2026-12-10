@@ -18,12 +18,17 @@ SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "stale", "re
 
 
 class RegistryReader:
-    def __init__(self, executor, catalog: str, schema: str):
+    def __init__(self, executor, catalog: str, schema: str, evidence_packs: str | None = None):
         self._x = executor
-        self._base = {"catalog": catalog, "schema": schema}
+        # evidence_packs is the configured source (contract 0.3, 3.3), possibly outside the
+        # registry schema.
+        self._base = {"catalog": catalog, "schema": schema,
+                      "evidence_packs": evidence_packs or f"{catalog}.{schema}.evidence_packs"}
 
     def _run(self, statement: str, **params) -> list[dict]:
-        return self._x.run(statement, {**self._base, **params})
+        # Bind each base parameter only where the statement names it.
+        base = {k: v for k, v in self._base.items() if f":{k}" in statement}
+        return self._x.run(statement, {**base, **params})
 
     def _optional(self, statement: str, **params) -> tuple[list[dict], bool]:
         """Rows from a table that older installs may not have yet; (rows, available)."""
@@ -88,6 +93,8 @@ class RegistryReader:
         conditions, _ = self._optional(queries.MODEL_CONDITIONS, model_key=model_key)
         packs, _ = self._optional(queries.EVIDENCE_PACK, model_key=model_key,
                                   model_version=inv[0].get("model_version"))
+        submission, _ = self._optional(queries.LATEST_SUBMISSION, model_key=model_key,
+                                       model_version=inv[0].get("model_version"))
         return {
             "inventory": inv[0],
             "documentation": decode_documentation(docs[0]) if docs else None,
@@ -104,6 +111,7 @@ class RegistryReader:
             "consumers": consumers,
             "conditions": conditions,
             "evidence_pack": packs[0] if packs else None,
+            "submission": submission[0] if submission else None,
         }
 
     # --- rules -----------------------------------------------------------------------------

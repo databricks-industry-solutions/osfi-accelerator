@@ -69,6 +69,57 @@ def test_signoff_rules(signoffs, expected):
     assert _served(signoffs) == expected
 
 
+def _approver(decision, at, decision_id="d", **extra):
+    return {"role": "approver", "decision": decision, "model_version": "2",
+            "decided_at": at, "decision_id": decision_id, **extra}
+
+
+BOTH = {"e23.approval.current_version", "e23.approval.rejected"}
+
+
+@pytest.mark.parametrize("later", ["reject", "exempt", "remediate", "unknown", None])
+def test_signoff_rules_use_the_latest_approver_row(later):
+    """Contract 0.3 (3.1/3.4): a later approver row of any value other than approve/condition
+    replaces an earlier approval, and is not approved (fails closed)."""
+    rows = [_approver("approve", "2026-11-01T10:00:00", "d1"),
+            _approver(later, "2026-11-02T10:00:00", "d2")]
+    assert _served(rows) == BOTH
+    assert _served(list(reversed(rows))) == BOTH  # row order in the table does not matter
+
+
+def test_signoff_rules_a_later_approval_clears_an_earlier_rejection():
+    assert _served([_approver("reject", "2026-11-01T10:00:00", "d1"),
+                    _approver("condition", "2026-11-02T10:00:00", "d2")]) == set()
+
+
+@pytest.mark.parametrize("ids, expected", [(("d1", "d2"), BOTH), (("d2", "d1"), set())])
+def test_signoff_rules_break_a_decided_at_tie_on_decision_id(ids, expected):
+    at = "2026-11-05T10:00:00"
+    assert _served([_approver("approve", at, ids[0]), _approver("reject", at, ids[1])]) == expected
+
+
+def test_signoff_rules_count_any_source_system_and_ignore_other_roles():
+    rows = [_approver("approve", "2026-11-01T10:00:00", "d1"),
+            _approver("reject", "2026-11-02T10:00:00", "d2", source_system="rs_review"),
+            {"role": "security", "decision": "approve", "model_version": "2",
+             "decided_at": "2026-11-03T10:00:00", "decision_id": "d3"},
+            {"role": "committee", "decision": "approve", "model_version": "2",
+             "decided_at": "2026-11-04T10:00:00", "decision_id": "d4"}]
+    assert _served(rows) == BOTH
+    assert _served([_approver("approve", "2026-11-01T10:00:00", "d1"),
+                    {"role": "security", "decision": "reject", "model_version": "2",
+                     "decided_at": "2026-11-02T10:00:00", "decision_id": "d2"}]) == set()
+
+
+def test_approval_state_matches_the_view_vocabulary():
+    from osfi_mrm.rules.evidence import approval_state
+
+    assert approval_state([], "2") == "pending"
+    assert approval_state([_approver(None, None)], "2") == "rejected"
+    assert approval_state([_approver("condition", "2026-11-01T10:00:00")], "2") == "conditional"
+    assert approval_state([_approver("approve", "2026-11-01T10:00:00")], "3") == "pending"
+
+
 def test_catalog_rows_cover_every_rule():
     rows = catalog_rows()
     assert len(rows) == sum(len(p.rules) for p in default_packs())

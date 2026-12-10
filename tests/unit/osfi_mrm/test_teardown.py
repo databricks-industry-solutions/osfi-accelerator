@@ -168,6 +168,22 @@ def test_run_teardown_deletes_only_owned_resources():
                                 "DROP SCHEMA IF EXISTS c.reg CASCADE"]
 
 
+def test_run_teardown_never_drops_an_external_evidence_packs():
+    ext = Settings("c", "reg", "smp", (Scope("c", "smp"),), "llm",
+                   evidence_packs_source="pub.signoff.evidence_packs")
+    w, spark = _W(), _Spark()
+    out = run_teardown(w, spark, ext, BUNDLE_DIR, drop_schemas=True)
+    assert out["schemas_dropped"] == ["c.smp", "c.reg"]
+    assert not any("pub." in s or "evidence_packs" in s for s in spark.statements)
+    # A source configured inside one of the accelerator's schemas keeps that schema.
+    inside = Settings("c", "reg", "smp", (Scope("c", "smp"),), "llm",
+                      evidence_packs_source="c.smp.evidence_packs")
+    w, spark = _W(), _Spark()
+    out = run_teardown(w, spark, inside, BUNDLE_DIR, drop_schemas=True)
+    assert out["schemas_dropped"] == ["c.reg"]
+    assert spark.statements == ["DROP SCHEMA IF EXISTS c.reg CASCADE"]
+
+
 def test_run_teardown_keep_schemas():
     w, spark = _W(), _Spark()
     assert run_teardown(w, spark, S, "", drop_schemas=False)["schemas_dropped"] == []

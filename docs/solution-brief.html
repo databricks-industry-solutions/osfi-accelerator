@@ -173,7 +173,7 @@
     <div><h2 style="margin-top:6px">Get started</h2>
       <ol><li>Deploy the bundle: <code>databricks bundle deploy --var catalog=&lt;catalog&gt;</code></li>
         <li>Run the install job, then add your model schemas to the discovery scope (registered models need no tags; tag experiment-only models to opt in).</li>
-        <li>Grant review and approval groups <code>MODIFY</code> on <code>signoff_decisions</code> and <code>signoff_conditions</code>.</li></ol></div>
+        <li>Grant reviewers and approvers <code>SELECT</code> only; the app's service principal is the one writer of <code>signoff_decisions</code>. Revoke <code>MODIFY</code> from people.</li></ol></div>
   </div>
 
   <p class="note">The accelerator organizes evidence and records decisions. It does not perform model validation, set risk appetite or determine compliance; those remain the responsibility of the institution's model risk function. Source-available under the Databricks License.</p>
