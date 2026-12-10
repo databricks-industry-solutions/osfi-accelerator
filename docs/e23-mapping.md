@@ -51,7 +51,7 @@ them.
 | Principle | Why it is not automated |
 |---|---|
 | 3.4 Review findings and conclusions | The review assessment itself (findings, recommendations, effective challenge) is a people process. The sign-off schema records its *outcome* (decision, conditions, approved uses, limitations); it does not judge the review. |
-| 1.2 / 1.3 Risk appetite and appropriate use | The accelerator reports evidence gaps with risk-proportional severities but cannot judge whether they breach your defined tolerance. |
+| 1.2 / 1.3 Risk appetite and appropriate use | Setting the appetite is the institution's. Once you publish limits, the refresh measures them against the inventory and alerts or blocks approvals on a breach ([risk-appetite.md](risk-appetite.md)); the accelerator does not choose the limits or judge whether they are the right ones. |
 | 2.2 Risk-rating methodology | Tags and evidence supply inputs; the rating criteria and weights belong to the risk function. A sign-off decision records the *affirmed* rating. |
 | 3.3 (partial) Design documentation | Conceptual soundness, assumptions, limitations and intended use are free-form content, so no deterministic rule checks them. The optional agentic pre-validation reads descriptions and notebook markdown against the guideline text and reports advisory verdicts ([agentic-evaluation.md](agentic-evaluation.md)); it raises no findings. |
 | 3.4 (partial) Review scheduling | `signoff_decisions.next_review_date` and the `review_due` state in `signoff_status` cover the date once decisions are recorded; the review cadence policy is the institution's. |

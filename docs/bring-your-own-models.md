@@ -22,8 +22,11 @@ removed with `manage_scope`; change the variable and redeploy. `manage_scope` ac
 The default is only the samples schema. Widen it for a real inventory.
 
 **Pruning.** On every refresh, a model that is in an in-scope location but was not discovered
-(deleted, moved, or tagged `mrm_exclude=true`) is removed from all registry tables. Removing it
-from source therefore removes it from the registry on the next refresh.
+(deleted, moved, or tagged `mrm_exclude=true`) is archived to `retired_models` and removed from the
+current-state tables (`model_inventory`, `lineage_edges`, `monitoring_snapshots`,
+`gap_findings`). Removing it from source therefore removes it from the inventory on the next
+refresh. Its audit records (sign-off decisions and conditions, attestations, pre-validation
+results, history) and its `model_documentation` row are kept.
 
 **Scheduling.** `mrm_refresh` is deployed with its schedule paused. Unpause it in the Jobs UI or
 see [configuration.md](configuration.md).
