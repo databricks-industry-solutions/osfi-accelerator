@@ -10,13 +10,28 @@ lifecycle, and show the evidence. On Databricks that evidence already exists, in
 MLflow, Model Serving and Lakehouse Monitoring. This accelerator **reads** it into one governed
 registry, checks it against E-23 with versioned rules, records review and approval as the people
 who make them, measures the published risk appetite against the approved inventory, and shows it
-all in an app and a Genie space. It never changes the models it governs.
+all in an app and a Genie space. The harvest never changes the models it governs. The app writes
+only its own records (decisions, conditions, remediation plans, exemptions, board-pack approvals
+and control attestations), and the explicit actions in `osfi_mrm.actions` register external
+models or set governance tags only when you call them.
+
+## Choose your level
+
+| You are | Start here |
+|---|---|
+| CRO, Head of MRM, CIO | [L100 executive overview](docs/L100-executive-overview.md) (one page) and the [solution brief](docs/solution-brief.html) (the PDF copy is pending regeneration from this HTML) |
+| Technical champion running a demo | [L200 demo guide](docs/L200-demo-guide.md): preparation, walkthrough with the credit PD sample, known sample limitations |
+| Security reviewer or developer | [L300 security and data flows](docs/L300-security-and-data-flows.md): identity, grants, write paths, LLM usage, residual risks |
+| Specialist | [Architecture and data model](docs/architecture.md), [sign-off](docs/signoff.md), [risk appetite](docs/risk-appetite.md), [frameworks](docs/frameworks.md), [rule packs](docs/rule-packs.md), [pre-validation](docs/agentic-evaluation.md), [bring your own models](docs/bring-your-own-models.md), [configuration](docs/configuration.md) |
+
+## More detail
 
 - **What it must do, and where each requirement is met:** [docs/requirements.md](docs/requirements.md)
 - **E-23 requirement by requirement, interactive:** [docs/e23-guide.html](docs/e23-guide.html)
   (also the app's **E-23 guide**, which boxes each passage on your loaded copy of E-23)
-- **Two-page customer brief:** [docs/solution-brief.pdf](docs/solution-brief.pdf)
-  (source `docs/solution-brief.html`; re-render with `scripts/render_brief.sh`)
+- **Two-page customer brief:** [docs/solution-brief.html](docs/solution-brief.html). The PDF
+  copy (`docs/solution-brief.pdf`) predates the current HTML and is pending regeneration with
+  `scripts/render_brief.sh`.
 - **Rule-level mapping:** [docs/e23-mapping.md](docs/e23-mapping.md)
 
 ![Architecture](docs/images/architecture.png)
@@ -36,7 +51,7 @@ all in an app and a Genie space. It never changes the models it governs.
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
 | Security assessment | Deployment rules over AI Gateway and endpoint evidence, a `security` attestation required per tier, and the `mrm-security-assessment` skill that drafts the B-13 / E-21 assessment |
-| Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, citing every verdict. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
+| Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, with guideline citations where valid (verdicts without one are labelled uncited). See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
 | Samples | Four synthetic workloads: a served credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent |
 
 ## One-call actions
@@ -94,10 +109,12 @@ The setup job creates the registry and samples schemas and marks them as acceler
 refuses to run if either schema already exists without that marker; choose other names with
 `--var registry_schema=<name>` / `--var samples_schema=<name>`.
 
-**Access to the app.** Every read runs on behalf of the signed-in user (scopes `sql` and
-`dashboards.genie`), so each viewer needs `CAN_USE` on the warehouse, `SELECT` on the registry
-tables, and `CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Unity Catalog grants
-decide what each person sees.
+**Access to the app.** Every read and write runs on behalf of the signed-in user (scopes `sql`,
+`dashboards.genie`, `serving.serving-endpoints` and `files.files`; see `resources/app.yml`), so
+each viewer needs `CAN_USE` on the app and the warehouse, `SELECT` on the registry tables, and
+`CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Unity Catalog grants decide what each
+person sees and who can record decisions; setup grants nothing to users or groups. Per-role
+grants: [docs/L300-security-and-data-flows.md](docs/L300-security-and-data-flows.md#grants-per-role).
 
 
 
@@ -114,7 +131,8 @@ databricks bundle run mrm_prevalidate --var catalog=<your_catalog>
 
 An agent reads the guideline section by section and judges each model's documentation and
 evidence against it (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred`,
-`not_applicable`). Every verdict is cited to the guideline text. The results are advisory, show on
+`not_applicable`), citing the guideline text where the citation is valid; the app labels
+verdicts without a surviving citation uncited. The results are advisory, show on
 the app's Model page, and never become gap findings. See
 [docs/agentic-evaluation.md](docs/agentic-evaluation.md).
 
@@ -175,7 +193,7 @@ notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown
 dashboards/           The MRM executive AI/BI dashboard
-skills/               Genie One skills (mrm-board-pack)
+skills/               Genie One skills (mrm-board-pack, mrm-security-assessment)
 samples/              Four synthetic sample workloads (credit PD is the fully documented E-23 example)
 guidelines/           Guideline catalog (MANIFEST.md); PDFs are downloaded, not committed
 frameworks/           Framework maps (one per guideline) seeded into the frameworks volume

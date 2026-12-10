@@ -1,9 +1,15 @@
 # Architecture
 
-The accelerator is a read-only aggregation layer. Model teams keep using native Databricks
-capabilities; the accelerator harvests the resulting evidence into one Unity Catalog schema and
-checks it with deterministic rule packs (OSFI E-23 first; see [rule-packs.md](rule-packs.md)). It never writes to the source models,
-experiments, endpoints or monitors.
+The accelerator is an aggregation layer over native assets. Model teams keep using native
+Databricks capabilities; the accelerator harvests the resulting evidence into one Unity Catalog
+schema and checks it with deterministic rule packs (OSFI E-23 first; see
+[rule-packs.md](rule-packs.md)). The harvest and the app never write to the source models,
+experiments, endpoints or monitors. The writes are the registry's own tables (including the app's
+decisions, conditions, remediation plans, exemptions, board-pack approvals and control
+attestations, as the signed-in user) and, only when someone calls them, the explicit actions in
+`osfi_mrm.actions`: `register_external_model()` creates a metadata-only registered model, and
+`decommission_model()` / `reactivate_model()` set governance tags. See
+[L300-security-and-data-flows.md](L300-security-and-data-flows.md#app-write-paths).
 
 ![Architecture](images/architecture.png)
 
@@ -41,13 +47,20 @@ the signed-in user.
    endpoint with its AI Gateway inference table, the data-quality monitors on the model's own tables
    (see below), and,
    for `model_type=agent`, the latest MLflow GenAI evaluation run.
-4. **Registry.** Records are written to the five registry tables.
+4. **Registry.** Each harvested model's rows in `model_inventory`, `lineage_edges` and
+   `monitoring_snapshots` are replaced, and its `model_documentation` row is replaced
+   (`osfi_mrm.harvest.write`). The refresh also rewrites `coverage_gaps` (models visible but not
+   inventoried). Later tasks write findings, consumers, frameworks and the risk appetite.
 5. **Gaps.** The active rules of every pack in `src/osfi_mrm/rules/packs/` are evaluated per model
    (`osfi_mrm.gaps.rules.analyze_model`) over its inventory row, edges, snapshots and sign-off
    decisions; results go to `gap_findings` and the rules to `rule_catalog`.
    Re-running is idempotent and a closed gap disappears.
 6. **Prune.** Models in an in-scope location that were not discovered this run (deleted, or newly
-   excluded) are purged from all registry tables. Models whose discovery or harvest failed this
+   excluded) are archived to `retired_models`, then deleted from the current-state tables
+   (`model_inventory`, `lineage_edges`, `monitoring_snapshots`, `gap_findings`;
+   `osfi_mrm.registry.ops.model_purge_statements`). Audit records are kept: sign-off decisions and
+   conditions, attestations, pre-validation runs and findings, and the history tables. The model's
+   `model_documentation` row is also not deleted. Models whose discovery or harvest failed this
    run keep their previous rows. A scope that has registry rows but in which discovery found no
    models at all is not pruned (a warning is printed), because an empty result there usually
    means a permission or naming problem rather than an empty estate. The refresh summary lists
@@ -253,9 +266,11 @@ Genie and the managed MCP server can call.
 
 The space is created by the setup job, not by the bundle, because the Genie API needs the tables to
 exist first. Setup records the space id as the registry schema property `osfi_mrm.genie_space_id`,
-grants the app service principal `CAN_RUN`, and the app reads the property at startup, so the app
-must be restarted (`databricks bundle run mrm_registry`) after the first install or after setup
-recreates a deleted space. Genie runs on
+and grants the app service principal `CAN_RUN`. The app resolves the property lazily, on the first
+Ask request that finds it, and caches the id for the life of the process (`SpaceResolver` in
+`apps/mrm/mrm_app/genie.py`), so a space created after the app started is picked up without a
+restart. Restart the app (`databricks bundle run mrm_registry`) only if setup recreates a deleted
+space after the old id was cached. Genie runs on
 behalf of the signed-in user, so each viewer needs `CAN_RUN` on the space and `SELECT` on the
 registry tables.
 
