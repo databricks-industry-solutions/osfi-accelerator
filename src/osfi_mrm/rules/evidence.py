@@ -9,7 +9,8 @@ A rule sees one *evidence record* per model:
 
 * the model's ``model_inventory`` row (top-level fields, plus ``details.<key>``), and
 * three collections: ``edges`` (``lineage_edges``), ``snapshots`` (``monitoring_snapshots``)
-  and ``signoffs`` (``signoff_decisions``), each filtered to the model.
+  and ``signoffs`` (``signoff_decisions``), each filtered to the model, and
+* ``approval_state``, derived from ``signoffs`` by :func:`approval_state`.
 """
 
 from __future__ import annotations
@@ -57,6 +58,11 @@ INVENTORY_FIELDS: dict[str, str] = {
     "details.external_provider": "Served: the external model provider behind the endpoint",
     "details.output_tables": "Tables the model writes its outputs to (mrm_output_tables tag)",
     "details.decommissioned_on": "Date the model was decommissioned (mrm_decommissioned_on)",
+    # Derived from ``signoffs`` (sign-off data contract 0.3, 3.4), the same rule as signoff_status.
+    "approval_state": ("Latest approver row for model_version (by decided_at, then decision_id):"
+                       " 'pending' (none), 'approved' (approve), 'conditional' (condition) or"
+                       " 'rejected' (reject, or any other value including exempt, remediate,"
+                       " unknown or null)"),
 }
 
 COLLECTIONS: dict[str, dict[str, str]] = {
@@ -75,6 +81,7 @@ COLLECTIONS: dict[str, dict[str, str]] = {
     },
     "signoffs": {
         "model_version": "Model version the decision applies to",
+        "decision_id": "Unique id of the decision (the tie-break after decided_at)",
         "role": "'owner', 'reviewer' or 'approver' (E-23 model stakeholder roles)",
         "decision": "'approve', 'condition' or 'reject'",
         "decided_by": "Identity that recorded the decision",
@@ -104,3 +111,32 @@ def record_field_ok(path: str) -> bool:
 
 def item_field_ok(collection: str, path: str) -> bool:
     return path in COLLECTIONS.get(collection, {})
+
+
+_APPROVAL_STATES = {"approve": "approved", "condition": "conditional"}
+
+
+def _latest_key(row: dict):
+    # decided_at DESC with NULLs last, then decision_id DESC, as in the signoff_status view.
+    at = row.get("decided_at")
+    return (0, "", str(row.get("decision_id") or "")) if at is None else (
+        1, at, str(row.get("decision_id") or ""))
+
+
+def approval_state(signoffs: list[dict], model_version) -> str:
+    """The sign-off state of *model_version* from its latest approver row (contract 0.3, 3.4).
+
+    ``pending`` with no approver row; ``approved`` / ``conditional`` for ``approve`` /
+    ``condition``; ``rejected`` for anything else, so an unknown decision fails closed. Stale and
+    the review triggers are the view's (``signoff_status``); rules see only the decision.
+    """
+    version = model_version or None
+    rows = [s for s in signoffs
+            if s.get("role") == "approver" and (s.get("model_version") or None) == version]
+    if not rows:
+        return "pending"
+    try:
+        latest = max(rows, key=_latest_key)
+    except TypeError:  # mixed decided_at types: compare as text (ISO timestamps sort correctly)
+        latest = max(rows, key=lambda r: tuple(str(x) for x in _latest_key(r)))
+    return _APPROVAL_STATES.get(latest.get("decision"), "rejected")

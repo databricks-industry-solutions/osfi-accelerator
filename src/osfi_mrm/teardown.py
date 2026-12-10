@@ -98,6 +98,15 @@ def run_teardown(w, spark, settings: Settings, workspace_dir: str, drop_schemas:
             except NotFound:
                 pass
 
+    # The evidence_packs source belongs to the system that builds packs (sign-off data contract
+    # 0.3, 3.3). The placeholder inside the registry schema goes with it; a configured source
+    # anywhere else is never dropped, even if it was put in one of the accelerator's schemas.
+    external = None if settings.evidence_packs_in_registry else settings.evidence_packs
+    keep = {external.rsplit(".", 1)[0]} if external else set()
+    for fq in sorted(keep & set(managed)):
+        print(f"WARNING: not dropping {fq}: it holds the configured evidence_packs source "
+              f"{external}, which the accelerator does not own")
+
     dropped = []
     if drop_schemas:
         for path in _owned_workspace_dirs(workspace_dir, managed):
@@ -106,6 +115,8 @@ def run_teardown(w, spark, settings: Settings, workspace_dir: str, drop_schemas:
             except NotFound:
                 pass
         for fq in managed:
+            if fq in keep:
+                continue
             spark.sql(f"DROP SCHEMA IF EXISTS {fq} CASCADE")
             dropped.append(fq)
     return {"endpoints": endpoints, "monitors": monitors, "schemas_dropped": dropped,

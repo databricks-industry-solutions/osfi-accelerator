@@ -309,7 +309,9 @@ def _render(template: str, record: dict) -> str:
 def evidence_record(inventory: dict, edges: list[dict], snapshots: list[dict],
                     signoffs: list[dict] | None = None) -> dict:
     record = {k: dsl._plain(v) for k, v in dict(inventory).items()}
-    record.update(edges=list(edges), snapshots=list(snapshots), signoffs=list(signoffs or []))
+    signoffs = [{k: dsl._plain(v) for k, v in dict(dsl._plain(s)).items()} for s in signoffs or []]
+    record.update(edges=list(edges), snapshots=list(snapshots), signoffs=signoffs,
+                  approval_state=evidence.approval_state(signoffs, record.get("model_version")))
     return record
 
 

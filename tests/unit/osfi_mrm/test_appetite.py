@@ -94,8 +94,18 @@ def test_count_conditions_are_rejected_in_limits():
         L.parse_limit(raw)
 
 
-def test_model_facts_approval_comes_from_the_decision():
-    from osfi_mrm.registry.ops import model_facts_view_ddl
+def test_model_facts_approval_follows_the_signoff_state():
+    """approved / conditional come from signoff_status (latest approver row, fail closed), so a
+    later exempt or unknown decision, a stale pack or a review trigger is not counted approved.
+    Scenarios in test_signoff_contract.py run the view itself."""
+    from tests.unit.osfi_mrm.sqlite_registry import Registry
 
-    ddl = model_facts_view_ddl("c", "r")
-    assert "s.decision IN ('approve', 'condition')" in ddl and "s.decision = 'condition'" in ddl
+    reg = Registry()
+    reg.model()
+    reg.decision("condition", decided_at="2026-11-01 10:00:00")
+    assert (reg.facts()["approved"], reg.facts()["conditional"]) == (1, 1)
+    reg.decision("exempt", decided_at="2026-11-02 10:00:00")
+    assert (reg.facts()["approved"], reg.facts()["conditional"]) == (0, 0)
+    assert reg.facts()["signoff_state"] == "rejected"
+
+
