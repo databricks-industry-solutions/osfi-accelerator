@@ -11,6 +11,10 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " assets.'"),
         (f"COMMENT ON TABLE {r}.model_inventory IS 'One row per governed model: identity, type,"
         " registration, serving endpoint, and pointers to its evidence.'"),
+        (f"COMMENT ON TABLE {r}.evaluation_runs IS 'Append-only performance evaluation history"
+         " for MLflow ML, custom LLM and model-service revisions: actual MLflow run, dataset"
+         " reference/digest, metrics, thresholds, artifacts, outcome and actor. A passing"
+         " evaluation does not grant approval. Separate from framework pre-validation.'"),
         (f"COMMENT ON TABLE {r}.gap_findings IS 'Evidence gaps per model raised by the rule"
         " packs (dimension, severity info/warn/high, rule_id, guideline, requirement).'"),
         # COMMENT ON VIEW is not supported on all runtimes; COMMENT ON TABLE works for views.

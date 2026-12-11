@@ -131,7 +131,7 @@ def test_app_resource_is_bundle_wired():
     assert env["MRM_LLM_ENDPOINT"]["value"] == "${var.llm_endpoint}"
     # On-behalf-of-user: SQL for registry reads, Genie for Ask MRM, serving for on-demand
     # pre-validation, files for guideline page images (citation highlighting).
-    assert app["user_api_scopes"] == ["sql", "dashboards.genie", "serving.serving-endpoints",
+    assert app["user_api_scopes"] == ["sql", "postgres", "iam.current-user:read", "dashboards.genie", "serving.serving-endpoints",
                                       "files.files"]
 
 

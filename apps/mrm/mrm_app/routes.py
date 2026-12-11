@@ -41,6 +41,7 @@ class WhoAmI(Resource):
         return {
             "caller": caller(),
             "auth_mode": auth_mode(s.local_dev),
+            "backend": s.backend,
             "catalog": s.catalog,
             "schema": s.schema,
         }
@@ -250,7 +251,8 @@ class GuidelineElement(Resource):
         if not row:
             abort(404, "No such element in the guideline corpus")
         keep = ("guideline", "element_id", "element_type", "content", "page_id")
-        return {k: row.get(k) for k in keep} | {"has_image": bool(row.get("image_uri"))}
+        provenance = {k: row[k] for k in ("source_sha256", "source_locator") if row.get(k)}
+        return {k: row.get(k) for k in keep} | provenance | {"has_image": bool(row.get("image_uri"))}
 
 
 @guidelines_ns.route("/citation")

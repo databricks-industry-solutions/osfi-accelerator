@@ -12,12 +12,16 @@ jobs receive them as job parameters (notebook widgets).
 | `samples_schema` | `mrm_samples` | If the name is taken, under the same rule as above |
 | `discovery_scopes` | `<catalog>.<samples_schema>` | Widen to your catalog(s) or `catalog.schema` entries for a real inventory. Comma-separated |
 | `warehouse_id` | Lookup of the warehouse named "Shared Unity Catalog Serverless" | If your workspace has no warehouse with that name, set it on **every** bundle command (deploy, run, destroy, validate). Must be serverless or Pro (Genie requirement) |
+| `app_backend` | `warehouse` | Set `lakebase` after selecting an endpoint and completing [migration and caller grants](lakebase.md) |
+| `lakebase_host`, `lakebase_endpoint`, `lakebase_database` | empty | Set the selected Autoscaling host, endpoint resource path and PostgreSQL database; the bundle does not provision them |
+| `lakebase_schema` | `mrm_registry` | Dedicated operational schema owned by the synchronization identity |
 | `llm_endpoint` | `databricks-claude-sonnet-4-6` | If that foundation model endpoint is unavailable in your workspace |
 | `refresh_schedule` | `0 0 6 * * ?` (daily 06:00 UTC, Quartz cron) | To change the cadence of the refresh job |
 | `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails. Empty removes the alert. See [risk-appetite.md](risk-appetite.md) |
 
-`job_parameters` is internal plumbing that forwards the variables above to the jobs; you should not
-need to set it.
+`job_parameters` and `lifecycle_job_parameters` forward bundle values to jobs. The lifecycle
+examples also accept explicit run parameters; see the [single-model walkthrough](model-lifecycle.md)
+and [three model classes](model-classes.md).
 
 ## Setting variables
 
@@ -55,4 +59,7 @@ Jobs UI, or edit `pause_status` in `resources/refresh.job.yml` and redeploy. Cha
   the default. To keep the schemas, run the teardown notebook interactively with `drop_schemas`
   set to `false`.
 - App environment: the bundle sets `MRM_CATALOG`, `MRM_REGISTRY_SCHEMA` and the warehouse resource
-  for the app; see `apps/mrm/README.md`.
+  plus the selected Lakebase settings for the app; see [app configuration](../apps/mrm/README.md).
+- Lakebase synchronization runs explicitly after evidence refreshes and decision entry. Configure
+  its schedule and failure monitoring in your orchestration environment. UC approval functions
+  see new Lakebase decisions after synchronization; see [freshness and ownership](lakebase.md).

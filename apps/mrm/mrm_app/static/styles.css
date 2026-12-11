@@ -169,6 +169,8 @@ input:focus, textarea:focus { outline: none; border-color: var(--blue); box-shad
 .req-title { font-weight: 600; color: var(--ink); }
 .req-id { font-family: var(--mono); color: var(--lava-ink); font-weight: 600; }
 
+.lifecycle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 24px; }
+
 /* ---- ask ---- */
 .ask-box { display: flex; gap: 8px; margin-bottom: 14px; }
 .ask-box input { flex: 1; }

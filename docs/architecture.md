@@ -1,9 +1,10 @@
 # Architecture
 
-The accelerator is a read-only aggregation layer. Model teams keep using native Databricks
-capabilities; the accelerator harvests the resulting evidence into one Unity Catalog schema and
-checks it with deterministic rule packs (OSFI E-23 first; see [rule-packs.md](rule-packs.md)). It never writes to the source models,
-experiments, endpoints or monitors.
+The accelerator connects model development, evaluation, independent approval, serving and
+monitoring through a shared evidence registry. The refresh job reads native Databricks assets
+and checks their evidence with deterministic rule packs (OSFI E-23 supplies the initial example).
+Separate example jobs train and deploy models through an approval gate. The app records human
+decisions. See the [walkthrough](model-lifecycle.md) and [three model classes](model-classes.md).
 
 ![Architecture](images/architecture.png)
 
@@ -14,15 +15,20 @@ experiments, endpoints or monitors.
 | `osfi_mrm_install` | OSFI MRM - install | Orchestrates `setup`, `sample_models`, `mrm_refresh`, `mrm_validate` in that order |
 | `mrm_setup` | OSFI MRM - setup | Creates schemas, registry tables, `mrm_scorecard` and `signoff_status` views, assistant functions, comments, app grants and the Genie space |
 | `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads |
+| `mrm_model_lifecycle` | MRM - single model lifecycle | Explicit train, approval-gated serve, and monitor steps for an MLflow ML model |
+| `mrm_model_classes` | MRM - custom LLM and model service lifecycle | Register, evaluate, approve, serve/use and monitor custom LLMs and model services |
 | `mrm_refresh` | OSFI MRM - refresh | Discovers models in scope, harvests evidence, writes the registry, evaluates the rule packs and writes `rule_catalog`. Scheduled, deployed paused |
 | `mrm_validate` | OSFI MRM - validate | Checks registry invariants (unique keys, valid dimensions and severities, referential integrity, scorecard completeness) |
-| `mrm_load_guidelines` | OSFI MRM - load guidelines (optional) | Parses guideline PDFs from the `guidelines` volume into `guideline_elements` / `guideline_sections` and creates the guideline table functions |
+| `mrm_load_guidelines` | OSFI MRM - load guidelines (optional) | Archives source PDFs/XLSX workbooks by hash, parses cited elements, and creates the section index and guideline table functions |
 | `mrm_prevalidate` | OSFI MRM - pre-validate (optional) | Agentic pre-validation of models against a guideline; writes `prevalidation_runs` / `prevalidation_findings` ([agentic-evaluation.md](agentic-evaluation.md)) |
 | `mrm_propose_rules` | OSFI MRM - propose rules (optional) | Reads a parsed guideline section by section and writes rule candidates to `rule_candidates` |
 | `mrm_teardown` | OSFI MRM - teardown | Removes runtime-created resources (see below) |
 
-The app (`apps/mrm`, Flask) is deployed as `mrm-registry-<target>`. Every read runs on behalf of
-the signed-in user.
+The bundle deploys the Flask app as `mrm-registry-<target>`. Registry access uses the signed-in
+user's identity in either storage backend. [Lakebase](lakebase.md) provides pooled operational
+reads and transactional decision entry. UC retains analytical evidence and deployment functions;
+explicit synchronization transfers evidence to Lakebase and decisions back to UC. Live
+PostgreSQL views reflect decisions immediately; UC consumers see them after synchronization.
 
 ## Data flow
 
@@ -35,25 +41,28 @@ the signed-in user.
    input table. A registered model wins over an experiment-only model that shares its run or
    experiment, so nothing is counted twice. A model, experiment or schema that cannot be read is
    skipped with a warning; the run continues with the rest.
-3. **Harvest.** Per model the harvester reads registry metadata (champion alias, tags, owner),
+3. **Harvest.** Per model the harvester reads registry metadata (candidate then champion alias,
+   otherwise latest version, plus tags and owner),
    the training run (parameters, dataset inputs), the `resources` block of the logged `MLmodel`
    (serving endpoints and Unity Catalog functions the model depends on), the model's own serving
    endpoint with its AI Gateway inference table, the data-quality monitors on the model's own tables
    (see below), and,
    for `model_type=agent`, the latest MLflow GenAI evaluation run.
-4. **Registry.** Records are written to the five registry tables.
+4. **Registry.** Refresh replaces current evidence rows. Lifecycle evaluations append immutable
+   records to `evaluation_runs`, keyed to a numbered model version or service configuration digest.
 5. **Gaps.** The active rules of every pack in `src/osfi_mrm/rules/packs/` are evaluated per model
    (`osfi_mrm.gaps.rules.analyze_model`) over its inventory row, edges, snapshots and sign-off
    decisions; results go to `gap_findings` and the rules to `rule_catalog`.
    Re-running is idempotent and a closed gap disappears.
 6. **Prune.** Models in an in-scope location that were not discovered this run (deleted, or newly
-   excluded) are purged from all registry tables. Models whose discovery or harvest failed this
+   excluded) leave the current inventory. The registry archives their last evidence and retains
+   historical evaluations and decisions. Models whose discovery or harvest failed this
    run keep their previous rows. A scope that has registry rows but in which discovery found no
    models at all is not pruned (a warning is printed), because an empty result there usually
    means a permission or naming problem rather than an empty estate. The refresh summary lists
    the failed keys under `failed`.
-7. **Surface.** The `mrm_scorecard` view aggregates findings per model. The app and the Genie space
-   read the tables and the view.
+7. **Surface.** The `mrm_scorecard` view aggregates findings per model. Genie reads UC. The app
+   reads UC through a warehouse during migration or the operational Lakebase copy after sync.
 
 ### Attribution rules
 
@@ -69,8 +78,9 @@ the signed-in user.
 
 ## Data model
 
-Every table lives in `<catalog>.<registry_schema>` and, except for the guideline corpus, is keyed
-by `model_key`.
+The UC registry lives in `<catalog>.<registry_schema>`. Model evidence uses `model_key`; scopes,
+frameworks, rules and appetite policies use their own identifiers. Lakebase maintains an
+operational copy in the explicitly selected PostgreSQL schema.
 
 | Table or view | Written by | Grain | Role |
 |---|---|---|---|
@@ -78,6 +88,7 @@ by `model_key`.
 | `lineage_edges` | refresh (harvest) | model × edge | Data inputs (native) and upstream models, endpoints, functions (asserted) |
 | `monitoring_snapshots` | refresh (harvest) | model × metric | Monitor liveness and GenAI evaluation scores |
 | `model_documentation` | refresh (harvest) | one row per model | The evidence pack's narrative: descriptions, version history, run params and metrics, flavors and signature, notebook cells, data inputs |
+| `evaluation_runs` | lifecycle evaluation recorder | evaluation event × model revision | Append-only performance metrics, dataset digest, MLflow run/artifacts, thresholds, outcome and actor provenance |
 | `harvest_scopes` | `manage_scope` | scope | Extra discovery scopes |
 | `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
 | `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
@@ -85,7 +96,7 @@ by `model_key`.
 | `signoff_decisions` | app (sign-off form, as the user) | decision | Reviewer / approver decisions, append only (audit; never purged) |
 | `retired_models` | refresh / scope removal | retired model | Last inventory row, versions and lineage of each model that left scope (E-23 3.6; never purged) |
 | `guideline_catalog` | load guidelines | guideline | The catalog from `guidelines/MANIFEST.md`: title, regulator, jurisdiction, dates, status, supersedes, source, loaded |
-| `guideline_elements`, `guideline_sections` | load guidelines | element, section | The parsed corpus: text, page, bounding box and rendered page image per element (keyed by `guideline`) |
+| `guideline_elements`, `guideline_sections` | load guidelines | element, section | Source text and digest, retained source path, and PDF page/image or Excel worksheet/cell references (keyed by `guideline`) |
 | `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
 | `mrm_scorecard` (view) | setup | model | Risk tier and materiality, gap count, worst severity, dimensions |
@@ -110,7 +121,7 @@ One row per governed model.
 | `catalog`, `schema` | STRING | Location of the model (or, for experiment-only models, the resolved location) |
 | `use_case` | STRING | `mrm_use_case` tag, else the model or experiment name |
 | `registered_model_name` | STRING | Unity Catalog full name; null if unregistered |
-| `model_version` | STRING | Version harvested |
+| `model_version` | STRING | Selected candidate/champion/latest artifact version, or explicit service configuration revision |
 | `champion_version` | STRING | Version behind the `champion` alias; null if no alias |
 | `model_type` | STRING | Algorithmic family, e.g. classifier, regressor, glm, simulation, agent |
 | `owner` | STRING | Unity Catalog owner (registered) or `mrm_owner` tag (experiment-only) |
@@ -121,7 +132,7 @@ One row per governed model.
 | `uc_functions` | ARRAY<STRING> | Unity Catalog functions from the model's resources |
 | `registration_status` | STRING | `registered` or `unregistered` |
 | `harvested_at` | TIMESTAMP | Time of the harvest |
-| `details` | VARIANT | Extras: `resources`, `upstream_models`, `config_fingerprint`, `risk_tier` |
+| `details` | VARIANT | Extras include `model_class`, `serving_target`, `resources`, `upstream_models`, `config_fingerprint` and `risk_tier` |
 
 ### `lineage_edges`
 
@@ -191,14 +202,18 @@ decision.
 
 ### `guideline_elements` and `guideline_sections`
 
-`guideline_elements` holds one row per element that `ai_parse_document` extracts. Its columns are
-`guideline`, `element_id`, `element_type`, `content`, `page_id`, the bounding box `x1`, `y1`, `x2`
-and `y2` (in the pixel space of the rendered page image), `image_uri` (a page PNG under
-`guidelines/images/`), `source_path`, `source_modified` and `parsed_at`. Only new or changed PDFs
-are parsed on a re-run. `guideline_sections`: `guideline`, `section_id`,
+`guideline_elements` holds parsed PDF passages or Excel requirement rows. Shared columns include
+`guideline`, `element_id`, `element_type`, `content`, `source_path`, `source_modified`, `parsed_at`,
+`source_sha256`, `source_locator` and `source_snapshot`. The loader retains each original under
+`guidelines/sources/<key>/<digest>.<extension>`. PDF passages also carry `page_id`, a bounding box
+(`x1`, `y1`, `x2`, `y2`) and `image_uri` for page highlighting. Excel passages identify worksheet
+cells and leave image fields null. Only changed content needs parsing.
+`guideline_sections`: `guideline`, `section_id`,
 `section_title`, `section_page`, `first_element_id`, `last_element_id`, `n_elements`. A section
-starts at each section header or title. Read them through `list_guidelines()`,
+starts at each PDF section header/title or Excel requirement row. Read them through `list_guidelines()`,
 `get_guideline_sections(guideline_name)` and `get_guideline_section(guideline_name, section)`.
+The [framework control manual](framework-controls-manual.md) explains ingestion, definitions,
+review and publication, including immutable source excerpts in draft-rule citations.
 
 ### `model_documentation`
 

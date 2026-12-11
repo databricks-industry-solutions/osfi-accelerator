@@ -1,0 +1,16 @@
+resources:
+  jobs:
+    mrm_model_lifecycle:
+      name: "MRM - single model lifecycle"
+      parameters: ${var.job_parameters}
+      tasks:
+        - task_key: model_lifecycle
+          environment_key: core
+          notebook_task:
+            notebook_path: ../notebooks/13_model_lifecycle.py
+      environments:
+        - environment_key: core
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}

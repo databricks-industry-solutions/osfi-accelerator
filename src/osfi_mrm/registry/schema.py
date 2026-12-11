@@ -281,6 +281,27 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     retired_at TIMESTAMP,
     reason STRING
 ) USING DELTA""",
+        # Performance assessments have independent history; refresh/pruning never rewrite it.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.evaluation_runs (
+    evaluation_id STRING,
+    model_key STRING,
+    model_version STRING,
+    model_class STRING,
+    serving_target STRING,
+    model_owner STRING,
+    run_id STRING,
+    run_uri STRING,
+    dataset_uri STRING,
+    dataset_digest STRING,
+    metrics STRING,
+    artifacts STRING,
+    thresholds STRING,
+    outcome STRING,
+    evaluator STRING,
+    notes STRING,
+    recorded_at TIMESTAMP,
+    recorded_by STRING
+) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
     ]
 
 

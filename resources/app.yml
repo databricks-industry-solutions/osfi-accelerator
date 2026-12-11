@@ -6,7 +6,9 @@ resources:
       source_code_path: ../apps/mrm
       lifecycle:
         started: true
-      # Everything runs on behalf of the signed-in user: the app forwards the user's token
+      # Warehouse and Lakebase access both use the signed-in user. Lakebase needs the
+      # postgres scope to mint caller-specific database credentials; iam resolves identity.
+      # The app forwards the user's token
       # (X-Forwarded-Access-Token) with these scopes:
       #   sql                       - registry and guideline-corpus queries on the SQL warehouse
       #   dashboards.genie          - the Ask MRM tab (Genie)
@@ -14,6 +16,8 @@ resources:
       #   files.files               - guideline page images for citation highlighting (volume)
       user_api_scopes:
         - sql
+        - postgres
+        - iam.current-user:read
         - dashboards.genie
         - serving.serving-endpoints
         - files.files
@@ -31,6 +35,16 @@ resources:
           - --timeout
           - "600"
         env:
+          - name: MRM_BACKEND
+            value: ${var.app_backend}
+          - name: PGHOST
+            value: ${var.lakebase_host}
+          - name: PGDATABASE
+            value: ${var.lakebase_database}
+          - name: LAKEBASE_ENDPOINT
+            value: ${var.lakebase_endpoint}
+          - name: MRM_LAKEBASE_SCHEMA
+            value: ${var.lakebase_schema}
           - name: DATABRICKS_WAREHOUSE_ID
             value_from: sql-warehouse
           - name: MRM_CATALOG

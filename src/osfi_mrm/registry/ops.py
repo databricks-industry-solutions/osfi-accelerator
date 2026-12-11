@@ -8,7 +8,7 @@ def model_purge_statements(catalog: str, registry_schema: str) -> list[str]:
 
     Bind the key at execution: ``spark.sql(stmt, args={"model_key": key})``.
     """
-    # signoff_decisions and prevalidation_* are deliberately not purged: they are audit records.
+    # signoff_decisions, evaluation_runs and prevalidation_* are not purged: audit records.
     tables = ["model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings"]
     return [
         f"DELETE FROM {catalog}.{registry_schema}.{t} WHERE model_key = :model_key"

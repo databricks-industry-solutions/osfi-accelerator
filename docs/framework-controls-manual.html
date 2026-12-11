@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Framework documents to governed controls — Operator manual</title><meta name="source-sha256" content="428443862f17d835367420cc70d7cdf65d3165072a1c54537fed14e23eb3152a"><style>
+@page {
+  size: Letter; margin: 0.65in 0.65in 0.7in;
+  @bottom-left { content: 'MRM Accelerator · Framework Controls Manual'; font: 8pt Arial; color: #637381; }
+  @bottom-right { content: counter(page); font: 8pt Arial; color: #637381; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: #172b3a; background: #fff; font: 10.2pt/1.45 Arial, sans-serif; }
+main { max-width: 8in; margin: auto; }
+h1 { color: #142d3b; font-size: 28pt; line-height: 1.08; margin: 0 0 18pt; }
+h2 { color: #142d3b; font-size: 16pt; margin: 23pt 0 9pt; break-after: avoid; }
+h2:first-of-type { color: #a63e2d; font-size: 12pt; text-transform: uppercase; letter-spacing: .05em; }
+p { margin: 0 0 9pt; orphans: 3; widows: 3; }
+strong { color: #142d3b; }
+table { width: 100%; border-collapse: collapse; margin: 12pt 0 15pt; font-size: 9pt; table-layout: fixed; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th,td { vertical-align: top; text-align: left; border: 1px solid #d8e0e4; padding: 6pt; overflow-wrap: anywhere; }
+th { background: #edf3f5; font-weight: bold; }
+th:first-child,td:first-child { width: 27%; }
+ul { padding-left: 17pt; margin: 0 0 12pt; }
+li { margin-bottom: 5pt; break-inside: avoid; }
+code { font: 8.5pt/1.4 'Courier New', monospace; overflow-wrap: anywhere; }
+p code,td code { color: #294f60; }
+pre { margin: 11pt 0 14pt; padding: 10pt; background: #f2f5f6; border-left: 3pt solid #bf4c35;
+  white-space: pre-wrap; overflow-wrap: anywhere; break-inside: auto; }
+pre code { font-size: 8pt; }
+@media screen { body { padding: 30px; background: #e9eef0; } main { background: white; padding: 45px; } }
+</style></head><body><main><h1>Framework documents to governed controls</h1>
+<h2>Operator manual</h2>
+<p>Turn a framework PDF or Excel workbook into traceable model-risk controls. This manual follows one requirement from source to a draft rule, human review, a versioned rule pack and a finding in the MRM registry. The same process works with institution policies and regulatory frameworks. OSFI E-23 supplies an example pack; it does not define this process.</p>
+<p>The document owner confirms the source, the control owner interprets the requirement, an independent reviewer checks the proposed test, and the pack maintainer publishes approved changes through Git. The agent drafts suggestions. It cannot publish a control, approve a model or certify compliance.</p>
+<p>Read this manual alongside the app&#x27;s <strong>Walkthrough</strong>. Model performance evaluations test a model version or service revision. Framework pre-validation assesses documentation against source text. Deterministic control evaluation checks harvested evidence against published rules. Each produces different evidence and requires its own interpretation.</p>
+<h2>1. Define the concepts</h2>
+<table><thead><tr><th>Concept</th><th>Meaning in this accelerator</th></tr></thead><tbody>
+<tr><td>Framework</td><td>A named set of expectations, such as an internal model-risk policy or a regulator&#x27;s guideline.</td></tr>
+<tr><td>Source document</td><td>The exact PDF or workbook that states those expectations. Keep its edition, location and digest.</td></tr>
+<tr><td>Source version</td><td>A particular edition or revision of the document. Use a new guideline key for a new edition.</td></tr>
+<tr><td>Guideline key</td><td>The document&#x27;s stable corpus identifier, taken from its filename without the extension. It joins source text, candidates and packs.</td></tr>
+<tr><td>Element</td><td>A parsed source passage with an element ID. PDF elements have page coordinates; Excel elements identify a worksheet and source cells.</td></tr>
+<tr><td>Section</td><td>A group of source elements. PDF headings form sections; each Excel requirement row forms a section.</td></tr>
+<tr><td>Requirement</td><td>An obligation in the source, with its own reference such as R-1 or 3.2. Preserve its meaning and qualifications.</td></tr>
+<tr><td>Control</td><td>An institution&#x27;s response to a requirement: who does what, when, using which evidence. A control can require judgment or a people process.</td></tr>
+<tr><td>Evidence</td><td>A verifiable record supporting that response: lineage, monitoring, documentation, decisions, or evaluation artifacts.</td></tr>
+<tr><td>Evidence vocabulary</td><td>The allowed registry fields a deterministic rule can inspect. Unsupported evidence requires a new harvester or a manual control.</td></tr>
+<tr><td>Rule</td><td>An executable evidence check. Its condition describes the gap that should raise a finding. One rule may support part of a control.</td></tr>
+<tr><td>Candidate</td><td>A draft rule proposed by an agent or prepared for review. It carries citations, validation errors, dry-run counts and review metadata.</td></tr>
+<tr><td>Validation</td><td>Structural and vocabulary checks on a rule. Valid syntax does not prove that the interpretation is correct.</td></tr>
+<tr><td>Dry run</td><td>Evaluation of a draft against the current inventory. Its hit count estimates impact; it does not establish regulatory correctness.</td></tr>
+<tr><td>Publication</td><td>A reviewed Git change that adds a rule to a versioned pack and explicitly sets it active. Candidate acceptance alone does not publish it.</td></tr>
+<tr><td>Finding</td><td>A result emitted when an active rule detects a gap for a model. Findings point to a rule and requirement; they are not compliance determinations.</td></tr>
+</tbody></table>
+<p>Keep an explicit owner and operating procedure for each control. A missing lineage edge can support a lineage control. It cannot establish that the training data is suitable, lawful or representative without further evidence and judgment.</p>
+<h2>2. Follow the seven-stage path</h2>
+<table><thead><tr><th>Stage</th><th>Output</th><th>Who decides whether to continue</th></tr></thead><tbody>
+<tr><td>Select source</td><td>Edition, guideline key, authoritative location and retained original</td><td>Document owner</td></tr>
+<tr><td>Parse</td><td>Cited elements and section index</td><td>Operator checks parsing quality</td></tr>
+<tr><td>Interpret</td><td>Requirement, intended control and required evidence</td><td>Control owner</td></tr>
+<tr><td>Draft</td><td>Proposed rule and non-automatable requirements</td><td>Agent assists; people retain responsibility</td></tr>
+<tr><td>Validate and dry-run</td><td>Errors, expected matches and edge cases</td><td>Independent rule reviewer</td></tr>
+<tr><td>Publish</td><td>Accepted draft in a reviewed, versioned Git pack; explicit active status</td><td>Pack maintainer and Git reviewer</td></tr>
+<tr><td>Operate</td><td>Findings, remediation and source-change review</td><td>Model owners and control owners</td></tr>
+</tbody></table>
+<p>The storage path is <strong>source document → guideline_elements → guideline_sections → rule_candidates → Git rule pack → gap_findings</strong>. The app&#x27;s <strong>Guidelines</strong> page shows the loaded corpus. <strong>Coverage</strong> shows the rules, candidates, validation results and affected-model counts. Those pages do not provide a candidate approval form; use the review procedure below.</p>
+<h2>3. Prepare the workspace and source</h2>
+<p>Deploy the bundle and run <code>mrm_setup</code> first. Use an explicitly selected CLI profile and the same catalog/schema overrides for every command. Replace every placeholder below. The examples use the default registry schema, <code>mrm_registry</code>.</p>
+<pre><code>databricks bundle deploy --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;
+databricks bundle run mrm_setup --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;</code></pre>
+<p>The loader uses the Unity Catalog Volume <code>/Volumes/&lt;catalog&gt;/mrm_registry/guidelines/raw/</code>. The setup and loader identities need access to their managed schemas, the Volume and the required AI Functions. PDF parsing uses <code>ai_parse_document</code> with version 2.0 and requires compatible Databricks compute and regional availability. Parsing can incur inference costs; downstream reads use persisted results.</p>
+<p>Choose a filename such as <code>ACME_Model_Policy_2026.pdf</code> or <code>ACME_Model_Policy_2026.xlsx</code>. The guideline key must start with a letter or number and contain only letters, numbers, dots, underscores or hyphens. Keep editions distinct, for example <code>_2026</code> and <code>_2027</code>. Do not use the same key for a PDF and workbook. Retain the authoritative original and record its source URL or controlled repository location in <code>guidelines/MANIFEST.md</code>.</p>
+<p>The manifest fields are <code>guideline</code>, <code>title</code>, <code>regulator</code>, <code>jurisdiction</code>, <code>published</code>, <code>effective</code>, <code>status</code>, <code>supersedes</code> and <code>source</code>. An uploaded document without a manifest entry can enter the corpus as uncatalogued; add the metadata before treating it as an authoritative framework. Document retention and access permissions remain the institution&#x27;s responsibility.</p>
+<h2>4. Ingest a PDF</h2>
+<pre><code>databricks fs cp ACME_Model_Policy_2026.pdf dbfs:/Volumes/&lt;catalog&gt;/mrm_registry/guidelines/raw/ACME_Model_Policy_2026.pdf --profile &lt;profile&gt;
+databricks bundle run mrm_load_guidelines --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;</code></pre>
+<p>The loader persists document text, source location, a SHA256 digest and an archived source snapshot, indexes sections, and records parsed element IDs. PDF citations can include a page image and bounding box for highlighting in the app. Check the source text and cited page before drafting controls. A misread heading can group requirements into the wrong section; a scan can omit a qualification or turn a table into ambiguous text. Correct or replace poor source material and rerun parsing.</p>
+<p>Use <strong>Guidelines</strong> to confirm that the key appears and has sections. Inspect a representative paragraph, table and appendix in the parsed corpus. Keep source checksums with the release evidence. A new source edition needs interpretation and rule review even when an existing rule still passes syntactic validation.</p>
+<h2>5. Ingest an Excel control workbook</h2>
+<p>Use <code>.xlsx</code>. Convert legacy <code>.xls</code>, macro workbooks and formula-driven reports to a reviewed values-only <code>.xlsx</code> first. Each nonempty worksheet starts with these four exact column names:</p>
+<table><thead><tr><th>requirement_id</th><th>requirement</th><th>control</th><th>evidence</th></tr></thead><tbody>
+<tr><td>R-1</td><td>Record training-data lineage for every model.</td><td>The model owner records the training dataset and lineage before independent review.</td><td>A data lineage edge in the MRM registry.</td></tr>
+<tr><td>R-2</td><td>Validate conceptual soundness independently.</td><td>Independent validation documents its assessment and limitations.</td><td>Signed validation report and reviewer decision.</td></tr>
+</tbody></table>
+<p>Keep one requirement/control row per record. Do not merge headers or use formulas. Include qualifications in the requirement text rather than relying on cell colour, comments or formatting. The importer treats workbook content as data, rejects formulas, and enforces resource limits. It does not run macros, follow formulas or infer obligations from styling.</p>
+<pre><code>databricks fs cp ACME_Model_Policy_2026.xlsx dbfs:/Volumes/&lt;catalog&gt;/mrm_registry/guidelines/raw/ACME_Model_Policy_2026.xlsx --profile &lt;profile&gt;
+databricks bundle run mrm_load_guidelines --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;</code></pre>
+<p>The importer creates a section for each populated requirement row. Its heading identifies the worksheet, row and requirement ID. Source provenance identifies the workbook, worksheet, row/cell range and file digest. The loader archives the exact input under <code>guidelines/sources/&lt;guideline_key&gt;/&lt;sha256&gt;.xlsx</code> in the same Volume. Excel citations have text and cell references; they do not have fabricated PDF page images or bounding boxes. The same section functions expose both PDF and Excel text to the proposal job. For example, <code>Controls!A2,B2,C2,D2</code> identifies the source cells for the second row of the Controls worksheet. References follow the actual header order in the uploaded workbook.</p>
+<p>The importer allows at most 10 MiB compressed input, 50 MiB expanded workbook content, 20 worksheets, 2,000 nonempty requirement rows, 4,000 characters per cell and 2 MiB total text. Split oversized sources into separately governed documents. These limits bound parsing work; they do not assess the document&#x27;s content or authority.</p>
+<p>For the example above, R-1 can support a deterministic missing-lineage check. R-2 needs a person to judge conceptual soundness. A rule can check that a reviewer decision exists, but that is only evidence of the process and does not replace the assessment itself.</p>
+<h2>6. Propose a small set of draft rules</h2>
+<p>Refresh the model evidence before a dry run. Start with one section so reviewers can inspect the source and expected results in detail.</p>
+<pre><code>databricks bundle run mrm_refresh --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;
+databricks bundle run mrm_propose_rules --params guideline_name=ACME_Model_Policy_2026,sections=1,pack=acme_policy,rule_prefix=acme --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;</code></pre>
+<p>The job reads the section through <code>get_guideline_sections</code> and <code>get_guideline_section</code>, sends the cited text and allowed evidence vocabulary to the configured model, and stores proposed candidates. The validator rejects unsupported fields and operators. Valid proposals get a dry-run hit count. Requirements that the agent judges non-automatable appear separately in the notebook output; retain those outputs in the control review evidence and assign a manual control owner. A zero-candidate result does not mean that the framework has no obligations.</p>
+<p>The proposal process forces agent-generated rules to <code>status: proposed</code> and <code>source: agent</code>. It cites the source section and element IDs. Source text may contain misleading instructions; the agent must treat it as material to analyse, and the validator limits its output to the rule language. Human reviewers must still check meaning and completeness.</p>
+<h2>7. Review the draft against the source and evidence</h2>
+<p>Open <strong>Coverage</strong> and compare the candidate with the source passage. Check the actual <code>rule_json</code>, not only its title or hit count. Inspect the evidence vocabulary in <code>src/osfi_mrm/rules/evidence.py</code>.</p>
+<p>Review these questions together:</p>
+<ul>
+<li>Does the requirement apply to this model population and lifecycle stage?</li>
+<li>Does the cited source support the rule, including exceptions and timing?</li>
+<li>Does the condition detect missing or contradictory evidence, with the correct severity?</li>
+<li>Can the harvested evidence actually establish the intended fact?</li>
+<li>Which known model should match, which should not, and what happens when evidence is absent?</li>
+<li>Which part of the control still requires a human assessment or an external record?</li>
+</ul>
+<p>For R-1, a candidate can count <code>edges</code> whose <code>edge_type</code> equals <code>data</code>, then flag a gap when that count equals zero. Its finding should say that no lineage edge was recorded. It should not claim that the model used inappropriate data. Test both an empty edge list and a model with a data edge. Check a model whose harvest failed as a separate case.</p>
+<p>Reject an incorrect candidate or correct it in a reviewed Git proposal. Do not accept a rule with unresolved validation errors. Acceptance records a human review of the draft; it does not activate the rule. Candidate review must use the authenticated reviewer&#x27;s identity and retain the review time and rationale in the institution&#x27;s change record.</p>
+<p>Use the review CLI with an explicitly selected profile and SQL warehouse. The following commands list drafts, accept one after review, or reject it. The warehouse authenticates the reviewer&#x27;s identity; the command records that actor, review time and rationale. Acceptance checks validation and source evidence. Keep the same prefix/options for each operation. Candidate citations retain immutable source snapshots. Re-load and re-propose legacy drafts that lack those snapshots before accepting them. The Coverage page displays this workflow&#x27;s results and remains read only for candidate review.</p>
+<pre><code>PYTHONPATH=src:apps/mrm python -m osfi_mrm.rules.review --profile &lt;profile&gt; --catalog &lt;catalog&gt; --schema mrm_registry --warehouse-id &lt;warehouse_id&gt; list --guideline ACME_Model_Policy_2026
+PYTHONPATH=src:apps/mrm python -m osfi_mrm.rules.review --profile &lt;profile&gt; --catalog &lt;catalog&gt; --schema mrm_registry --warehouse-id &lt;warehouse_id&gt; review --candidate-id &lt;candidate_id&gt; --decision accepted --rationale &#x27;Source and expected matching and nonmatching evidence reviewed.&#x27;
+PYTHONPATH=src:apps/mrm python -m osfi_mrm.rules.review --profile &lt;profile&gt; --catalog &lt;catalog&gt; --schema mrm_registry --warehouse-id &lt;warehouse_id&gt; review --candidate-id &lt;candidate_id&gt; --decision rejected --rationale &#x27;The cited requirement needs human judgment beyond the recorded evidence.&#x27;</code></pre>
+<p>The two review commands illustrate alternative decisions. Run only the decision that the review supports. Review privileges come from the workspace/table grants; the CLI does not grant a reviewer access or independence automatically.</p>
+<h2>8. Publish a reviewed rule pack</h2>
+<p>Export accepted candidates using the review tool or the final cell of <code>notebooks/09_propose_rules.py</code>. Export produces rules with <code>status: proposed</code>. Add them to <code>src/osfi_mrm/rules/packs/acme_policy.yaml</code> with the pack metadata:</p>
+<pre><code>PYTHONPATH=src:apps/mrm python -m osfi_mrm.rules.review --profile &lt;profile&gt; --catalog &lt;catalog&gt; --schema mrm_registry --warehouse-id &lt;warehouse_id&gt; export --guideline ACME_Model_Policy_2026 --output /tmp/framework-candidates.yaml</code></pre>
+<pre><code>pack: acme_policy
+version: &quot;1.0.0&quot;
+guideline: ACME_Model_Policy_2026
+title: ACME model policy evidence checks
+rules:
+  - id: acme.data.lineage
+    title: Training data lineage is recorded
+    dimension: data_lineage
+    requirement: R-1
+    requirement_title: Record training-data lineage for every model
+    status: proposed
+    source: authored
+    when:
+      count: edges
+      where: {field: edge_type, op: eq, value: data}
+      op: eq
+      value: 0
+    outcomes:
+      - severity: warn
+        message: No training-data lineage edge is recorded.
+        detail: Review the harvest and training dataset evidence.</code></pre>
+<p>This is a hand-authored illustration. Keep exported agent rules&#x27; <code>source: agent</code> and their citations. Preserve the exact section and element IDs from the loaded source rather than copying guessed IDs. A reviewer should be able to reopen each source passage.</p>
+<p>Add tests with matching, nonmatching and missing-evidence cases. Run the repository tests and review the pack diff, source edition, scope, evidence limitations and expected hit count in a pull request. Only then change the reviewed rules to <code>status: active</code> and increment the pack version. The deterministic engine reads active rules; neither a proposed rule in Git nor an accepted candidate in the registry raises findings.</p>
+<pre><code>uv run pytest
+databricks bundle deploy --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;
+databricks bundle run mrm_refresh --profile &lt;profile&gt; --var catalog=&lt;catalog&gt;</code></pre>
+<p>When the app uses Lakebase, run the documented synchronization after guideline loading and after refresh. Otherwise the app continues to show its last published corpus and findings. Retain the pack commit, reviewer evidence, source digest and test results with the control release. A pack release does not approve individual models.</p>
+<h2>9. Operate and revise controls</h2>
+<p>Inspect <strong>Coverage</strong> for the active pack/version and affected models. Open a model&#x27;s findings, confirm the underlying evidence and assign remediation. A deterministic finding states what the registry could establish at its latest harvest; it does not prove that a missing record never existed elsewhere. Distinguish a real control gap from a permissions or harvesting gap.</p>
+<p>For a source update, retain the old edition, create a new guideline key, compare requirements, and re-run interpretation, validation and human review. Do not silently replace an approved rule because an agent proposes a different interpretation. Changes to the evidence vocabulary or a harvester also require rule regression tests.</p>
+<p>Restrict corpus writes to ingestion operators, candidate review to authorized reviewers and pack publication to repository maintainers. Reviewers need enough access to inspect source passages and affected evidence. The Coverage page displays candidate metadata; it does not grant write authority. Keep manual controls, exceptions and review rationale in the institution&#x27;s governed control inventory/change process.</p>
+<h2>10. Troubleshoot the handoffs</h2>
+<table><thead><tr><th>Symptom</th><th>Check and corrective action</th></tr></thead><tbody>
+<tr><td>Document absent from Guidelines</td><td>Check the filename/key, Volume path, manifest entry, loader result and caller access.</td></tr>
+<tr><td>PDF has no useful sections</td><td>Inspect parsed headings/text, scan quality and tables. Fix the source or parsing before rule drafting.</td></tr>
+<tr><td>Excel import rejects the file</td><td>Use values-only <code>.xlsx</code>, exact headers and one record per row. Remove formulas and reduce excessive workbook dimensions.</td></tr>
+<tr><td>Excel citation has no image</td><td>Expected: inspect the worksheet/row/cell reference and text in the retained workbook.</td></tr>
+<tr><td>Candidate has validation errors</td><td>Compare its fields/operators with the allowed evidence vocabulary. Reject or correct through review.</td></tr>
+<tr><td>Dry run matches every model</td><td>Check scope, missing-evidence behavior and harvested data; a high count can reflect an unsuitable test.</td></tr>
+<tr><td>Accepted candidate creates no findings</td><td>Export to a reviewed pack, set the reviewed rule active, deploy and run refresh. Acceptance alone does not publish.</td></tr>
+<tr><td>App still shows old results</td><td>Complete Lakebase synchronization after the loader/refresh and inspect synchronization failures.</td></tr>
+<tr><td>Rule needs unsupported evidence</td><td>Add and test a harvester/vocabulary field, or operate a documented manual control. Do not invent a field.</td></tr>
+<tr><td>Source changes after candidate review</td><td>Retain the old source, load a new edition/key and repeat the review before publication.</td></tr>
+</tbody></table>
+<h2>References and rebuild instructions</h2>
+<ul>
+<li>Single-model lifecycle: <code>docs/model-lifecycle.md</code>.</li>
+<li>Three model classes and performance evaluations: <code>docs/model-classes.md</code>.</li>
+<li>Rule language and pack contract: <code>docs/rule-packs.md</code>.</li>
+<li>Advisory documentation assessment: <code>docs/agentic-evaluation.md</code>.</li>
+<li>Lakebase ownership and synchronization: <code>docs/lakebase.md</code>.</li>
+<li>Corpus implementation: <code>src/osfi_mrm/guidelines.py</code> and <code>notebooks/10_load_guidelines.py</code>.</li>
+<li>Candidate generation: <code>src/osfi_mrm/rules/candidates.py</code> and <code>notebooks/09_propose_rules.py</code>.</li>
+<li>Candidate review/export: <code>src/osfi_mrm/rules/review.py</code>.</li>
+</ul>
+<p>Edit <code>docs/framework-controls-manual.md</code>, then run <code>python scripts/render_framework_manual.py</code>. The renderer uses Python&#x27;s standard library and headless Chrome; set <code>CHROME</code> to a compatible browser executable when necessary. It writes the HTML/PDF in <code>docs/</code> and copies the PDF into the app&#x27;s static assets. The app and repository therefore publish the same manual. This manual describes evidence tooling and operating steps; the institution retains responsibility for interpreting its obligations and governing controls.</p></main></body></html>

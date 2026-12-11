@@ -1,36 +1,49 @@
-# OSFI E-23 Model Risk Management Accelerator
+# OSFI Model Risk Management Accelerator
 
 [![Databricks](https://img.shields.io/badge/Databricks-Solution_Accelerator-FF3621?style=for-the-badge&logo=databricks)](https://databricks.com)
 [![Unity Catalog](https://img.shields.io/badge/Unity_Catalog-Enabled-00A1C9?style=for-the-badge)](https://docs.databricks.com/en/data-governance/unity-catalog/index.html)
 [![Serverless](https://img.shields.io/badge/Serverless-Compute-00C851?style=for-the-badge)](https://docs.databricks.com/en/compute/serverless.html)
 
-OSFI Guideline E-23 (effective May 1, 2027) expects federally regulated financial institutions to
-keep a complete model inventory, govern every model in proportion to its risk across its whole
-lifecycle, and show the evidence. On Databricks that evidence already exists, in Unity Catalog,
-MLflow, Model Serving and Lakehouse Monitoring. This accelerator **reads** it into one governed
-registry, checks it against E-23 with versioned rules, records review and approval as the people
-who make them, measures the published risk appetite against the approved inventory, and shows it
-all in an app and a Genie space. It never changes the models it governs.
+Follow one model from development to monitored use: train and register it in MLflow and Unity
+Catalog, inspect its evaluation evidence in the MRM registry, record independent review and
+approval, deploy the approved version, and monitor its performance. The registry collects
+evidence from native Databricks assets; the app connects that evidence to governed decisions.
+The explicit sample lifecycle job trains and deploys the worked example.
 
-- **What it must do, and where each requirement is met:** [docs/requirements.md](docs/requirements.md)
-- **E-23 requirement by requirement, interactive:** [docs/e23-guide.html](docs/e23-guide.html)
-  (also the app's **E-23 guide**, which boxes each passage on your loaded copy of E-23)
-- **Two-page customer brief:** [docs/solution-brief.pdf](docs/solution-brief.pdf)
-  (source `docs/solution-brief.html`; re-render with `scripts/render_brief.sh`)
-- **Rule-level mapping:** [docs/e23-mapping.md](docs/e23-mapping.md)
+Start with the [single-model walkthrough](docs/model-lifecycle.md), also available through the
+app's **Walkthrough** navigation. Use [Lakebase](docs/lakebase.md) for fast operational reads and
+transactional data entry. Add institution-specific frameworks and controls after the lifecycle
+is clear. OSFI E-23 supplies the shipped example rule pack and risk-tier policy; it does not
+define the app's navigation or the lifecycle sequence.
+
+Supporting references: [requirements](docs/requirements.md), [architecture](docs/architecture.md),
+[rule packs](docs/rule-packs.md), [OSFI rule mapping](docs/e23-mapping.md), and the
+[customer brief](docs/solution-brief.pdf). The [standalone E-23 reference](docs/e23-guide.html)
+remains in the documentation for framework-specific research.
 
 ![Architecture](docs/images/architecture.png)
+
+For MLflow ML, a custom LLM with its own trained weights, and provider or Databricks model
+services, follow [Three model classes, one lifecycle](docs/model-classes.md). Each class records
+versioned performance evaluations in the MRM registry before independent review and approval.
+
+To turn a framework PDF or Excel workbook into governed evidence checks, use the
+[framework controls manual](docs/framework-controls-manual.md) or its
+[PDF edition](docs/framework-controls-manual.pdf), also available on the app's Guidelines and
+Coverage pages. It defines the concepts and follows source ingestion, draft extraction,
+human review, validation, publication and ongoing findings.
 
 ## What's included
 
 | Component | What it provides |
 |---|---|
+| Single-model walkthrough | One synthetic credit model: train/register/evaluate, refresh evidence, review/approve, serve the exact approved version, monitor. See [docs/model-lifecycle.md](docs/model-lifecycle.md) |
 | Refresh job | Discovers models in scope, harvests their evidence, runs the rule pack, measures the risk appetite, reports models not yet inventoried, and archives models that left scope |
 | Registry | Delta tables and views in one schema: inventory, lineage, monitoring, documentation, findings, decisions, sign-off status, appetite, history, coverage. See [docs/architecture.md](docs/architecture.md) |
 | Rule pack | `src/osfi_mrm/rules/packs/osfi_e23.yaml`: deterministic rules numbered by E-23 principle, and the risk-tier policy. See [docs/rule-packs.md](docs/rule-packs.md) |
 | Sign-off | Reviewers and approvers decide as themselves, with independence, residual risk and the tier policy enforced. See [docs/signoff.md](docs/signoff.md) |
 | Risk appetite | Published limits measured on every refresh; each alerts by email or blocks approvals until remediated. A synthetic sample statement ships. See [docs/risk-appetite.md](docs/risk-appetite.md) |
-| MRM app | Overview, printable evidence pack per model, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
+| MRM app | Walkthrough, Overview, printable evidence pack per model, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
 | Genie space | Instructions, example SQL and benchmarks over the registry and the `mrm_metrics` metric view |
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
@@ -61,18 +74,41 @@ all in an app and a Genie space. It never changes the models it governs.
 - Databricks CLI >= 1.14.0.
 - Access to a Databricks-hosted foundation model endpoint (default `databricks-claude-sonnet-4-6`).
 
-## Install
+## Start with one model
 
 ```bash
-databricks bundle deploy --var catalog=<your_catalog>
-databricks bundle run osfi_mrm_install --var catalog=<your_catalog>
-databricks bundle run mrm_registry --var catalog=<your_catalog>   # restart the app (see below)
+databricks bundle deploy --profile <profile> --var catalog=<your_catalog>
+databricks bundle run mrm_setup --profile <profile> --var catalog=<your_catalog>
+databricks bundle run mrm_model_lifecycle --params lifecycle_step=train --profile <profile> --var catalog=<your_catalog>
+databricks bundle run mrm_refresh --profile <profile> --var catalog=<your_catalog>
 ```
 
-Add `-p <profile>` to select a CLI profile, and `--var warehouse_id=<id>` if needed (see above).
+Choose a profile explicitly and add `--var warehouse_id=<id>` if needed (see prerequisites).
+Open the app's **Walkthrough**, select the new `pd_lifecycle` model, and complete independent
+review and approval before running the separate `serve` step. The
+[walkthrough](docs/model-lifecycle.md) gives the commands, expected evidence, and monitoring
+step. With Lakebase enabled, run the documented synchronization after refresh and after app
+decisions so Unity Catalog deployment gates see current evidence.
 
-Alternatively, in the workspace: clone this repository into a Git folder, open the Asset Bundle
-editor, click **Deploy**, then run the job **OSFI MRM - install** from the Deployments tab.
+The setup job creates the registry and samples schemas and marks them as accelerator-managed.
+It refuses to use an existing unmarked schema; choose other names with
+`--var registry_schema=<name>` / `--var samples_schema=<name>`.
+The app deploys as `mrm-registry-<target>`; find its URL with
+`databricks bundle summary --profile <profile> --var catalog=<your_catalog>`.
+
+## Optional: populate the four-workload showcase
+
+The larger showcase demonstrates an already served credit-risk classifier, a claims GLM,
+a capital simulation and an underwriting agent. Its sample jobs create serving endpoints
+before MRM review to populate illustrative evidence. Use the single-model walkthrough above
+to follow the approval-before-serving sequence.
+
+```bash
+databricks bundle run osfi_mrm_install --profile <profile> --var catalog=<your_catalog>
+```
+
+Alternatively, clone this repository into a workspace Git folder, deploy through the Asset
+Bundle editor, and run **OSFI MRM - install** for the showcase.
 
 The install job runs four stages in order: `setup` (schemas, tables, Genie space, app grants),
 `sample_models` (the four workloads), `mrm_refresh` (discover, harvest, gap analysis, risk appetite) and
@@ -89,14 +125,11 @@ that it is not set up.
 If the workspace has reached its data-quality monitor quota, the samples log a warning and continue
 without their monitors; the registry then reports the corresponding monitoring gaps.
 
-The setup job creates the registry and samples schemas and marks them as accelerator-managed. It
-refuses to run if either schema already exists without that marker; choose other names with
-`--var registry_schema=<name>` / `--var samples_schema=<name>`.
-
 **Access to the app.** Every read runs on behalf of the signed-in user (scopes `sql` and
 `dashboards.genie`), so each viewer needs `CAN_USE` on the warehouse, `SELECT` on the registry
 tables, and `CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Unity Catalog grants
-decide what each person sees.
+decide what each person sees in warehouse mode. Lakebase mode uses caller-specific PostgreSQL
+roles and grants; follow [Lakebase setup and migration](docs/lakebase.md) before enabling it.
 
 
 
@@ -167,18 +200,18 @@ resources such as endpoints and schemas may then be left behind).
 
 ```
 databricks.yml        Bundle: variables and targets
-resources/            Jobs (install, setup, sample models, refresh, validate, load guidelines,
+resources/            Jobs (model lifecycle, install, setup, sample models, refresh, validate, load guidelines,
                       pre-validate, propose rules, teardown) and the app
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown
 dashboards/           The MRM executive AI/BI dashboard
 skills/               Genie One skills (mrm-board-pack)
-samples/              Four synthetic sample workloads (credit PD is the fully documented E-23 example)
+samples/              Synthetic workloads; credit_pd also powers the single-model walkthrough
 guidelines/           Guideline catalog (MANIFEST.md); PDFs are downloaded, not committed
 apps/mrm/             Databricks App (Flask + a static single-page UI) and mrm_agent, the
                       pre-validation agent shared by the app and the jobs
-docs/                 Requirements, interactive E-23 guide, brief, architecture and data model,
+docs/                 Model lifecycle walkthrough, Lakebase, requirements, brief, architecture and data model,
                       E-23 mapping, rule packs, sign-off, risk appetite, pre-validation,
                       bring-your-own-models, configuration; samples/ (synthetic appetite statement)
 tests/                Unit and bundle-contract tests

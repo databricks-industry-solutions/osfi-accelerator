@@ -1,5 +1,9 @@
 # Rule packs and the agent-to-rule path
 
+Start with the [framework controls manual](framework-controls-manual.md)
+([PDF](framework-controls-manual.pdf)) for definitions, PDF/Excel ingestion, a worked example,
+human review and publication steps. This reference specifies the rule language and pack contract.
+
 Gap findings come from **rule packs**: one YAML file per guideline in
 `src/osfi_mrm/rules/packs/`. A rule is data, not code. The same validator and evaluator accept a
 rule that a person writes and a rule that an agent proposes, and every pack reads the same

@@ -34,6 +34,13 @@ class Settings:
     local_dev: bool = False
     llm_endpoint: str = DEFAULT_LLM_ENDPOINT
 
+    backend: str = "warehouse"
+    lakebase_schema: str = "mrm_registry"
+    lakebase_endpoint: str = ""
+    pghost: str = ""
+    pgdatabase: str = ""
+    pgport: int = 5432
+
     @property
     def registry(self) -> str:
         return f"{self.catalog}.{self.schema}"
@@ -44,7 +51,32 @@ class Settings:
         warehouse = (env.get("DATABRICKS_WAREHOUSE_ID") or "").strip()
         if not warehouse:
             raise SettingsError("DATABRICKS_WAREHOUSE_ID is not set")
+        backend = env.get("MRM_BACKEND", "warehouse").strip()
+        if backend not in ("warehouse", "lakebase"):
+            raise SettingsError("MRM_BACKEND must be warehouse or lakebase")
+        if backend == "lakebase":
+            for key in ("LAKEBASE_ENDPOINT", "PGHOST", "PGDATABASE"):
+                if not env.get(key):
+                    raise SettingsError(f"{key} is required for Lakebase")
+            if not re.fullmatch(
+                r"projects/[^/]+/branches/[^/]+/endpoints/[^/]+", env["LAKEBASE_ENDPOINT"]
+            ):
+                raise SettingsError("LAKEBASE_ENDPOINT must name an Autoscaling endpoint")
+        try:
+            port = int(env.get("PGPORT", "5432"))
+        except ValueError as e:
+            raise SettingsError("PGPORT must be an integer") from e
+        if not 1 <= port <= 65535:
+            raise SettingsError("PGPORT must be between 1 and 65535")
         return cls(
+            backend=backend,
+            lakebase_schema=identifier(
+                env.get("MRM_LAKEBASE_SCHEMA", "mrm_registry"), "MRM_LAKEBASE_SCHEMA"
+            ),
+            lakebase_endpoint=env.get("LAKEBASE_ENDPOINT", ""),
+            pghost=env.get("PGHOST", ""),
+            pgdatabase=env.get("PGDATABASE", ""),
+            pgport=port,
             catalog=identifier((env.get("MRM_CATALOG") or "").strip(), "MRM_CATALOG"),
             schema=identifier(
                 (env.get("MRM_REGISTRY_SCHEMA") or "mrm_registry").strip(), "MRM_REGISTRY_SCHEMA"

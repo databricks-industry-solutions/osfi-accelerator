@@ -83,10 +83,13 @@ class RegistryReader:
         pv_findings, _ = (self._optional(queries.MODEL_PREVALIDATION_FINDINGS, model_key=model_key)
                           if pv_available else ([], False))
         docs, docs_available = self._optional(queries.MODEL_DOCUMENTATION, model_key=model_key)
+        evaluations, evaluations_available = self._optional(queries.MODEL_EVALUATIONS,
+                                                           model_key=model_key)
         policies, _ = self._optional(queries.TIER_POLICY)
         consumers, _ = self._optional(queries.MODEL_CONSUMERS, model_key=model_key)
         return {
             "inventory": inv[0],
+            "evaluations": {"available": evaluations_available, "runs": evaluations},
             "documentation": decode_documentation(docs[0]) if docs else None,
             "documentation_available": docs_available,
             "guidance": guidance.sections(),

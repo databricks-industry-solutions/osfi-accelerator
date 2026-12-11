@@ -34,6 +34,14 @@ def test_ensure_endpoint_updates_when_present():
     w.serving_endpoints.put_ai_gateway.assert_called_once()
 
 
+def test_separate_lifecycle_endpoint_keeps_its_own_inference_log():
+    w = MagicMock()
+    ensure_endpoint(w, "lifecycle", "c.s.pd_lifecycle", "2", "c", "s",
+                    inference_prefix="lifecycle_inference")
+    config = w.serving_endpoints.put_ai_gateway.call_args.kwargs["inference_table_config"]
+    assert config.table_name_prefix == "lifecycle_inference"
+
+
 def test_ensure_endpoint_waits_for_in_progress_update_before_updating():
     w = MagicMock()
     w.serving_endpoints.get.return_value.state.config_update = EndpointStateConfigUpdate.IN_PROGRESS

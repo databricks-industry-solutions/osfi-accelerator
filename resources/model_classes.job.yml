@@ -1,0 +1,50 @@
+resources:
+  jobs:
+    mrm_model_classes:
+      name: "MRM - custom LLM and model service lifecycle"
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: registry_schema
+          default: ${var.registry_schema}
+        - name: samples_schema
+          default: ${var.samples_schema}
+        - name: workspace_dir
+          default: ${workspace.root_path}
+        - name: model_class
+          default: custom_llm
+        - name: class_step
+          default: register
+        - name: model_version
+          default: ""
+        - name: model_owner
+          default: ""
+        - name: source_model
+          default: ""
+        - name: source_revision
+          default: ""
+        - name: fine_tune_steps
+          default: "5"
+        - name: model_service
+          default: ""
+        - name: service_revision
+          default: ""
+        - name: service_config_path
+          default: ""
+      tasks:
+        - task_key: model_class_lifecycle
+          environment_key: language_model
+          notebook_task:
+            notebook_path: ../notebooks/14_model_classes.py
+            base_parameters:
+              custom_model_code: ${workspace.file_path}/samples/custom_llm/model.py
+      environments:
+        - environment_key: language_model
+          spec:
+            client: "4"
+            dependencies:
+              - ${workspace.file_path}
+              - torch>=2.6,<3
+              - transformers>=4.51,<5
+              - accelerate>=1.6,<2
+              - openai>=2.0,<3

@@ -8,6 +8,9 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
+
+_lakebase_lock = threading.Lock()
 
 from flask import Flask, g, send_from_directory
 from flask_restx import Api
@@ -30,8 +33,12 @@ def _configure_logging() -> None:
     logger.propagate = False
 
 
-def create_app(settings: Settings | None = None, client_factory=None, executor_factory=None,
-               complete_factory=None):
+def create_app(
+    settings: Settings | None = None,
+    client_factory=None,
+    executor_factory=None,
+    complete_factory=None,
+):
     """Application factory. The factories are injectable so tests run without a workspace."""
     _configure_logging()
     app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -40,6 +47,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     app.config["MRM_EXECUTOR_FACTORY"] = executor_factory or (
         lambda client, s: SqlExecutor(client, s.warehouse_id)
     )
+    app.config["MRM_LAKEBASE_POOLS"] = None
     app.config["MRM_SPACE_RESOLVER"] = SpaceResolver()
     if complete_factory is None:
         from mrm_app.prevalidate import serving_complete as complete_factory
@@ -142,7 +150,22 @@ def current_executor():
     from flask import current_app
 
     if "mrm_executor" not in g:
-        g.mrm_executor = current_app.config["MRM_EXECUTOR_FACTORY"](
-            current_client(), current_settings()
-        )
+        s = current_settings()
+        client = current_client()
+        if s.backend == "lakebase":
+            from flask import request
+
+            from mrm_app.auth import TOKEN_HEADER
+            from mrm_app.lakebase import LakebasePools, executor
+
+            # Lazy process-level pools; no connection or token generation at import time.
+            with _lakebase_lock:
+                if current_app.config["MRM_LAKEBASE_POOLS"] is None:
+                    current_app.config["MRM_LAKEBASE_POOLS"] = LakebasePools(s)
+            token = request.headers.get(TOKEN_HEADER)
+            if not token:
+                raise AuthError("Lakebase requires a forwarded user credential", 401)
+            g.mrm_executor = executor(client, s, current_app.config["MRM_LAKEBASE_POOLS"], token)
+        else:
+            g.mrm_executor = current_app.config["MRM_EXECUTOR_FACTORY"](client, s)
     return g.mrm_executor

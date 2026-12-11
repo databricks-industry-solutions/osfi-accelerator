@@ -30,6 +30,7 @@ Imports
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import datetime
 
 
@@ -358,8 +359,7 @@ def write_tier_policy(spark, catalog: str, registry_schema: str, rows: list[dict
 
 
 def write_rule_candidates(spark, catalog: str, registry_schema: str, rows: list[dict]) -> None:
-    """Upsert ``rule_candidates`` by ``candidate_id`` (a re-proposal replaces its old row,
-    except that a candidate a person already reviewed keeps its review)."""
+    """Atomically refresh drafts while preserving concurrent human review decisions."""
     if not rows:
         return
     from pyspark.sql.types import (
@@ -373,15 +373,6 @@ def write_rule_candidates(spark, catalog: str, registry_schema: str, rows: list[
     )
 
     table = f"{catalog}.{registry_schema}.rule_candidates"
-    reviewed = {r["candidate_id"] for r in spark.sql(
-        f"SELECT candidate_id FROM {table} WHERE status <> 'proposed' "
-        "AND array_contains(:ids, candidate_id)",
-        args={"ids": [r["candidate_id"] for r in rows]}).collect()}
-    fresh = [r for r in rows if r["candidate_id"] not in reviewed]
-    if not fresh:
-        return
-    spark.sql(f"DELETE FROM {table} WHERE array_contains(:ids, candidate_id)",
-              args={"ids": [r["candidate_id"] for r in fresh]})
     s = StringType()
     schema = StructType([
         StructField("candidate_id", s), StructField("pack", s), StructField("guideline", s),
@@ -391,7 +382,26 @@ def write_rule_candidates(spark, catalog: str, registry_schema: str, rows: list[
         StructField("proposed_by", s), StructField("proposed_at", TimestampType()),
         StructField("reviewed_by", s), StructField("reviewed_at", TimestampType()),
     ])
-    spark.createDataFrame(fresh, schema=schema).write.mode("append").saveAsTable(table)
+    # The same proposal can occur twice in a batch. MERGE requires one source per key.
+    unique = {}
+    for row in rows:
+        if row.get("status") != "proposed" or row.get("reviewed_by") is not None or \
+                row.get("reviewed_at") is not None:
+            raise ValueError("Proposal writes may only contain unreviewed drafts")
+        unique[row["candidate_id"]] = row
+    view = f"_mrm_candidates_{uuid.uuid4().hex}"
+    spark.createDataFrame(list(unique.values()), schema=schema).createOrReplaceTempView(view)
+    try:
+        # Delta evaluates the status predicate inside the transaction, so a proposal rerun
+        # cannot erase an acceptance that committed after proposal generation began.
+        spark.sql(
+            f"MERGE INTO {table} AS target USING {view} AS source "
+            "ON target.candidate_id = source.candidate_id "
+            "WHEN MATCHED AND target.status = 'proposed' THEN UPDATE SET * "
+            "WHEN NOT MATCHED THEN INSERT *"
+        )
+    finally:
+        spark.catalog.dropTempView(view)
 
 
 def write_prevalidation(spark, catalog: str, registry_schema: str, run: dict,
