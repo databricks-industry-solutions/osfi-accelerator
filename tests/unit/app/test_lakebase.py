@@ -47,19 +47,26 @@ def pg():
     import sqlglot
     from psycopg.rows import dict_row
 
+    from osfi_mrm.frameworks.store import (
+        control_status_view_ddl,
+        framework_ddl,
+        framework_status_view_ddl,
+    )
     from osfi_mrm.guidelines import table_ddl
     from osfi_mrm.registry.ops import (
         prevalidation_latest_view_ddl,
         scorecard_view_ddl,
         signoff_status_view_ddl,
     )
-    from osfi_mrm.registry.schema import registry_ddl
+    from osfi_mrm.registry.schema import evidence_packs_placeholder_ddl, registry_ddl
 
     schema = "mrm_test_" + uuid.uuid4().hex[:12]
     with psycopg.connect(dsn, autocommit=True, row_factory=dict_row) as conn:
         conn.execute(f"CREATE SCHEMA {schema}")
         try:
-            statements = registry_ddl("catalog", schema) + table_ddl("catalog", schema)[1:]
+            statements = (registry_ddl("catalog", schema) + table_ddl("catalog", schema)[1:]
+                          + [evidence_packs_placeholder_ddl("catalog", schema)]
+                          + framework_ddl("catalog", schema)[1:])
             for q in statements:
                 q = q.replace(f"catalog.{schema}.", f"{schema}.").replace(" USING DELTA", "")
                 q = q.replace(" VARIANT", " JSON")
@@ -79,6 +86,8 @@ def pg():
                 scorecard_view_ddl,
                 signoff_status_view_ddl,
                 prevalidation_latest_view_ddl,
+                control_status_view_ddl,
+                framework_status_view_ddl,
             ):
                 q = view("catalog", schema).replace(f"catalog.{schema}.", f"{schema}.")
                 conn.execute(postgres_sql(q, schema))
@@ -140,6 +149,8 @@ def test_approval_and_remediation_views_update_immediately(pg):
             "limit_id": "live_limit",
             "plan": "Mitigate",
             "due_date": "2099-01-01",
+            "decided_by": "verified-reviewer",
+            "identity_source": "app_proxy_header",
         },
     )
     assert conn.execute(q, {}).fetchone()["blocking"] is False
@@ -187,6 +198,8 @@ def test_postgres_insert_signoff_binds_identity_and_arrays(pg):
         approved_uses="[]",
         limitations="[]",
         rationale="Review complete",
+        decided_by="verified-reviewer",
+        identity_source="app_proxy_header",
     )
     conn.execute(postgres_sql(queries.INSERT_SIGNOFF, schema), params)
     row = conn.execute(
@@ -194,7 +207,7 @@ def test_postgres_insert_signoff_binds_identity_and_arrays(pg):
         (decision_id,),
     ).fetchone()
     assert row["conditions"] == ["track drift"]
-    assert row["decided_by"] == row["actor"]
+    assert row["decided_by"] == "verified-reviewer"
     assert row["model_key"] == "quoted';--"
 
 
@@ -245,23 +258,15 @@ class WarehouseSnapshot:
     """Warehouse-side test double; PG publication stays real."""
 
     def __init__(self):
-        import sqlglot
-        from sqlglot import exp
+        from tests.unit.app.test_lakebase_migrations import Source
 
-        from osfi_mrm.registry.schema import registry_ddl
-
-        self.metadata = {}
-        self.rows = {}
+        # Share contract 0.3/framework metadata and keyed MERGE behavior with the
+        # dedicated migration tests instead of maintaining a second schema fixture.
+        self._source = Source()
+        self.metadata = self._source.metadata
+        self.rows = self._source.rows
         self.merges = []
         self.fail_table = None
-        for q in registry_ddl("catalog", "registry"):
-            parsed = sqlglot.parse_one(q, read="databricks")
-            table = parsed.find(exp.Table).name
-            self.metadata[table] = [
-                {"col_name": c.name, "data_type": c.args["kind"].sql(dialect="databricks")}
-                for c in parsed.find_all(exp.ColumnDef)
-            ]
-            self.rows[table] = []
         self.rows["model_inventory"] = [
             {"model_key": "sync.model", "model_version": "1", "details": '{"risk_tier":"high"}'}
         ]
@@ -270,19 +275,12 @@ class WarehouseSnapshot:
         from mrm_app.sql import StatementError
 
         table = re.search(r"'\.([a-z_]+)'", q).group(1)
-        if table not in self.metadata:
-            raise StatementError("Missing optional table", "TABLE_OR_VIEW_NOT_FOUND")
-        if q.startswith("DESCRIBE"):
-            return self.metadata[table]
+        if q.startswith("SELECT") and table == self.fail_table:
+            raise StatementError("Injected read failure", "UNAVAILABLE")
+        result = self._source.run(q, params)
         if q.startswith("MERGE"):
             self.merges.append(dict(params))
-            # Simulate the remote MERGE's idempotent decision_id key.
-            if not any(r.get("decision_id") == params["decision_id"] for r in self.rows[table]):
-                self.rows[table].append(dict(params))
-            return []
-        if table == self.fail_table:
-            raise StatementError("Injected read failure", "UNAVAILABLE")
-        return self.rows[table]
+        return result
 
 
 def test_sync_preserves_local_decisions_and_retries_atomically(pg):

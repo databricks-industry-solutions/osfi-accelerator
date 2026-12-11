@@ -15,8 +15,10 @@ Design rules that apply to everything:
   the governance tags that `decommission_model()` / `register_external_model()` set when called.
 - **D3 One call per action.** Approving, exempting, remediating, decommissioning and registering an
   external model are each one click or one API / function call.
-- **D4 On behalf of the user.** The app runs every read and write as the signed-in user; Unity
-  Catalog grants decide who sees and who decides.
+- **D4 On behalf of the user.** The app runs every read and every check as the signed-in user;
+  Unity Catalog grants decide who sees, and group membership and independence rules decide who
+  decides. Sign-off writes run with the app's service principal, the one identity that can write
+  the decision tables (sign-off data contract 0.3, rule 6), attributed to the verified user.
 - **D5 Agents draft, people decide.** AI features (pre-validation) are advisory and never change a
   finding or a decision.
 - **D6 Synthetic only.** Everything in the repository (samples, appetite statement, data, names) is
@@ -55,10 +57,12 @@ Design rules that apply to everything:
 | # | Requirement | Met by |
 |---|---|---|
 | R4.1 | Independent review: the owner and developer cannot review or approve; the reviewer cannot approve | Sign-off write path (`POST /api/signoff/decisions`) |
-| R4.2 | Approval affirms the rating and residual risk, with approved uses, limitations, conditions or justification, and a next review date | `signoff_decisions` (append-only, as the user, with the findings it was made on) |
-| R4.3 | Review triggers: new version, schedule, monitoring breach, data change, rating change | `signoff_status.review_trigger` |
-| R4.4 | Approval is checkable natively (deployment gates, Genie, MCP) | UC functions `is_approved()`, `get_signoff()`, `list_models_due_for_review()` |
+| R4.2 | Approval affirms the rating and residual risk, with approved uses, limitations, conditions or justification, and a next review date; conditions have an owner and a due date and are tracked until met | `signoff_decisions` (append-only, written by the app's service principal and attributed to the user, with the findings and evidence hash it was made on); `signoff_conditions`; **Mark met** |
+| R4.3 | Review triggers: new version, schedule, monitoring breach, data change, rating change, evidence change | `signoff_status.review_trigger`; `stale` when the evidence pack hash changed |
+| R4.4 | Approval is checkable natively (deployment gates, Genie, MCP), and fails closed | UC functions `is_approved()` (contract section 6: latest approver decision approves and its evidence hash matches the current pack, plus the review triggers), `get_signoff()`, `list_models_due_for_review()`; any latest approver decision other than `approve` or `condition` is `rejected` |
 | R4.5 | Reviewers get an advisory check of documentation against a guideline's text, cited | Agentic pre-validation (optional; D5) |
+| R4.6 | Other sign-off systems can write the same decisions | The sign-off data contract 0.3 ([signoff.md](signoff.md#sign-off-data-contract-03)): `evidence_packs` from a configured source, read only; `source_system`, `identity_source`; the latest approver row counts whichever system wrote it |
+| R4.7 | No person can alter the decision record from SQL | Only the app's service principal holds `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations` (granted by setup); people hold `SELECT` ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
 
 ## R5 Risk appetite and reporting (E-23 1.2, 2.2)
 

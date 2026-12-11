@@ -90,3 +90,24 @@ def test_settings_rejects_unsafe_schema():
 def test_settings_missing_optional_widgets_use_defaults():
     s = Settings.from_widgets(_DBUtils({"catalog": "c1"}))
     assert (s.registry_schema, s.samples_schema) == ("mrm_registry", "mrm_samples")
+
+
+def test_settings_evidence_packs_source_from_widgets():
+    base = {"catalog": "c1", "registry_schema": "", "samples_schema": "", "discovery_scopes": "",
+            "llm_endpoint": ""}
+    s = Settings.from_widgets(_DBUtils({**base, "evidence_packs": ""}))
+    assert s.evidence_packs == "c1.mrm_registry.evidence_packs" and s.evidence_packs_in_registry
+    s = Settings.from_widgets(_DBUtils(base))  # an older job without the parameter
+    assert s.evidence_packs == "c1.mrm_registry.evidence_packs"
+    s = Settings.from_widgets(_DBUtils({**base, "evidence_packs": " pub.signoff.evidence_packs "}))
+    assert s.evidence_packs == "pub.signoff.evidence_packs" and not s.evidence_packs_in_registry
+    s = Settings.from_widgets(_DBUtils({**base, "evidence_packs": "c1.mrm_registry.evidence_packs"}))
+    assert s.evidence_packs_in_registry
+
+
+@pytest.mark.parametrize("bad", ["evidence_packs", "a.b", "a.b.c.d", "a.b-c.d", "a.b.`c`",
+                                 "a.b.c;drop"])
+def test_settings_evidence_packs_must_be_a_three_part_name(bad):
+    base = {"catalog": "c1", "evidence_packs": bad}
+    with pytest.raises(ValueError, match="evidence_packs"):
+        Settings.from_widgets(_DBUtils(base))

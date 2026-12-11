@@ -1,0 +1,871 @@
+contract: osfi-mrm/framework@1
+framework_id: SG_MAS_AI-Model-Risk-Management_2024
+title: AI Model Risk Management — Observations from a Thematic Review
+issuer: MAS
+jurisdiction: Singapore
+source:
+  document: SG_MAS_AI-Model-Risk-Management_2024.pdf
+  url: https://www.mas.gov.sg
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: '1.2'
+  page: 3
+  quote: While the thematic review focused on selected banks, the good practices highlighted in this information
+    paper should generally apply to other financial institutions (FIs), which should take reference from
+    these when developing and deploying AI.
+  title: Applicability to financial institutions
+  controls: []
+- id: '2.2'
+  page: 4
+  quote: While the use of AI in these areas can enhance operational efficiency, facilitate risk management
+    and enhance financial services, they can also increase risk exposure if not developed or deployed
+    responsibly.
+  title: Risks from AI if not developed or deployed responsibly
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "increase risk exposure if not developed or deployed responsibly"'
+- id: '• Section 4: Oversight and Governance of AI'
+  page: 7
+  quote: Updating of existing policies and procedures of relevant risk management functions to strengthen
+    AI governance; Establishing cross-functional oversight forums to ensure that evolving AI risks are
+    appropriately managed across the bank;
+  title: 'Good practices: Oversight and Governance of AI'
+  controls:
+  - governance.framework
+  - governance.roles
+  - fairness.bias
+  rationale: 'governance.framework: "Updating of existing policies and procedures of relevant risk management
+    functions to strengthen AI governance"; governance.roles: "Establishing cross-functional oversight
+    forums to ensure that evolving AI risks are appropriately managed across the bank"; fairness.bias:
+    "Articulating clear statements and principles to govern areas such as the fair, ethical, accountable
+    and transparent use of AI"'
+- id: '• Section 5: Key Risk Management Systems and Processes'
+  page: 8
+  quote: Identifying AI usage and risks across the bank so that commensurate risk management can be applied;
+    Utilising AI inventories, which provide a central view of AI usage across the bank to support oversight;
+    and Assessing the materiality of risks that AI poses using key risk dimensions so that relevant controls
+    can be applied proportionately.
+  title: 'Good practices: Key Risk Management Systems and Processes'
+  controls:
+  - governance.inventory
+  - governance.risk_rating
+  rationale: 'governance.inventory: "Utilising AI inventories, which provide a central view of AI usage
+    across the bank to support oversight"; governance.risk_rating: "Assessing the materiality of risks
+    that AI poses using key risk dimensions so that relevant controls can be applied proportionately"'
+- id: '• Section 6: Development and Deployment of AI'
+  page: 8
+  quote: Establishing standards and processes for key areas that are important for the development of
+    AI, such as data management, robustness and stability, explainability and fairness, reproducibility
+    and auditability
+  title: 'Good practices: Development and Deployment of AI'
+  controls:
+  - data.quality
+  - testing.monitoring
+  - validation.change_control
+  - fairness.explainability
+  - fairness.bias
+  rationale: 'data.quality: "standards and processes for key areas that are important for the development
+    of AI, such as data management"; testing.monitoring: "Instituting pre-deployment checks and monitoring
+    of deployed AI to ensure that it behaves as intended"; validation.change_control: "application of
+    appropriate change management standards and processes where necessary"; fairness.explainability: "standards
+    and processes for key areas that are important for the development of AI"; fairness.bias: "standards
+    and processes for key areas that are important for the development of AI"'
+- id: '4.1'
+  page: 10
+  quote: A number of banks have established cross-functional AI oversight forums. Such forums serve as
+    key platforms for coordinating governance and oversight of AI usage across various functions.
+  title: Cross-functional AI oversight forums
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "cross-functional AI oversight forums. Such forums serve as key platforms
+    for coordinating governance and oversight of AI usage across various functions"'
+- id: '4.2'
+  page: 11
+  quote: The mandates of these forums often include establishing a consistent and comprehensive framework
+    for managing AI risks, evaluating use cases that require broader cross-functional inputs, and reviewing
+    AI governance requirements to ensure they keep pace with the state of AI usage in the bank.
+  title: Mandates of cross-functional oversight forums
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "establishing a consistent and comprehensive framework for managing
+    AI risks"; governance.roles: "Data and analytics, risk management, legal and compliance, technology,
+    audit, as well as other relevant business and corporate functions, are typically"'
+- id: '4.3'
+  page: 11
+  quote: A number of banks have also found value in compiling policies and procedures that are relevant
+    to AI into a central guide to ensure that consistent standards for AI are applied across the bank.
+  title: Central AI policies and procedures
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "compiling policies and procedures that are relevant to AI into a
+    central guide to ensure that consistent standards for AI are applied across the bank"'
+- id: '4.4'
+  page: 11
+  quote: Most banks have set out central statements and principles on how they intend to use AI responsibly,
+    including developing guidelines to govern areas such as fair, ethical, accountable, and transparent
+    use of AI.
+  title: Central statements and principles for responsible AI use
+  controls:
+  - governance.framework
+  - fairness.bias
+  - fairness.explainability
+  rationale: 'governance.framework: "central statements and principles on how they intend to use AI responsibly";
+    fairness.bias: "developing guidelines to govern areas such as fair, ethical, accountable, and transparent
+    use of AI"; fairness.explainability: "developing guidelines to govern areas such as fair, ethical,
+    accountable, and transparent use of AI"'
+- id: '4.5'
+  page: 12
+  quote: Given the growing interest in AI, banks also recognised the need to develop AI capabilities and
+    have established plans to upskill both their staff and senior executives.
+  title: Building AI capabilities
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "banks also recognised the need to develop AI capabilities and have established
+    plans to upskill both their staff and senior executives"'
+- id: 5.1.1
+  page: 12
+  quote: Identifying where AI is used is important so that the relevant governance and risk management
+    controls can be applied.
+  title: Importance of identifying AI usage
+  controls:
+  - governance.inventory
+  - governance.classification
+  rationale: 'governance.inventory: "Identifying where AI is used is important so that the relevant governance
+    and risk management controls can be applied"; governance.classification: "Identifying where AI is
+    used is important so that the relevant governance and risk management controls can be applied"'
+- id: 5.1.2
+  page: 13
+  quote: MRM control functions also typically play a key role in AI identification, often serving as the
+    key control function responsible for AI identification systems and processes, e.g., setting up attestation
+    processes, or acting as the final arbiter in determining whether AI is being used.
+  title: AI identification systems and processes
+  controls:
+  - governance.roles
+  - governance.classification
+  rationale: 'governance.roles: "MRM control functions also typically play a key role in AI identification,
+    often serving as the key control function responsible for AI identification systems"; governance.classification:
+    "Some banks have also developed tools or portals to facilitate the process of identifying and classifying
+    AI across the bank in a consistent manner"'
+- id: 5.2.2
+  page: 14
+  quote: A few banks also utilised their AI inventory system to track the use of AI through their lifecycle,
+    and to establish checkpoints for different risk management processes at the various stages of the
+    AI lifecycle.
+  title: AI inventory for lifecycle tracking and aggregate risk
+  controls:
+  - governance.inventory
+  - development.dependencies
+  rationale: 'governance.inventory: "utilised their AI inventory system to track the use of AI through
+    their lifecycle"; development.dependencies: "used the AI inventory to support the identification and
+    monitoring of aggregate AI risks and interdependencies across different AI models and systems"'
+- id: 5.2.3
+  page: 14
+  quote: Most banks have established clear policies on the scope of AI assets to be inventoried, the roles
+    responsible for maintaining the inventory, and the processes for updating it.
+  title: Policies for AI inventory scope, roles and updates
+  controls:
+  - governance.inventory
+  - governance.roles
+  rationale: 'governance.inventory: "clear policies on the scope of AI assets to be inventoried, the roles
+    responsible for maintaining the inventory, and the processes for updating it"; governance.roles: "the
+    roles responsible for maintaining the inventory"'
+- id: 5.2.4
+  page: 14
+  quote: Across banks, AI inventories generally capture key attributes such as the AI's purpose and description,
+    scope of use, jurisdiction, model type, model output
+  title: Key attributes captured in AI inventories
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - governance.classification
+  - governance.risk_rating
+  - development.purpose
+  - development.dependencies
+  - validation.approval
+  - governance.third_party
+  rationale: 'governance.inventory: "AI inventories generally capture key attributes such as the AI''s
+    purpose and description, scope of use, jurisdiction, model type, model output"; governance.ownership:
+    "personnel responsible such as owners, sponsors, users, developers, and validators"; governance.classification:
+    "model type, model output"; governance.risk_rating: "risk materiality rating"; development.purpose:
+    "the AI''s purpose and description, scope of use, jurisdiction"; development.dependencies: "upstream
+    and downstream dependencies"; validation.approval: "approvals obtained for validation and deployment";
+    governance.third_party: "For third-party AI, additional attributes such as the AI provider"'
+- id: 5.3.1
+  page: 15
+  quote: Risk materiality assessments are critical for banks to calibrate their approach to risk management
+    of AI across the diverse areas in which AI can be used (e.g., to map the risk materiality of AI to
+    the depth and scope of validation and monitoring required).
+  title: Risk materiality assessment dimensions
+  controls:
+  - governance.risk_rating
+  - fairness.human_oversight
+  rationale: 'governance.risk_rating: "Risk materiality assessments are critical for banks to calibrate
+    their approach to risk management of AI across the diverse areas in which AI can be used"; fairness.human_oversight:
+    "Reliance on AI, which takes into account the autonomy granted to the AI, or the involvement of humans
+    in the loop as risk mitigants"'
+- id: 5.3.2
+  page: 15
+  quote: Most banks have also established processes to review that risk materialities assigned to AI remain
+    appropriate over time. Similarly, quantitative and qualitative measures and methods used to assign
+    risk materialities were also reviewed.
+  title: Periodic review of risk materiality assessments
+  controls:
+  - governance.risk_rating
+  - validation.periodic_review
+  rationale: 'governance.risk_rating: "processes to review that risk materialities assigned to AI remain
+    appropriate over time"; validation.periodic_review: "processes to review that risk materialities assigned
+    to AI remain appropriate over time"'
+- id: 6.1.1
+  page: 16
+  quote: To support robust risk management of AI across its lifecycle, banks have established standards
+    and processes in the key areas of development, validation, deployment, monitoring and change management.
+  title: Standards and processes across AI lifecycle
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "banks have established standards and processes in the key areas of
+    development, validation, deployment, monitoring and change management"'
+- id: 6.1.2
+  page: 16
+  quote: Key standards and processes relating to conventional model development, validation, deployment
+  title: Key standards and processes for AI development lifecycle
+  controls:
+  - data.quality
+  - development.methodology
+  - development.purpose
+  - testing.developmental
+  - development.documentation
+  - data.lineage
+  - validation.independent_review
+  - development.limitations
+  - testing.monitoring
+  - validation.change_control
+  rationale: 'data.quality: "Determining suitability of data, such as the representativeness of data for
+    the intended objective, assessment of completeness, reliability, quality, and"; development.methodology:
+    "Defining the intended objective of the model and justifying how the selection and design of the model
+    is relevant and appropriate for achieving the desired"; development.purpose: "Defining the intended
+    objective of the model and justifying how the selection and design of the model is relevant and appropriate
+    for achieving the desired"; testing.developmental: "Setting appropriate evaluation approaches and
+    thresholds, and assessing the model''s ability to perform under a range of conditions in accordance
+    with its"; development.documentation: "Providing sufficient detail to facilitate reproducibility by
+    an independent party, including details on data sources, lineage, and processing steps"; data.lineage:
+    "details on data sources, lineage, and processing steps; model architecture and techniques; evaluation
+    and testing approaches and results"; validation.independent_review: "Setting out the depth of review
+    expected of validators across the areas above; frameworks for determining the prioritisation and frequency
+    of validation"; development.limitations: "Frameworks and processes for testing key assumptions, identifying
+    limitations and their expected impact, and establishing appropriate mitigants which are"; testing.monitoring:
+    "Setting appropriate tests and thresholds to evaluate the ongoing performance of a deployed model,
+    including the frequency of monitoring"; validation.change_control: "processes to be followed (e.g.,
+    additional validations and approvals) for changes made to a deployed model"'
+- id: 6.1.3
+  page: 18
+  quote: Most banks established baseline standards and processes that applied to all AI across the bank,
+    regardless of risk materiality. For AI that were of greater risk materiality, or where there were
+    requirements specific to the use case, baseline standards and processes would be supplemented by enhanced
+    standards and processes.
+  title: Baseline and enhanced standards proportional to risk materiality
+  controls:
+  - governance.risk_rating
+  - governance.framework
+  rationale: 'governance.risk_rating: "For AI that were of greater risk materiality, or where there were
+    requirements specific to the use case, baseline standards and processes would be supplemented"; governance.framework:
+    "most banks established baseline standards and processes that applied to all AI across the bank, regardless
+    of risk materiality"'
+- id: 6.2.1
+  page: 19
+  quote: To address AI-specific requirements, all banks had established additional data management standards
+    and processes to ensure that data used for AI development and deployment are fit for purpose.
+  title: Data management standards for AI development and deployment
+  controls:
+  - data.quality
+  - data.lineage
+  - fairness.bias
+  - testing.monitoring
+  - development.documentation
+  rationale: 'data.quality: "Ensuring data used for development and deployment of AI are suitable for
+    the context in which the AI is used, including assessing the use of such data against"; data.lineage:
+    "Ensuring key data management steps, such as data sourcing, data selection, data lineage, data processing,
+    approvals and remediation actions taken for data"; fairness.bias: "Ensuring data processing steps";
+    testing.monitoring: "Establishing robust controls around data pipelines for deployment, including
+    continuous monitoring of the quality of data passed to deployed AI, as well as"; development.documentation:
+    "Ensuring key data management steps, such as data sourcing, data selection, data lineage, data processing,
+    approvals and remediation actions taken for data"'
+- id: 6.2.2
+  page: 20
+  quote: To ensure that data is being used appropriately when developing or deploying AI, a few banks
+    have required approvals to be obtained for high-risk data use cases, such as data use where a third
+    party may have access to the bank's internal data, use of employee data for monitoring, or the collection
+    of biometric data to identify individuals.
+  title: Additional data management standards for high-risk data use cases
+  controls:
+  - data.quality
+  - fairness.bias
+  rationale: 'data.quality: "approvals to be obtained for high-risk data use cases, such as data use where
+    a third party may have access to the bank''s internal data"; fairness.bias: "To ensure that data is
+    being used appropriately when developing or deploying AI"'
+- id: Model Selection
+  page: 21
+  quote: most banks required developers to justify their selection of a more complex AI model over a conventional
+    model or a simpler AI model
+  title: Model Selection
+  controls:
+  - development.methodology
+  - development.purpose
+  - testing.developmental
+  rationale: 'development.methodology: "justify their selection of a more complex AI model over a conventional
+    model or a simpler AI model"; development.purpose: "balancing the need for performance against explainability
+    for a specific use-case"; testing.developmental: "develop challenger models (which could be either
+    conventional or simpler AI models) to explicitly demonstrate the performance uplift of the AI model
+    over the"'
+- id: Robustness and Stability
+  page: 22
+  quote: banks placed heavy focus on ensuring that AI models were both robust and stable
+  title: Robustness and Stability
+  controls:
+  - testing.developmental
+  - data.quality
+  rationale: 'testing.developmental: "selection and processing of datasets used for training and testing
+    AI models; ii) determining appropriate approaches, measures and thresholds for evaluating AI"; data.quality:
+    "selection and processing of datasets used for training and testing AI models"'
+- id: 6.3.4
+  page: 22
+  quote: Most banks also invested efforts in collecting testing datasets that allowed predictions or outputs
+    from AI models to be tested or evaluated in the bank's context as far as possible.
+  title: Testing datasets in bank context
+  controls:
+  - data.quality
+  - testing.developmental
+  rationale: 'data.quality: "collecting testing datasets that allowed predictions or outputs from AI models
+    to be tested or evaluated in the bank''s context"; testing.developmental: "predictions or outputs
+    from AI models to be tested or evaluated in the bank''s context as far as possible"'
+- id: Evaluation Approaches, Measures and Thresholds
+  page: 23
+  quote: banks' standards and processes on the robustness and stability of AI models generally required
+    testing or evaluation approaches to be aligned with the intended outcomes that the AI models were
+    meant to support.
+  title: Evaluation Approaches, Measures and Thresholds
+  controls:
+  - testing.developmental
+  - development.purpose
+  rationale: 'testing.developmental: "testing or evaluation approaches to be aligned with the intended
+    outcomes that the AI models were meant to support"; development.purpose: "aligned with the intended
+    outcomes that the AI models were meant to support"'
+- id: 6.3.6
+  page: 23
+  quote: banks paid significant attention to aligning the choice of performance measures with the intended
+    outcomes that the AI models were meant to support. In some cases, this could involve trade-offs between
+    different performance measures.
+  title: Performance measures alignment
+  controls:
+  - testing.developmental
+  - testing.genai_evaluation
+  rationale: 'testing.developmental: "aligning the choice of performance measures with the intended outcomes
+    that the AI models were meant to support"; testing.genai_evaluation: "aligning the choice of performance
+    measures with the intended outcomes that the AI models were meant to support"'
+- id: 6.3.8
+  page: 24
+  quote: Most banks would establish criteria or thresholds for performance measures, to define what was
+    considered acceptable performance. Such thresholds need to be clearly defined and documented, as well
+    as mutually agreed upon by developers and validators.
+  title: Performance thresholds
+  controls:
+  - testing.developmental
+  - development.documentation
+  - testing.monitoring
+  rationale: 'testing.developmental: "establish criteria or thresholds for performance measures, to define
+    what was considered acceptable performance"; development.documentation: "Such thresholds need to be
+    clearly defined and documented"; testing.monitoring: "could also be used subsequently to facilitate
+    validation, pre-deployment checks, as well as monitoring and change management"'
+- id: Mitigating Overfitting Risks
+  page: 25
+  quote: 'Banks employed a variety of mitigants to address this risk: a. Model selection – Generally favouring
+    AI models of lower complexity unless there are clear justifications to do otherwise; or adopting approaches
+    that constrained the complexity of AI models.'
+  title: Mitigating Overfitting Risks
+  controls:
+  - development.methodology
+  - testing.developmental
+  - fairness.explainability
+  rationale: 'development.methodology: "Generally favouring AI models of lower complexity unless there
+    are clear justifications to do otherwise"; testing.developmental: "Additional performance testing
+    requirements to test the performance of AI models on unseen data where possible"; fairness.explainability:
+    "Applying explainability methods to identify the key input features or attributes that are important
+    for the AI model predictions or outputs"'
+- id: Explainability
+  page: 25
+  quote: All banks identified explainability as a key area of focus for AI, particularly for use cases
+    where end-users or customers need to understand key features or attributes in the data influencing
+    predictions of AI models.
+  title: Explainability
+  controls:
+  - fairness.explainability
+  - development.documentation
+  rationale: 'fairness.explainability: "end-users or customers need to understand key features or attributes
+    in the data influencing predictions of AI models"; development.documentation: "development standards
+    for AI across all banks had been expanded to include a section on explainability"'
+- id: 6.3.12
+  page: 26
+  quote: some banks established standards and processes to clearly define the minimum level of global
+    and/or local explainability required for different use cases.
+  title: Level of explainability by use case
+  controls:
+  - fairness.explainability
+  - governance.risk_rating
+  rationale: 'fairness.explainability: "clearly define the minimum level of global and/or local explainability
+    required for different use cases"; governance.risk_rating: "factors considered when applying a higher
+    standard of global and/or local explainability included risk materiality"'
+- id: Fairness
+  page: 27
+  quote: If the training data contained biases that unfairly represent or disadvantage specific groups
+    of individuals, AI models may perpetuate these unfair biases in its predictions or outputs. This could
+    lead to decisions or recommendations that disproportionately and unfairly impact certain demographic
+    groups.
+  title: Fairness
+  controls:
+  - fairness.bias
+  rationale: 'fairness.bias: "training data contained biases that unfairly represent or disadvantage specific
+    groups of individuals, AI models may perpetuate these unfair biases"'
+- id: 6.3.14
+  page: 27
+  quote: during AI development, for use cases that could have a significant impact on individuals, most
+    banks would undertake a formal assessment on whether specific groups of individuals could be systematically
+    disadvantaged by AI-driven decisions.
+  title: Formal fairness assessment during development
+  controls:
+  - fairness.bias
+  - governance.risk_rating
+  rationale: 'fairness.bias: "undertake a formal assessment on whether specific groups of individuals
+    could be systematically disadvantaged by AI-driven decisions"; governance.risk_rating: "between use
+    cases depending on the risk materiality of the AI"'
+- id: 6.3.15
+  page: 28
+  quote: 'Generally, the approach for assessing fairness used by banks involved the following steps: a.
+    Defining a list of protected features or attributes, for which use of such features or attributes
+    in AI models would require additional analysis and justification.'
+  title: Fairness assessment approach
+  controls:
+  - fairness.bias
+  - development.methodology
+  rationale: 'fairness.bias: "Defining a list of protected features or attributes, for which use of such
+    features or attributes in AI models would require additional analysis and"; development.methodology:
+    "determining the extent to which AI-driven decisions systematically disadvantaged against at-risk
+    groups. The was usually assessed via fairness measures"'
+- id: 6.3.16
+  page: 29
+  quote: 'key documentation requirements for AI commonly seen across banks are as follows: a. Data - Documentation
+    of key data management steps is important to facilitate reproducibility and auditability.'
+  title: Key documentation requirements for AI
+  controls:
+  - development.documentation
+  - data.lineage
+  - data.quality
+  - development.methodology
+  - fairness.bias
+  - fairness.explainability
+  rationale: 'development.documentation: "key documentation requirements for AI commonly seen across banks";
+    data.lineage: "datasets and data sources used for model development and evaluation, details of how
+    these datasets were assessed as fit-for-purpose, processed ahead of model"; data.quality: "details
+    of how these datasets were assessed as fit-for-purpose, processed ahead of model training, and split
+    into relevant training, testing and/or validation"; development.methodology: "Details of how the AI
+    model was trained or fit to the training dataset."; fairness.bias: "Fairness - Metrics and associated
+    thresholds, results of fairness assessments and justifications for the use of any protected features
+    or attributes"; fairness.explainability: "Explainability - Global and/or local explainability methods
+    used, feature selection process, analysis of results"'
+- id: 6.3.17
+  page: 30
+  quote: most banks also set up documentation templates that developers were required to follow for consistency.
+    Such templates were typically designed by the bank's MRM function.
+  title: Documentation templates
+  controls:
+  - development.documentation
+  - governance.risk_rating
+  rationale: 'development.documentation: "documentation templates that developers were required to follow
+    for consistency"; governance.risk_rating: "documentation requirements could be higher for AI of higher
+    risk materiality"'
+- id: 6.4.1
+  page: 30
+  quote: Independent validation provides an objective and unbiased assessment of the suitability, performance
+    and limitations of AI. It acts as an important challenge to developers, and ensures that the relevant
+    standards and processes have been adhered to when developing AI.
+  title: Purpose of independent validation
+  controls:
+  - validation.independent_review
+  - development.limitations
+  rationale: 'validation.independent_review: "Independent validation provides an objective and unbiased
+    assessment of the suitability, performance and limitations of AI"; development.limitations: "objective
+    and unbiased assessment of the suitability, performance and limitations of AI"'
+- id: 6.4.3
+  page: 30
+  quote: banks have equipped independent validation functions with the skills and incentives needed to
+    conduct independent review of AI used in the bank, which include investments in efforts to ensure
+    that independent validation staff have the relevant technical expertise for AI.
+  title: Validation skills and expertise
+  controls:
+  - governance.roles
+  - validation.independent_review
+  rationale: 'governance.roles: "equipped independent validation functions with the skills and incentives
+    needed to conduct independent review of AI"; validation.independent_review: "independent validation
+    staff have the relevant technical expertise for AI"'
+- id: 6.4.4
+  page: 31
+  quote: One bank required all AI to be subject to independent validation, with the depth and rigour of
+    validation varying based on the AI's risk materiality rating. Most other banks required independent
+    validation only for AI of higher risk materiality, with other AI subject only to peer review.
+  title: Independent validation requirements by risk materiality
+  controls:
+  - validation.independent_review
+  - governance.risk_rating
+  rationale: 'validation.independent_review: "all AI to be subject to independent validation, with the
+    depth and rigour of validation varying based on the AI''s risk materiality rating"; governance.risk_rating:
+    "depth and rigour of validation varying based on the AI''s risk materiality rating"'
+- id: Pre-Deployment Checks
+  page: 31
+  quote: pre-deployment checks and tests are important to ensure that the AI has been correctly implemented
+    and produces the intended results before being deployed for use. Banks placed significant focus on
+    implementing controls for the deployment of AI to ensure that the AI functions as intended in the
+    production environment.
+  title: Pre-Deployment Checks
+  controls:
+  - validation.change_control
+  - validation.approval
+  - fairness.human_oversight
+  rationale: 'validation.change_control: "pre-deployment checks and tests are important to ensure that
+    the AI has been correctly implemented and produces the intended results before being deployed"; validation.approval:
+    "implementing controls for the deployment of AI to ensure that the AI functions as intended in the
+    production environment"; fairness.human_oversight: "checks to ensure that key processes important
+    for the deployed AI, such as human oversight, backup models, and other appropriate controls and contingencies,
+    are"'
+- id: 6.5.4
+  page: 33
+  quote: Measures used for monitoring were tracked against predefined thresholds, usually determined at
+    the development and validation stages, to ensure models perform within acceptable boundaries.
+  title: Monitoring thresholds
+  controls:
+  - validation.periodic_review
+  rationale: 'validation.periodic_review: "additional early warning thresholds to pre-empt model deterioration,
+    and different thresholds to determine when retraining or a full redevelopment of the AI may"'
+- id: 6.5.5
+  page: 33
+  quote: Most banks also have a process or system for reporting, tracking and resolving issues or incidents
+    if breaches or anomalies arise from the monitoring process. Banks generally track issues or incidents
+    from discovery to resolution, and incorporate a relevant escalation process based on the materiality
+    of the issue or incident.
+  title: Issue tracking and resolution
+  controls:
+  - validation.issue_management
+  - testing.monitoring
+  - validation.approval
+  rationale: 'validation.issue_management: "reporting, tracking and resolving issues or incidents if breaches
+    or anomalies arise from the monitoring process"; testing.monitoring: "Banks generally track issues
+    or incidents from discovery to resolution, and incorporate a relevant escalation process based on
+    the materiality of the issue or"; validation.approval: "Where a major redevelopment was undertaken,
+    revalidation and approval would be needed before the updated model could be redeployed"'
+- id: Contingency Plans
+  page: 34
+  quote: All banks would generally have standards and processes relating to contingency plans for AI,
+    particularly those supporting high-risk or critical functions.
+  title: Contingency Plans
+  controls:
+  - fairness.human_oversight
+  - development.limitations
+  rationale: 'fairness.human_oversight: "fallback options, such as alternative systems or manual processes";
+    development.limitations: "Kill switches are used to deactivate AI if they exceed risk tolerances,
+    and require clear contingency plans to be quickly rolled out"'
+- id: Review and Revalidations
+  page: 34
+  quote: banks also conducted periodic reviews of their portfolio of AI. Key aspects that that were usually
+    reviewed include changes in the models' materiality, risks, scope and usage, performance, assumptions
+    and limitations, and identification and remediation of issues.
+  title: Review and Revalidations
+  controls:
+  - validation.periodic_review
+  - validation.issue_management
+  - governance.risk_rating
+  rationale: 'validation.periodic_review: "periodic reviews of their portfolio of AI."; validation.issue_management:
+    "identification and remediation of issues"; governance.risk_rating: "the intensity and frequency based
+    on the materiality of the AI"'
+- id: 6.5.8
+  page: 34
+  quote: Banks also have standards and processes for ongoing revalidations of AI in production, with the
+    intensity and frequency based on the materiality of the AI. In general, AI deemed critical to risk
+    management, regulatory compliance, business operations, or customer outcomes are revalidated more
+    frequently and intensely.
+  title: Ongoing revalidations
+  controls:
+  - validation.periodic_review
+  - governance.risk_rating
+  rationale: 'validation.periodic_review: "ongoing revalidations of AI in production, with the intensity
+    and frequency based on the materiality of the AI"; governance.risk_rating: "intensity and frequency
+    based on the materiality of the AI"'
+- id: Change Management
+  page: 34
+  quote: Standards and processes relating to AI change management are needed to ensure that what constitutes
+    a change is clearly defined, and that the appropriate development and validation requirements are
+    applied.
+  title: Change Management
+  controls:
+  - governance.third_party
+  rationale: 'governance.third_party: "version control of both internal and third-party AI (which do not
+    only cover code relating to AI, but also data and other artifacts such as hyperparameters and"'
+- id: 6.5.10
+  page: 35
+  quote: To deal with such frequent changes, some banks have established systems and processes for the
+    automatic updating of such AI. Such AI, which some banks refer to as "dynamic AI", need to be subject
+    to enhanced requirements and controls to ensure that change management is well governed.
+  title: Dynamic AI and automatic updating
+  controls:
+  - validation.change_control
+  - testing.monitoring
+  - data.quality
+  - fairness.human_oversight
+  rationale: 'validation.change_control: "clearly defining what can be updated automatically, for example,
+    restricting changes to the retraining of AI model with more recent datasets, but not allowing"; testing.monitoring:
+    "enhanced performance monitoring requirements, e.g., more stringent monitoring notification thresholds";
+    data.quality: "enhanced data management standards, e.g., additional checks on data quality and drifts";
+    fairness.human_oversight: "justifications for enabling automatic updating of AI"'
+- id: Overview
+  page: 36
+  quote: banks generally try to apply existing governance and risk management structures and processes
+    where relevant and practicable, and balance innovation and risk management by adopting
+  title: Overview
+  controls:
+  - governance.framework
+  - fairness.human_oversight
+  - fairness.bias
+  - testing.genai_evaluation
+  - validation.change_control
+  rationale: 'governance.framework: "apply existing governance and risk management structures and processes
+    where relevant and practicable"; fairness.human_oversight: "requiring human oversight for Generative
+    AI decisions"; fairness.bias: "establishing input and output filters as guardrails to address toxicity,
+    bias and privacy issues"; testing.genai_evaluation: "selection, testing and evaluation of Generative
+    AI models in the context of the bank''s use cases; developing reusable modules to facilitate testing
+    and"; validation.change_control: "setting up cross-functional risk control checks at key stages of
+    the Generative AI lifecycle"'
+- id: 7.1.1
+  page: 37
+  quote: Higher uncertainties associated with Generative AI – The risks of hallucinations and unexpected
+    behaviours by Generative AI given its greater complexity may lead to less robust and stable performance,
+    and was a key concern highlighted by banks.
+  title: Generative AI specific risk considerations
+  controls:
+  - testing.genai_evaluation
+  - governance.third_party
+  - fairness.explainability
+  - development.limitations
+  rationale: 'testing.genai_evaluation: "Difficulties in evaluating/testing Generative AI and mitigating
+    its limitations"; governance.third_party: "Lack of transparency from Generative AI providers - Unlike
+    conventional AI models, which are often developed and trained internally by the bank''s developers,";
+    fairness.explainability: "challenges in understanding and explaining the outputs and behaviour of
+    Generative AI"; development.limitations: "Difficulties in evaluating/testing Generative AI and mitigating
+    its limitations"'
+- id: 7.1.2
+  page: 38
+  quote: Most banks are in the process of reviewing and updating parts of their AI model risk management
+    framework for Generative AI to balance the benefits and risks of its use.
+  title: Updating AI MRM framework for Generative AI
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "reviewing and updating parts of their AI model risk management framework
+    for Generative AI"'
+- id: 7.1.3
+  page: 38
+  quote: these approaches and controls will need to be updated as Generative AI technology evolves, and
+    that risk management efforts will need to be scaled accordingly based on the state of Generative AI
+    use across the institution.
+  title: Approaches and controls for Generative AI risk management
+  controls:
+  - governance.framework
+  - validation.periodic_review
+  rationale: 'governance.framework: "risk management efforts will need to be scaled accordingly based
+    on the state of Generative AI use across the institution"; validation.periodic_review: "these approaches
+    and controls will need to be updated as Generative AI technology evolves"'
+- id: 7.1.4
+  page: 38
+  quote: Some banks have invested significant effort in identifying and building key enabling services
+    and modules for Generative AI that can be utilised across multiple use cases, e.g., vector databases
+  title: Enabling services and modules for Generative AI
+  controls:
+  - development.dependencies
+  rationale: 'development.dependencies: "identifying and building key enabling services and modules for
+    Generative AI that can be utilised across multiple use cases"'
+- id: 7.1.5
+  page: 39
+  quote: most banks have started with a more limited scope of use, focusing on the use of Generative AI
+    for assisting or augmenting humans, or improving internal operational efficiencies, rather than deploying
+    Generative AI in direct customer-facing applications without a human-in-the-loop.
+  title: Limited scope and human-in-the-loop for Generative AI deployment
+  controls:
+  - fairness.human_oversight
+  - development.limitations
+  rationale: 'fairness.human_oversight: "rather than deploying Generative AI in direct customer-facing
+    applications without a human-in-the-loop"; development.limitations: "learn how to utilise Generative
+    AI effectively and understand its limitations, while managing the potential impact of risks posed
+    by Generative AI"'
+- id: 7.1.6
+  page: 39
+  quote: most banks have established clear policies and procedures for Generative AI pilots and experimentation
+    frameworks. Aside from helping the bank to build capacity and capabilities while managing risks associated
+    with Generative AI, such pilots and experimentation frameworks are needed to evaluate and test Generative
+    AI in real-world scenarios
+  title: Policies and experimentation frameworks for Generative AI pilots
+  controls:
+  - governance.framework
+  - testing.genai_evaluation
+  rationale: 'governance.framework: "established clear policies and procedures for Generative AI pilots
+    and experimentation frameworks"; testing.genai_evaluation: "evaluate and test Generative AI in real-world
+    scenarios and understand how Generative AI would behave when deployed"'
+- id: 7.1.7
+  page: 39
+  quote: To address the cross-cutting nature of Generative AI use cases and risks, as well as the fast-evolving
+    landscape, some banks have instituted cross-functional risk control checks at key stages of the Generative
+    AI lifecycle.
+  title: Cross-functional risk control checks for Generative AI lifecycle
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "cross-functional risk control checks at key stages of the Generative
+    AI lifecycle"'
+- id: 7.1.9
+  page: 40
+  quote: banks continue to require human oversight or have a human-in-the-loop when using Generative AI
+    to aid in decision-making. Extensive user education and training on the limitations of Generative
+    AI tools was another key area of focus.
+  title: Human oversight and user education for Generative AI
+  controls:
+  - fairness.human_oversight
+  - development.limitations
+  rationale: 'fairness.human_oversight: "require human oversight or have a human-in-the-loop when using
+    Generative AI to aid in decision-making"; development.limitations: "user education and training on
+    the limitations of Generative AI tools"'
+- id: 7.1.10
+  page: 40
+  quote: selection of the appropriate model continues to be an important step for most banks. To assess
+    suitability, some banks would typically start by conducting significant research on the capabilities
+    of these models for their needs, including utilising public benchmarks and the latest research papers
+    to guide decisions.
+  title: Selection and evaluation of third-party Generative AI models
+  controls:
+  - governance.third_party
+  - testing.genai_evaluation
+  rationale: 'governance.third_party: "most Generative AI models used by banks, whether closed or open-source,
+    originate from third parties, selection of the appropriate model continues to be an"; testing.genai_evaluation:
+    "Testing and evaluation of Generative AI models in the context of the bank''s use cases was also an
+    important area of focus."'
+- id: 7.1.11
+  page: 40
+  quote: More advanced banks would undertake a range of assessments, from standalone, functional to end-to-end
+    assessments. Standalone assessments involve the evaluation of the Generative AI model itself.
+  title: Range of assessments for Generative AI models
+  controls:
+  - testing.genai_evaluation
+  - testing.developmental
+  rationale: 'testing.genai_evaluation: "undertake a range of assessments, from standalone, functional
+    to end-to-end assessments"; testing.developmental: "end-to-end assessments would evaluate the performance
+    of the entire Generative AI system, which may involve multiple Generative AI or AI models"'
+- id: 7.1.12
+  page: 40
+  quote: Such banks also paid significant attention to establishing methods for assessing different aspects
+    of Generative AI model performance such as accuracy
+  title: Methods for assessing Generative AI model performance aspects
+  controls:
+  - testing.genai_evaluation
+  - fairness.bias
+  rationale: 'testing.genai_evaluation: "establishing methods for assessing different aspects of Generative
+    AI model performance such as accuracy"; fairness.bias: "establishing methods for assessing different
+    aspects of Generative AI model performance such as accuracy"'
+- id: 7.1.13
+  page: 41
+  quote: The more advanced banks also paid significant attention to curating testing datasets that were
+    specific to the use cases and tasks that Generative AI models were being used for in the bank. Such
+    testing datasets were critical to ensuring that Generative AI models and systems were fit-for-purpose
+    in the bank's context.
+  title: Curating testing datasets and ongoing monitoring for Generative AI
+  controls:
+  - data.quality
+  - testing.genai_evaluation
+  - testing.monitoring
+  - testing.developmental
+  rationale: 'data.quality: "curating testing datasets that were specific to the use cases and tasks that
+    Generative AI models were being used for in the bank"; testing.genai_evaluation: "Such testing datasets
+    were critical to ensuring that Generative AI models and systems were fit-for-purpose in the bank''s
+    context."; testing.monitoring: "Such testing datasets are also important for monitoring the ongoing
+    performance of Generative AI models"; testing.developmental: "Other key tests that banks adopted included
+    model vulnerability testing to assess cyber security risks"'
+- id: 7.1.14
+  page: 41
+  quote: Most banks have established input and output guardrails that utilise filters to manage risks
+    relating to areas such as toxicity, biasness, or leakage of sensitive information.
+  title: Input and output guardrails for Generative AI
+  controls:
+  - fairness.bias
+  - fairness.human_oversight
+  rationale: 'fairness.bias: "guardrails that utilise filters to manage risks relating to areas such as
+    toxicity, biasness, or leakage of sensitive information"; fairness.human_oversight: "Output filters
+    may be used to detect biasness or toxic language in the outputs of Generative AI and trigger a review
+    by a human or another Generative AI model"'
+- id: 7.1.15
+  page: 42
+  quote: Banks mitigated data security risks when using Generative AI by either using private cloud solutions
+    for Generative AI models, or open-source models on-premise, which keep sensitive data within controlled
+    environments
+  title: Data security controls for Generative AI
+  controls:
+  - data.quality
+  rationale: 'data.quality: "limits on the classification of data that could be used in Generative AI
+    were also important to mitigate data security risks"'
+- id: 7.2.1
+  page: 43
+  quote: the use of such third-party AI and Generative AI presents additional risks, such as unknown biases
+    from pre-training data, data protection concerns, as well as concentration risks due to increased
+    interdependencies
+  title: Risks of third-party and Generative AI
+  controls:
+  - governance.third_party
+  - fairness.bias
+  - data.lineage
+  - testing.monitoring
+  rationale: 'governance.third_party: "use of such third-party AI and Generative AI presents additional
+    risks, such as unknown biases from pre-training data, data protection concerns, as well as"; fairness.bias:
+    "unknown biases from pre-training data"; data.lineage: "Third-party AI providers may be reluctant
+    to disclose proprietary information about their training data or algorithms"; testing.monitoring:
+    "hindering banks'' efforts in risk assessment and ongoing monitoring"'
+- id: 7.2.2
+  page: 43
+  quote: To mitigate these additional risks, banks were exploring various approaches, such as
+  title: Approaches to mitigate third-party AI risks
+  controls:
+  - testing.genai_evaluation
+  - fairness.bias
+  - governance.third_party
+  - validation.issue_management
+  rationale: 'testing.genai_evaluation: "conducting rigorous testing of third-party AI models using various
+    datasets and scenarios to verify the model''s robustness and stability in the bank''s context"; fairness.bias:
+    "to detect potential biases"; governance.third_party: "updating contracts with third-party AI providers
+    to include clauses such as those pertaining to performance guarantees, data protection, the right
+    to audit"; validation.issue_management: "developing robust contingency plans to address potential
+    failures, unexpected behaviour of third-party AI, or discontinuing of support by vendors"'
+- id: '8.1'
+  page: 44
+  quote: Robust oversight and governance of AI, supported by comprehensive identification, inventorisation
+    of AI and appropriate risk materiality assessment, as well as rigorous development, validation and
+    deployment standards and processes are important areas that FIs need to focus on when using AI.
+  title: 'Conclusion: robust AI governance and MRM framework'
+  controls:
+  - governance.inventory
+  - governance.risk_rating
+  - governance.framework
+  - validation.periodic_review
+  - validation.change_control
+  rationale: 'governance.inventory: "comprehensive identification, inventorisation of AI"; governance.risk_rating:
+    "appropriate risk materiality assessment"; governance.framework: "AI MRM frameworks will need to be
+    regularly reviewed and updated, and risk management efforts scaled up based on the state of AI use";
+    validation.periodic_review: "AI MRM frameworks will need to be regularly reviewed and updated"; validation.change_control:
+    "rigorous development, validation and deployment standards and processes"'
+- id: '8.2'
+  page: 45
+  quote: MAS will continue to work with the industry to help facilitate and uplift AI and Generative AI
+    governance and risk management efforts across the financial industry, through information sharing
+    efforts such as this paper to promulgate industry best practices, and industry collaborations such
+    as Project MindForge.
+  title: MAS ongoing supervisory guidance and industry collaboration
+  controls: []

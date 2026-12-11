@@ -2,7 +2,7 @@
 # MAGIC %md
 # MAGIC # Govern a custom language model or a model service
 # MAGIC
-# MAGIC Choose one model class and run **register**, **evaluate**, then independent review and
+# MAGIC Choose one model class and run **register**, **evaluate**, **publish-evidence**, then trusted app Request review and
 # MAGIC approval in the MRM app. Run **serve** for a custom LLM or **use** for an existing model
 # MAGIC service only after approval. **monitor** repeats the same documented benchmark against
 # MAGIC the live target. The MLflow ML example uses `13_model_lifecycle.py`.
@@ -52,8 +52,8 @@ step = dbutils.widgets.get("class_step").strip()
 owner = dbutils.widgets.get("model_owner").strip()
 if kind not in {"custom_llm", "model_service"}:
     raise ValueError("model_class must be custom_llm or model_service; use job 13 for mlflow_ml")
-if step not in {"register", "evaluate", "serve", "use", "monitor"}:
-    raise ValueError("class_step must be register, evaluate, serve, use, or monitor")
+if step not in {"register", "evaluate", "publish-evidence", "serve", "use", "monitor"}:
+    raise ValueError("class_step must be register, evaluate, publish-evidence, serve, use, or monitor")
 if not owner:
     raise ValueError("model_owner must identify the accountable Databricks principal")
 model_name = f"{catalog}.{schema}.{'custom_llm' if kind == 'custom_llm' else 'service_lifecycle'}"
@@ -144,7 +144,7 @@ if step == "register" and kind == "custom_llm":
             {
                 "model_key": model_name,
                 "model_version": version,
-                "next": "evaluate the candidate, then refresh and review",
+                "next": "evaluate, publish-evidence, refresh, then Request review in the trusted app",
             }
         )
     )
@@ -164,7 +164,7 @@ elif step == "register":
             {
                 "model_key": model_name,
                 "model_version": version,
-                "next": "evaluate the selected service, then refresh and review",
+                "next": "evaluate, publish-evidence, refresh, then Request review in the trusted app",
             }
         )
     )
@@ -176,7 +176,11 @@ elif step == "register":
 # MAGIC
 # MAGIC Both classes run the same versioned synthetic benchmark and log predictions, metrics,
 # MAGIC dataset digest, threshold policy and outcome to MLflow and the MRM evaluation registry.
-# MAGIC A pass does not grant approval. The first service evaluation uses restricted validation
+# MAGIC A pass does not grant approval. Explicitly run **publish-evidence** next: the separate demo
+# MAGIC builder publishes synthetic evaluation JSON, SHA256 and artifact URI only to the default
+# MAGIC setup placeholder for managed sample models. Core refresh only reads this source.
+# MAGIC Refresh, click **Request review** in the trusted app, then obtain independent review and
+# MAGIC approval. Rebuilding changed evidence requires renewed approval. The first service evaluation uses restricted validation
 # MAGIC access; production use requires the approved configuration. Failed calls record an error.
 
 # COMMAND ----------
@@ -187,6 +191,10 @@ from osfi_mrm.evaluations import record_evaluation
 
 if step != "register":
     identity = ModelIdentity(model_name, version, kind, owner, target)
+    if step == "publish-evidence":
+        from credit_pd.evidence_publisher import publish_sample_evidence
+
+        print(json.dumps(publish_sample_evidence(spark, w, settings, workspace_dir, identity)))
     if step in {"serve", "use", "monitor"}:
         require_approval(spark, catalog, settings.registry_schema, identity)
     if step in {"evaluate", "monitor", "use"}:
@@ -281,6 +289,7 @@ if step == "serve":
         )
     from credit_pd.deploy import ensure_endpoint
 
+    require_approval(spark, catalog, settings.registry_schema, identity)
     ensure_endpoint(
         w, endpoint, model_name, version, catalog, schema, inference_prefix="custom_llm_inference"
     )

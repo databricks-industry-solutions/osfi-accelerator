@@ -2,7 +2,7 @@
 # MAGIC %md
 # MAGIC # One model from development to monitored service
 # MAGIC
-# MAGIC Run this job in three explicit steps: **train**, **serve**, then **monitor**.
+# MAGIC Run **train**, **publish-evidence**, trusted app review/approval, **serve**, then **monitor**.
 # MAGIC Training creates a candidate version and evaluation evidence. It does not move a
 # MAGIC production alias or create an endpoint. Between train and serve, refresh the registry,
 # MAGIC open the model in the app, and have independent reviewers and approvers record decisions.
@@ -26,8 +26,8 @@ catalog, schema = require_managed_samples_schema(
     w, settings.catalog, settings.samples_schema, workspace_dir
 )
 step = dbutils.widgets.get("lifecycle_step").strip()
-if step not in {"train", "serve", "monitor"}:
-    raise ValueError("lifecycle_step must be train, serve, or monitor")
+if step not in {"train", "publish-evidence", "serve", "monitor"}:
+    raise ValueError("lifecycle_step must be train, publish-evidence, serve, or monitor")
 version = dbutils.widgets.get("model_version").strip()
 model_name = f"{catalog}.{schema}.pd_lifecycle"
 features_table = f"{catalog}.{schema}.features_engineered"
@@ -124,17 +124,40 @@ if step == "train":
                 "model_key": model_name,
                 "model_version": version,
                 "metrics": metrics,
-                "next": "refresh, review and approve",
+                "next": "publish-evidence with this model_version, refresh, Request review in the app",
             }
         )
     )
 
 # COMMAND ----------
 
+if step == "publish-evidence":
+    from credit_pd.evidence_publisher import publish_sample_evidence
+    from credit_pd.lifecycle import lifecycle_endpoint
+
+    from osfi_mrm.model_classes import ModelIdentity
+
+    experiments = workspace_dir.removeprefix("/Workspace") + "/experiments"
+    w.workspace.mkdirs(experiments)
+    mlflow.set_experiment(f"{experiments}/model_lifecycle")
+    registered = client.get_model_version(model_name, version)
+    identity = ModelIdentity(
+        model_name, str(registered.version), "mlflow_ml",
+        w.registered_models.get(full_name=model_name).owner,
+        lifecycle_endpoint(catalog, schema),
+    )
+    print(json.dumps(publish_sample_evidence(spark, w, settings, workspace_dir, identity)))
+
+# COMMAND ----------
+
 # MAGIC %md
 # MAGIC ## 2. Stop for independent review and approval
 # MAGIC
-# MAGIC Run `mrm_refresh`. In the app, select `pd_lifecycle`, inspect its evidence and evaluation
+# MAGIC Explicitly run **publish-evidence** with the trained numeric version first. This separate
+# MAGIC demo publisher writes synthetic evaluation packs to the default setup placeholder only;
+# MAGIC core refresh only reads packs. No permission is granted and no approval is created.
+# MAGIC Run `mrm_refresh`. In the app, select `pd_lifecycle`, click **Request review** using trusted
+# MAGIC app identity, inspect its published evidence and evaluation
 # MAGIC metrics, then record a reviewer decision and an approver decision as separate authorized
 # MAGIC people. Required security attestation and tier policy still apply. A conditional approval
 # MAGIC requires the institution's conditions and mitigants. In Lakebase mode, run synchronization

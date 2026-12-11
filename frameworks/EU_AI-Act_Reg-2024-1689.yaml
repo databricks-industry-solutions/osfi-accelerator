@@ -1,0 +1,2849 @@
+contract: osfi-mrm/framework@1
+framework_id: EU_AI-Act_Reg-2024-1689
+title: Regulation (EU) 2024/1689 — Artificial Intelligence Act
+issuer: European Union
+jurisdiction: European Union
+source:
+  document: EU_AI-Act_Reg-2024-1689.pdf
+  url: https://eur-lex.europa.eu
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: REGULATION (EU) 2024/1689 OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL
+  page: 1
+  quote: The purpose of this Regulation is to improve the functioning of the internal market by laying
+    down a uniform legal framework in particular for the development, the placing on the market, the putting
+    into service and the use of artificial intelligence systems (AI systems) in the Union
+  title: Purpose and scope of the AI Act
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "a uniform legal framework in particular for the development, the
+    placing on the market, the putting into service and the use of artificial intelligence systems"'
+- id: (12)
+  page: 4
+  quote: The notion of 'AI system' in this Regulation should be clearly defined and should be closely
+    aligned with the work of international organisations working on AI to ensure legal certainty, facilitate
+    international convergence and wide acceptance, while providing the flexibility to accommodate the
+    rapid technological developments in this field.
+  title: Definition of AI system
+  controls:
+  - governance.classification
+  rationale: 'governance.classification: "AI systems are designed to operate with varying levels of autonomy,
+    meaning that they have some degree of independence of actions from human involvement"'
+- id: (20)
+  page: 6
+  quote: AI literacy should equip providers, deployers and affected persons with the necessary notions
+    to make informed decisions regarding AI systems. Those notions may vary with regard to the relevant
+    context and can include understanding the correct application of technical elements during the AI
+    system's development phase
+  title: AI literacy
+  controls:
+  - fairness.explainability
+  - governance.roles
+  rationale: 'fairness.explainability: "the suitable ways in which to interpret the AI system''s output,
+    and, in the case of affected persons, the knowledge necessary to understand how decisions taken";
+    governance.roles: "AI literacy should provide all relevant actors in the AI value chain with the insights
+    required to ensure the appropriate compliance and its correct enforcement"'
+- id: (26)
+  page: 7
+  quote: In order to introduce a proportionate and effective set of binding rules for AI systems, a clearly
+    defined risk-based approach should be followed. That approach should tailor the type and content of
+    such rules to the intensity and scope of the risks that AI systems can generate.
+  title: Risk-based approach
+  controls:
+  - governance.risk_rating
+  - governance.framework
+  rationale: 'governance.risk_rating: "a clearly defined risk-based approach should be followed. That
+    approach should tailor the type and content of such rules to the intensity and scope of the risks";
+    governance.framework: "a proportionate and effective set of binding rules for AI systems"'
+- id: (27)
+  page: 8
+  quote: human agency and oversight means that AI systems are developed and used as a tool that serves
+    people, respects human dignity and personal autonomy, and that is functioning in a way that can be
+    appropriately controlled and overseen by humans.
+  title: Ethical principles for trustworthy AI including human oversight, transparency, fairness and data
+    governance
+  controls:
+  - fairness.human_oversight
+  - data.quality
+  - fairness.explainability
+  - fairness.bias
+  rationale: 'fairness.human_oversight: "human agency and oversight means that AI systems are developed
+    and used as a tool that serves people, respects human dignity and personal autonomy, and that is";
+    data.quality: "Privacy and data governance means that AI systems are developed and used in accordance
+    with privacy and data protection rules, while processing data that meets"; fairness.explainability:
+    "Transparency means that AI systems are developed and used in a way that allows appropriate traceability
+    and explainability"; fairness.bias: "Diversity, non-discrimination and fairness means that AI systems
+    are developed and used in a way that includes diverse actors and promotes equal access, gender"'
+- id: (28)
+  page: 8
+  quote: Such practices are particularly harmful and abusive and should be prohibited because they contradict
+    Union values of respect for human dignity, freedom, equality, democracy and the rule of law and fundamental
+    rights enshrined in the Charter, including the right to non-discrimination, to data protection and
+    to privacy and the rights of the child.
+  title: Prohibition of AI systems used for manipulation, exploitation and social control
+  controls:
+  - fairness.bias
+  rationale: 'fairness.bias: "the right to non-discrimination, to data protection and to privacy and the
+    rights of the child"'
+- id: (29)
+  page: 8
+  quote: The placing on the market, the putting into service or the use of certain AI systems with the
+    objective to or the effect of materially distorting human behaviour, whereby significant harms, in
+    particular having sufficiently important adverse impacts on physical, psychological health or financial
+    interests are likely to occur, are particularly dangerous and should therefore be prohibited.
+  title: Prohibition of AI systems that materially distort human behaviour or exploit vulnerabilities
+  controls:
+  - development.limitations
+  - fairness.bias
+  rationale: 'development.limitations: "AI systems may also otherwise exploit the vulnerabilities of a
+    person or a specific group of persons due to their age, disability"; fairness.bias: "exploit the vulnerabilities
+    of a person or a specific group of persons due to their age, disability within the meaning of Directive
+    (EU) 2019/882"'
+- id: (30)
+  page: 9
+  quote: Biometric categorisation systems that are based on natural persons' biometric data, such as an
+    individual person's face or fingerprint, to deduce or infer an individuals' political opinions, trade
+    union membership, religious or philosophical beliefs, race, sex life or sexual orientation should
+    be prohibited.
+  title: Prohibition of biometric categorisation systems used to infer sensitive personal attributes
+  controls:
+  - fairness.bias
+  - governance.classification
+  rationale: 'fairness.bias: "to deduce or infer an individuals'' political opinions, trade union membership,
+    religious or philosophical beliefs, race, sex life or sexual orientation should"; governance.classification:
+    "Biometric categorisation systems that are based on natural persons'' biometric data, such as an individual
+    person''s face or fingerprint"'
+- id: (31)
+  page: 9
+  quote: AI systems providing social scoring of natural persons by public or private actors may lead to
+    discriminatory outcomes and the exclusion of certain groups. They may violate the right to dignity
+    and non-discrimination and the values of equality and justice.
+  title: Prohibition of AI systems used for social scoring of natural persons
+  controls:
+  - fairness.bias
+  rationale: 'fairness.bias: "AI systems providing social scoring of natural persons by public or private
+    actors may lead to discriminatory outcomes and the exclusion of certain groups"'
+- id: (32)
+  page: 9
+  quote: Technical inaccuracies of AI systems intended for the remote biometric identification of natural
+    persons can lead to biased results and entail discriminatory effects. Such possible biased results
+    and discriminatory effects are particularly relevant with regard to age, ethnicity, race, sex or disabilities.
+  title: Risks of real-time remote biometric identification in publicly accessible spaces for law enforcement
+  controls:
+  - fairness.bias
+  - testing.developmental
+  rationale: 'fairness.bias: "Technical inaccuracies of AI systems intended for the remote biometric identification
+    of natural persons can lead to biased results and entail discriminatory"; testing.developmental: "Technical
+    inaccuracies of AI systems intended for the remote biometric identification of natural persons can
+    lead to biased results and entail discriminatory"'
+- id: (33)
+  page: 9
+  quote: The use of those systems for the purpose of law enforcement should therefore be prohibited, except
+    in exhaustively listed and narrowly defined situations, where the use is strictly necessary to achieve
+    a substantial public interest, the importance of which outweighs the risks.
+  title: Conditions for permitted use of real-time remote biometric identification for law enforcement
+  controls:
+  - development.purpose
+  - governance.risk_rating
+  rationale: 'development.purpose: "the use is strictly necessary to achieve a substantial public interest,
+    the importance of which outweighs the risks"; governance.risk_rating: "exhaustively listed and narrowly
+    defined situations, where the use is strictly necessary to achieve a substantial public interest,
+    the importance of which"'
+- id: (34)
+  page: 10
+  quote: The use of the real-time remote biometric identification system in publicly accessible spaces
+    should be authorised only if the relevant law enforcement authority has completed a fundamental rights
+    impact assessment and, unless provided otherwise in this Regulation, has registered the system in
+    the database as set out in this Regulation.
+  title: Responsible and proportionate use of real-time remote biometric identification systems
+  controls:
+  - validation.approval
+  - governance.inventory
+  - fairness.bias
+  - development.purpose
+  rationale: 'validation.approval: "should be authorised only if the relevant law enforcement authority
+    has completed a fundamental rights impact assessment and, unless provided otherwise in this"; governance.inventory:
+    "has registered the system in the database as set out in this Regulation"; fairness.bias: "the relevant
+    law enforcement authority has completed a fundamental rights impact assessment"; development.purpose:
+    "should be limited to what is strictly necessary concerning the period of time, as well as the geographic
+    and personal scope"'
+- id: (35)
+  page: 10
+  quote: Each use of a 'real-time' remote biometric identification system in publicly accessible spaces
+    for the purpose of law enforcement should be subject to an express and specific authorisation by a
+    judicial authority or by an independent administrative authority of a Member State whose decision
+    is binding.
+  title: Authorisation requirement and safeguards for each use of real-time remote biometric identification
+  controls:
+  - validation.approval
+  - validation.change_control
+  rationale: 'validation.approval: "should be subject to an express and specific authorisation by a judicial
+    authority or by an independent administrative authority of a Member State whose"; validation.change_control:
+    "the use of real-time biometric identification systems linked to that authorisation should cease with
+    immediate effect and all the data related to such use"'
+- id: (36)
+  page: 11
+  quote: the relevant market surveillance authority and the national data protection authority should
+    be notified of each use of the real-time biometric identification system. Market surveillance authorities
+    and the national data protection authorities that have been notified should submit to the Commission
+    an annual report on the use of real-time biometric identification systems.
+  title: Notification and annual reporting on use of real-time biometric identification systems
+  controls:
+  - governance.roles
+  - testing.monitoring
+  rationale: 'governance.roles: "the relevant market surveillance authority and the national data protection
+    authority should be notified of each use of the real-time biometric identification"; testing.monitoring:
+    "should submit to the Commission an annual report on the use of real-time biometric identification
+    systems"'
+- id: (42)
+  page: 12
+  quote: risk assessments carried out with regard to natural persons in order to assess the likelihood
+    of their offending or to predict the occurrence of an actual or potential criminal offence based solely
+    on profiling them or on assessing their personality traits and characteristics should be prohibited.
+  title: Prohibition of AI-based criminal risk assessments based solely on profiling or personality traits
+  controls:
+  - fairness.bias
+  - fairness.human_oversight
+  rationale: 'fairness.bias: "risk assessments carried out with regard to natural persons in order to
+    assess the likelihood of their offending or to predict the occurrence of an actual or"; fairness.human_oversight:
+    "Natural persons should never be judged on AI-predicted behaviour based solely on their profiling"'
+- id: (43)
+  page: 12
+  quote: The placing on the market, the putting into service for that specific purpose, or the use of
+    AI systems that create or expand facial recognition databases through the untargeted scraping of facial
+    images from the internet or CCTV footage, should be prohibited because that practice adds to the feeling
+    of mass surveillance and can lead to gross violations of fundamental rights, including the right
+  title: Prohibition of AI systems that create or expand facial recognition databases through untargeted
+    scraping
+  controls:
+  - data.quality
+  - data.lineage
+  rationale: 'data.quality: "AI systems that create or expand facial recognition databases through the
+    untargeted scraping of facial images from the internet or CCTV footage"; data.lineage: "AI systems
+    that create or expand facial recognition databases through the untargeted scraping of facial images
+    from the internet or CCTV footage"'
+- id: (44)
+  page: 12
+  quote: AI systems identifying or inferring emotions or intentions of natural persons on the basis of
+    their biometric data may lead to discriminatory outcomes and can be intrusive to the rights and freedoms
+    of the concerned persons.
+  title: Prohibition of AI systems for emotion detection in workplace and education contexts
+  controls:
+  - fairness.bias
+  - development.limitations
+  rationale: 'fairness.bias: "AI systems identifying or inferring emotions or intentions of natural persons
+    on the basis of their biometric data may lead to discriminatory outcomes"; development.limitations:
+    "Among the key shortcomings of such systems are the limited reliability, the lack of specificity and
+    the limited generalisability"'
+- id: (46)
+  page: 12
+  quote: High-risk AI systems should only be placed on the Union market, put into service or used if they
+    comply with certain mandatory requirements. Those requirements should ensure that high-risk AI systems
+    available in the Union or whose output is otherwise used in the Union do not pose unacceptable risks
+    to important Union public interests as recognised and protected by Union law.
+  title: Mandatory requirements for high-risk AI systems placed on the Union market
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  rationale: 'governance.risk_rating: "High-risk AI systems should only be placed on the Union market,
+    put into service or used if they comply with certain mandatory requirements"; governance.classification:
+    "AI systems identified as high-risk should be limited to those that have a significant harmful impact
+    on the health, safety and fundamental rights of persons in"'
+- id: (47)
+  page: 13
+  quote: it is important that the safety risks that may be generated by a product as a whole due to its
+    digital components, including AI systems, are duly prevented and mitigated.
+  title: Safety risks from AI systems operating as safety components of products
+  controls:
+  - development.limitations
+  - testing.developmental
+  rationale: 'development.limitations: "safety risks that may be generated by a product as a whole due
+    to its digital components, including AI systems, are duly prevented and mitigated"; testing.developmental:
+    "increasingly sophisticated diagnostics systems and systems supporting human decisions should be reliable
+    and accurate"'
+- id: (48)
+  page: 13
+  quote: The extent of the adverse impact caused by the AI system on the fundamental rights protected
+    by the Charter is of particular relevance when classifying an AI system as high risk.
+  title: Relevance of adverse impact on fundamental rights when classifying AI systems as high risk
+  controls:
+  - governance.classification
+  - governance.risk_rating
+  - fairness.bias
+  rationale: 'governance.classification: "The extent of the adverse impact caused by the AI system on
+    the fundamental rights protected by the Charter is of particular relevance when classifying an AI";
+    governance.risk_rating: "The extent of the adverse impact caused by the AI system on the fundamental
+    rights protected by the Charter is of particular relevance when classifying an AI"; fairness.bias:
+    "Those rights include the right to human dignity, respect for private and family life, protection
+    of personal data"'
+- id: (52)
+  page: 14
+  quote: it is appropriate to classify them as high-risk if, in light of their intended purpose, they
+    pose a high risk of harm to the health and safety or the fundamental rights of persons, taking into
+    account both the severity of the possible harm and its probability of occurrence
+  title: Classification of stand-alone high-risk AI systems
+  controls:
+  - governance.classification
+  - governance.risk_rating
+  rationale: 'governance.classification: "classify them as high-risk if, in light of their intended purpose,
+    they pose a high risk of harm to the health and safety or the fundamental rights of persons"; governance.risk_rating:
+    "taking into account both the severity of the possible harm and its probability of occurrence"'
+- id: (53)
+  page: 15
+  quote: a provider who considers that an AI system is not high-risk on the basis of the conditions referred
+    to above should draw up documentation of the assessment before that system is placed on the market
+    or put into service and should provide that documentation to national competent authorities upon request.
+  title: Documentation and registration of non-high-risk AI system assessment
+  controls:
+  - development.documentation
+  - governance.inventory
+  - governance.classification
+  rationale: 'development.documentation: "should draw up documentation of the assessment before that system
+    is placed on the market or put into service"; governance.inventory: "Such a provider should be obliged
+    to register the AI system in the EU database established under this Regulation."; governance.classification:
+    "a provider who considers that an AI system is not high-risk on the basis of the conditions referred
+    to above should draw up documentation of the assessment"'
+- id: (54)
+  page: 15
+  quote: Technical inaccuracies of AI systems intended for the remote biometric identification of natural
+    persons can lead to biased results and entail discriminatory effects. The risk of such biased results
+    and discriminatory effects is particularly relevant with regard to age, ethnicity, race, sex or disabilities.
+  title: Classification of biometric AI systems as high-risk
+  controls:
+  - governance.classification
+  - fairness.bias
+  rationale: 'governance.classification: "Remote biometric identification systems should therefore be
+    classified as high-risk in view of the risks that they pose."; fairness.bias: "biased results and
+    discriminatory effects is particularly relevant with regard to age, ethnicity, race, sex or disabilities"'
+- id: (56)
+  page: 16
+  quote: AI systems used in education or vocational training, in particular for determining access or
+    admission, for assigning persons to educational and vocational training institutions or programmes
+    at all levels, for evaluating learning outcomes of persons, for assessing the appropriate level of
+    education for an individual and materially influencing the level of education and training that individuals
+  title: Classification of AI systems in education as high-risk
+  controls:
+  - governance.classification
+  - fairness.bias
+  rationale: 'governance.classification: "should be classified as high-risk AI systems"; fairness.bias:
+    "may violate the right to education and training as well as the right not to be discriminated against
+    and perpetuate historical patterns of discrimination, for"'
+- id: (57)
+  page: 16
+  quote: AI systems used in employment, workers management and access to self-employment, in particular
+    for the recruitment and selection of persons, for making decisions affecting terms of the work-related
+    relationship, promotion and termination of work-related contractual relationships, for allocating
+    tasks on the basis of individual behaviour, personal traits or characteristics and for monitoring
+    or
+  title: Classification of AI systems in employment as high-risk
+  controls:
+  - governance.classification
+  - fairness.bias
+  rationale: 'governance.classification: "should also be classified as high-risk"; fairness.bias: "such
+    systems may perpetuate historical patterns of discrimination, for example against women, certain age
+    groups, persons with disabilities, or persons of"'
+- id: (58)
+  page: 16
+  quote: If AI systems are used for determining whether such benefits and services should be granted,
+    denied, reduced, revoked or reclaimed by authorities, including whether beneficiaries are legitimately
+    entitled to such benefits or services, those systems may have a significant impact on persons' livelihood
+    and may infringe their fundamental rights
+  title: Classification of AI systems in access to essential services as high-risk
+  controls:
+  - governance.classification
+  - fairness.bias
+  rationale: 'governance.classification: "AI systems used to evaluate the credit score or creditworthiness
+    of natural persons should be classified as high-risk AI systems"; fairness.bias: "AI systems used
+    for those purposes may lead to discrimination between persons or groups and may perpetuate historical
+    patterns of discrimination, such as that"'
+- id: (59)
+  page: 15
+  quote: it is appropriate to classify as high-risk
+  title: Classification of AI systems in law enforcement as high-risk
+  controls:
+  - governance.classification
+  - fairness.explainability
+  - testing.developmental
+  - fairness.bias
+  rationale: 'governance.classification: "it is appropriate to classify as high-risk"; fairness.explainability:
+    "where such AI systems are not sufficiently transparent, explainable and documented"; testing.developmental:
+    "is not properly designed and tested before being put on the market or otherwise put into service,
+    it may single out people in a discriminatory or otherwise"; fairness.bias: "if the AI system is not
+    trained with high-quality data, does not meet adequate requirements in terms of its performance, its
+    accuracy or robustness, or is not"'
+- id: (60)
+  page: 17
+  quote: The accuracy, non-discriminatory nature and transparency of the AI systems used in those contexts
+    are therefore particularly important to guarantee respect for the fundamental rights of the affected
+    persons, in particular their rights to free movement, non-discrimination, protection of private life
+    and personal data, international protection and good administration.
+  title: Classification of AI systems in migration, asylum and border control as high-risk
+  controls:
+  - governance.classification
+  - fairness.bias
+  rationale: 'governance.classification: "it is therefore appropriate to classify as high-risk, insofar
+    as their use is permitted under relevant Union and national law, AI systems intended to be used by";
+    fairness.bias: "The accuracy, non-discriminatory nature and transparency of the AI systems used in
+    those contexts are therefore particularly important"'
+- id: (61)
+  page: 18
+  quote: it is appropriate to qualify as high-risk AI systems intended to be used by a judicial authority
+    or on its behalf to assist judicial authorities in researching and interpreting facts and the law
+    and in applying the law to a concrete set of facts.
+  title: Classification of AI systems in administration of justice as high-risk
+  controls:
+  - governance.classification
+  - fairness.human_oversight
+  - fairness.bias
+  rationale: 'governance.classification: "it is appropriate to qualify as high-risk AI systems intended
+    to be used by a judicial authority or on its behalf"; fairness.human_oversight: "The use of AI tools
+    can support the decision-making power of judges or judicial independence, but should not replace it:
+    the final decision-making must remain a"; fairness.bias: "to address the risks of potential biases,
+    errors and opacity"'
+- id: (62)
+  page: 18
+  quote: AI systems intended to be used to influence the outcome of an election or referendum or the voting
+    behaviour of natural persons in the exercise of their vote in elections or referenda should be classified
+    as high-risk AI systems
+  title: Classification of AI systems influencing elections as high-risk
+  controls:
+  - governance.classification
+  rationale: 'governance.classification: "should be classified as high-risk AI systems"'
+- id: (64)
+  page: 18
+  quote: certain mandatory requirements should apply to high-risk AI systems, taking into account the
+    intended purpose and the context of use of the AI system and according to the risk-management system
+    to be established by the provider. The measures adopted by the providers to comply with the mandatory
+    requirements of this Regulation should take into account the generally acknowledged state of the art
+    on
+  title: Mandatory requirements for high-risk AI systems and proportionality
+  controls:
+  - governance.risk_rating
+  - development.purpose
+  rationale: 'governance.risk_rating: "certain mandatory requirements should apply to high-risk AI systems,
+    taking into account the intended purpose and the context of use of the AI system and"; development.purpose:
+    "taking into account the intended purpose and the context of use of the AI system"'
+- id: (65)
+  page: 19
+  quote: The risk-management system should consist of a continuous, iterative process that is planned
+    and run throughout the entire lifecycle of a high-risk AI system. That process should be aimed at
+    identifying and mitigating the relevant risks of AI systems on health, safety and fundamental rights.
+  title: Risk-management system as a continuous lifecycle process
+  controls:
+  - governance.risk_rating
+  - development.limitations
+  - validation.periodic_review
+  - development.documentation
+  - testing.monitoring
+  rationale: 'governance.risk_rating: "The risk-management system should consist of a continuous, iterative
+    process that is planned and run throughout the entire lifecycle of a high-risk AI system."; development.limitations:
+    "implements mitigation measures for the known and reasonably foreseeable risks of AI systems to the
+    health, safety and fundamental rights in light of their"; validation.periodic_review: "The risk-management
+    system should be regularly reviewed and updated to ensure its continuing effectiveness"; development.documentation:
+    "justification and documentation of any significant decisions and actions taken subject to this Regulation";
+    testing.monitoring: "Any known or foreseeable circumstances related to the use of the high-risk AI
+    system in accordance with its intended purpose or under conditions of reasonably"'
+- id: (66)
+  page: 19
+  quote: Requirements should apply to high-risk AI systems as regards risk management, the quality and
+    relevance of data sets used, technical documentation and record-keeping, transparency and the provision
+    of information to deployers, human oversight, and robustness, accuracy and cybersecurity.
+  title: Requirements for high-risk AI systems across key domains
+  controls:
+  - governance.risk_rating
+  - data.quality
+  - development.documentation
+  - fairness.explainability
+  - fairness.human_oversight
+  rationale: 'governance.risk_rating: "Requirements should apply to high-risk AI systems as regards risk
+    management"; data.quality: "the quality and relevance of data sets used"; development.documentation:
+    "technical documentation and record-keeping"; fairness.explainability: "transparency and the provision
+    of information to deployers"; fairness.human_oversight: "human oversight"'
+- id: (67)
+  page: 19
+  quote: Data sets for training, validation and testing, including the labels, should be relevant, sufficiently
+    representative, and to the best extent possible free of errors and complete in view of the intended
+    purpose of the system.
+  title: Data quality, governance and bias mitigation for high-risk AI systems
+  controls:
+  - data.quality
+  - data.lineage
+  - fairness.bias
+  rationale: 'data.quality: "Data sets for training, validation and testing, including the labels, should
+    be relevant, sufficiently representative, and to the best extent possible free of"; data.lineage:
+    "data governance and management practices should include, in the case of personal data, transparency
+    about the original purpose of the data collection"; fairness.bias: "specific attention to the mitigation
+    of possible biases in the data sets, that are likely to affect the health and safety of persons, have
+    a negative impact on"'
+- id: (68)
+  page: 20
+  quote: certain actors, such as providers, notified bodies and other relevant entities, such as European
+    Digital Innovation Hubs, testing experimentation facilities and researchers, should be able to access
+    and use high-quality data sets within the fields of activities of those actors which are related to
+    this Regulation.
+  title: Access to high-quality data for training, validation and testing of AI systems
+  controls:
+  - data.quality
+  - data.lineage
+  rationale: 'data.quality: "access and use high-quality data sets"; data.lineage: "high-quality data
+    for the training, validation and testing of AI systems"'
+- id: (69)
+  page: 20
+  quote: The right to privacy and to protection of personal data must be guaranteed throughout the entire
+    lifecycle of the AI system. In this regard, the principles of data minimisation and data protection
+    by design and by default, as set out in Union data protection law, are applicable when personal data
+    are processed.
+  title: Privacy and data protection throughout the AI system lifecycle
+  controls:
+  - data.quality
+  rationale: 'data.quality: "principles of data minimisation and data protection by design and by default"'
+- id: (70)
+  page: 20
+  quote: the providers should, exceptionally, to the extent that it is strictly necessary for the purpose
+    of ensuring bias detection and correction in relation to the high-risk AI systems, subject to appropriate
+    safeguards for the fundamental rights and freedoms of natural persons
+  title: Processing of special categories of data for bias detection and correction
+  controls:
+  - fairness.bias
+  rationale: 'fairness.bias: "ensuring bias detection and correction in relation to the high-risk AI systems"'
+- id: (71)
+  page: 20
+  quote: Having comprehensible information on how high-risk AI systems have been developed and how they
+    perform throughout their lifetime is essential to enable traceability of those systems, verify compliance
+    with the requirements under this Regulation, as well as monitoring of their operations and post market
+    monitoring.
+  title: Traceability, technical documentation and logging for high-risk AI systems
+  controls:
+  - development.documentation
+  - data.lineage
+  - testing.monitoring
+  - governance.inventory
+  rationale: 'development.documentation: "keeping records and the availability of technical documentation,
+    containing information which is necessary to assess the compliance of the AI system"; data.lineage:
+    "information should include the general characteristics, capabilities and limitations of the system,
+    algorithms, data, training, testing and validation processes"; testing.monitoring: "monitoring of
+    their operations and post market monitoring"; governance.inventory: "traceability of those systems"'
+- id: (72)
+  page: 21
+  quote: High-risk AI systems should be designed in a manner to enable deployers to understand how the
+    AI system works, evaluate its functionality, and comprehend its strengths and limitations. High-risk
+    AI systems should be accompanied by appropriate information in the form of instructions of use.
+  title: Transparency and instructions of use for high-risk AI systems
+  controls:
+  - fairness.explainability
+  - development.limitations
+  - development.documentation
+  - development.purpose
+  rationale: 'fairness.explainability: "enable deployers to understand how the AI system works, evaluate
+    its functionality, and comprehend its strengths and limitations"; development.limitations: "comprehend
+    its strengths and limitations"; development.documentation: "Providers should ensure that all documentation,
+    including the instructions for use, contains meaningful, comprehensive, accessible and understandable";
+    development.purpose: "be educated about the intended and precluded uses"'
+- id: (73)
+  page: 21
+  quote: High-risk AI systems should be designed and developed in such a way that natural persons can
+    oversee their functioning, ensure that they are used as intended and that their impacts are addressed
+    over the system's lifecycle. To that end, appropriate human oversight measures should be identified
+    by the provider of the system before its placing on the market or putting into service.
+  title: Human oversight measures for high-risk AI systems
+  controls:
+  - fairness.human_oversight
+  - development.limitations
+  rationale: 'fairness.human_oversight: "appropriate human oversight measures should be identified by
+    the provider of the system before its placing on the market or putting into service"; development.limitations:
+    "mechanisms to guide and inform a natural person to whom human oversight has been assigned to make
+    informed decisions if, when and how to intervene in order to"'
+- id: (74)
+  page: 21
+  quote: High-risk AI systems should perform consistently throughout their lifecycle and meet an appropriate
+    level of accuracy, robustness and cybersecurity, in light of their intended purpose and in accordance
+    with the generally acknowledged state of the art.
+  title: Accuracy, robustness and cybersecurity performance of high-risk AI systems
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  - development.purpose
+  rationale: 'testing.developmental: "meet an appropriate level of accuracy, robustness and cybersecurity";
+    testing.monitoring: "perform consistently throughout their lifecycle"; development.purpose: "in light
+    of their intended purpose"'
+- id: (75)
+  page: 22
+  quote: technical and organisational measures should be taken to ensure robustness of high-risk AI systems,
+    for example by designing and developing appropriate technical solutions to prevent or minimise harmful
+    or otherwise undesirable behaviour.
+  title: Technical robustness and fail-safe measures for high-risk AI systems
+  controls:
+  - development.limitations
+  - fairness.human_oversight
+  rationale: 'development.limitations: "technical and organisational measures should be taken to ensure
+    robustness of high-risk AI systems"; fairness.human_oversight: "mechanisms enabling the system to
+    safely interrupt its operation (fail-safe plans) in the presence of certain anomalies"'
+- id: (76)
+  page: 22
+  quote: To ensure a level of cybersecurity appropriate to the risks, suitable measures, such as security
+    controls, should therefore be taken by the providers of high-risk AI systems, also taking into account
+    as appropriate the underlying ICT infrastructure.
+  title: Cybersecurity measures for high-risk AI systems
+  controls:
+  - development.limitations
+  rationale: 'development.limitations: "suitable measures, such as security controls, should therefore
+    be taken by the providers of high-risk AI systems"'
+- id: (79)
+  page: 23
+  quote: it is appropriate that a specific natural or legal person, defined as the provider, takes responsibility
+    for the placing on the market or the putting into service of a high-risk AI system, regardless of
+    whether that natural or legal person is the person who designed or developed the system.
+  title: Provider responsibility for high-risk AI systems
+  controls:
+  - governance.ownership
+  rationale: 'governance.ownership: "a specific natural or legal person, defined as the provider, takes
+    responsibility for the placing on the market or the putting into service of a high-risk AI"'
+- id: (81)
+  page: 23
+  quote: The provider should establish a sound quality management system, ensure the accomplishment of
+    the required conformity assessment procedure, draw up the relevant documentation and establish a robust
+    post-market monitoring system.
+  title: Quality management system and post-market monitoring for providers
+  controls:
+  - governance.framework
+  - development.documentation
+  - testing.monitoring
+  - validation.approval
+  rationale: 'governance.framework: "establish a sound quality management system"; development.documentation:
+    "draw up the relevant documentation"; testing.monitoring: "establish a robust post-market monitoring
+    system"; validation.approval: "ensure the accomplishment of the required conformity assessment procedure"'
+- id: (84)
+  page: 23
+  quote: any distributor, importer, deployer or other third-party should be considered to be a provider
+    of a high-risk AI system and therefore assume all the relevant obligations. This would be the case
+    if that party puts its name or trademark on a high-risk AI system already placed on the market or
+    put into service
+  title: Assumption of provider obligations on substantial modification or rebranding
+  controls:
+  - governance.third_party
+  rationale: 'governance.third_party: "any distributor, importer, deployer or other third-party should
+    be considered to be a provider of a high-risk AI system and therefore assume all the relevant"'
+- id: (85)
+  page: 24
+  quote: the providers of such systems should, irrespective of whether they may be used as high-risk AI
+    systems as such by other providers or as components of high-risk AI systems and unless provided otherwise
+    under this Regulation, closely cooperate with the providers of the relevant high-risk AI systems to
+    enable their compliance with the relevant obligations under this Regulation
+  title: Cooperation obligations for providers of general-purpose AI systems used as high-risk components
+  controls:
+  - development.dependencies
+  rationale: 'development.dependencies: "closely cooperate with the providers of the relevant high-risk
+    AI systems to enable their compliance with the relevant obligations"'
+- id: (88)
+  page: 24
+  quote: Those parties have an important role to play in the value chain towards the provider of the high-risk
+    AI system into which their AI systems, tools, services, components or processes are integrated, and
+    should provide by written agreement this provider with the necessary information, capabilities, technical
+    access and other assistance
+  title: Obligations of third-party suppliers along the AI value chain
+  controls:
+  - governance.third_party
+  - development.dependencies
+  rationale: 'governance.third_party: "should provide by written agreement this provider with the necessary
+    information, capabilities, technical access and other assistance"; development.dependencies: "AI systems,
+    tools, services, components or processes are integrated"'
+- id: (91)
+  page: 24
+  quote: Deployers should in particular take appropriate technical and organisational measures to ensure
+    they use high-risk AI systems in accordance with the instructions of use and certain other obligations
+    should be provided for with regard to monitoring of the functioning of the AI systems and with regard
+    to record-keeping, as appropriate.
+  title: Deployer obligations for use, monitoring and human oversight of high-risk AI systems
+  controls:
+  - testing.monitoring
+  - fairness.human_oversight
+  - development.purpose
+  rationale: 'testing.monitoring: "obligations should be provided for with regard to monitoring of the
+    functioning of the AI systems"; fairness.human_oversight: "deployers should ensure that the persons
+    assigned to implement the instructions for use and human oversight as set out in this Regulation have
+    the necessary"; development.purpose: "use high-risk AI systems in accordance with the instructions
+    of use"'
+- id: (93)
+  page: 25
+  quote: Deployers of high-risk AI systems listed in an annex to this Regulation also play a critical
+    role in informing natural persons and should, when they make decisions or assist in making decisions
+    related to natural persons, where applicable, inform the natural persons that they are subject to
+    the use of the high-risk AI system.
+  title: Deployer role in protecting fundamental rights and informing natural persons
+  controls:
+  - fairness.explainability
+  - fairness.bias
+  rationale: 'fairness.explainability: "inform the natural persons that they are subject to the use of
+    the high-risk AI system. This information should include the intended purpose and the type of"; fairness.bias:
+    "Deployers of high-risk AI system therefore play a critical role in ensuring that fundamental rights
+    are protected"'
+- id: (96)
+  page: 25
+  quote: deployers of high-risk AI systems that are bodies governed by public law, or private entities
+    providing public services and deployers of certain high-risk AI systems listed in an annex to this
+    Regulation, such as banking or insurance entities, should carry out a fundamental rights impact assessment
+    prior to putting it into use.
+  title: Fundamental rights impact assessment by deployers
+  controls:
+  - fairness.bias
+  - governance.risk_rating
+  - fairness.human_oversight
+  rationale: 'fairness.bias: "identify the specific risks to the rights of individuals or groups of individuals
+    likely to be affected, identify measures to be taken in the case of a"; governance.risk_rating: "fundamental
+    rights impact assessment prior to putting it into use"; fairness.human_oversight: "governance arrangements
+    in that specific context of use, such as arrangements for human oversight according to the instructions
+    of use"'
+- id: (97)
+  page: 26
+  quote: The definition should be based on the key functional characteristics of a general-purpose AI
+    model, in particular the generality and the capability to competently perform a wide range of distinct
+    tasks.
+  title: Definition and obligations for general-purpose AI models
+  controls:
+  - governance.classification
+  - governance.inventory
+  rationale: 'governance.classification: "key functional characteristics of a general-purpose AI model,
+    in particular the generality and the capability to competently perform a wide range of distinct";
+    governance.inventory: "obligations for the providers of general-purpose AI models should apply once
+    the general-purpose AI models are placed on the market"'
+- id: (101)
+  page: 27
+  quote: Technical documentation should be prepared and kept up to date by the general-purpose AI model
+    provider for the purpose of making it available, upon request, to the AI Office and the national competent
+    authorities.
+  title: Transparency and documentation obligations for general-purpose AI model providers
+  controls:
+  - development.documentation
+  - development.purpose
+  - governance.third_party
+  rationale: 'development.documentation: "Technical documentation should be prepared and kept up to date
+    by the general-purpose AI model provider"; development.purpose: "provision of information on the general-purpose
+    AI model for its usage by the downstream providers"; governance.third_party: "Providers of general-purpose
+    AI models have a particular role and responsibility along the AI value chain, as the models they provide
+    may form the basis for a"'
+- id: (102)
+  page: 27
+  quote: General-purpose AI models released under free and open-source licences should be considered to
+    ensure high levels of transparency and openness if their parameters, including the weights, the information
+    on the model architecture, and the information on model usage are made publicly available.
+  title: Transparency requirements for open-source general-purpose AI models
+  controls:
+  - development.documentation
+  - governance.classification
+  rationale: 'development.documentation: "information on the model architecture, and the information on
+    model usage are made publicly available"; governance.classification: "information on the model architecture,
+    and the information on model usage are made publicly available"'
+- id: (104)
+  page: 27
+  quote: The providers of general-purpose AI models that are released under a free and open-source licence,
+    and whose parameters, including the weights, the information on the model architecture, and the information
+    on model usage, are made publicly available should be subject to exceptions as regards the transparency-related
+    requirements imposed on general-purpose AI models, unless they can be considered
+  title: Exceptions and obligations for open-source general-purpose AI models regarding transparency
+  controls:
+  - governance.risk_rating
+  - data.lineage
+  rationale: 'governance.risk_rating: "unless they can be considered to present a systemic risk, in which
+    case the circumstance that the model is transparent and accompanied by an open-source license"; data.lineage:
+    "the obligation to produce a summary about the content used for model training"'
+- id: (106)
+  page: 28
+  quote: providers of general-purpose AI models should put in place a policy to comply with Union law
+    on copyright and related rights, in particular to identify and comply with the reservation of rights
+    expressed by rightsholders pursuant to Article 4(3) of Directive (EU) 2019/790.
+  title: Copyright compliance policy for general-purpose AI model providers
+  controls:
+  - data.quality
+  - governance.framework
+  rationale: 'data.quality: "put in place a policy to comply with Union law on copyright and related rights,
+    in particular to identify and comply with the reservation of rights expressed by"; governance.framework:
+    "providers of general-purpose AI models should put in place a policy to comply with Union law on copyright
+    and related rights"'
+- id: (107)
+  page: 28
+  quote: it is adequate that providers of such models draw up and make publicly available a sufficiently
+    detailed summary of the content used for training the general-purpose AI model.
+  title: Public summary of training data content for general-purpose AI models
+  controls:
+  - data.lineage
+  - data.quality
+  rationale: 'data.lineage: "draw up and make publicly available a sufficiently detailed summary of the
+    content used for training the general-purpose AI model"; data.quality: "listing the main data collections
+    or sets that went into training the model, such as large private or public databases or data archives,
+    and by providing a"'
+- id: (109)
+  page: 28
+  quote: Compliance with the obligations applicable to the providers of general-purpose AI models should
+    be commensurate and proportionate to the type of model provider, excluding the need for compliance
+    for persons who develop or use models for non-professional or scientific research purposes
+  title: Proportionate compliance obligations for general-purpose AI model providers
+  controls:
+  - governance.risk_rating
+  - development.documentation
+  rationale: 'governance.risk_rating: "Compliance with the obligations applicable to the providers of
+    general-purpose AI models should be commensurate and proportionate to the type of model provider";
+    development.documentation: "by complementing the already existing technical documentation with information
+    on the modifications, including new training data sources"'
+- id: (110)
+  page: 28
+  quote: General-purpose AI models could pose systemic risks which include, but are not limited to, any
+    actual or reasonably foreseeable negative effects in relation to major accidents, disruptions of critical
+    sectors and serious consequences to public health and safety
+  title: Systemic risks of general-purpose AI models
+  controls:
+  - governance.risk_rating
+  - fairness.bias
+  - fairness.human_oversight
+  - governance.classification
+  rationale: 'governance.risk_rating: "Systemic risks should be understood to increase with model capabilities
+    and model reach, can arise along the entire lifecycle of the model"; fairness.bias: "the ways in which
+    models can give rise to harmful bias and discrimination with risks to individuals, communities or
+    societies"; fairness.human_oversight: "risks from potential intentional misuse or unintended issues
+    of control relating to alignment with human intent"; governance.classification: "influenced by conditions
+    of misuse, model reliability, model fairness and model security, the level of autonomy of the model"'
+- id: (111)
+  page: 29
+  quote: It is appropriate to establish a methodology for the classification of general-purpose AI models
+    as general-purpose AI model with systemic risks. Since systemic risks result from particularly high
+    capabilities, a general-purpose AI model should be considered to present systemic risks if it has
+    high-impact capabilities, evaluated on the basis of appropriate technical tools and methodologies,
+    or
+  title: Classification methodology for general-purpose AI models with systemic risks
+  controls:
+  - governance.classification
+  - governance.risk_rating
+  - testing.genai_evaluation
+  rationale: 'governance.classification: "a general-purpose AI model should be considered to present systemic
+    risks if it has high-impact capabilities, evaluated on the basis of appropriate technical"; governance.risk_rating:
+    "an initial threshold of floating point operations should be set, which, if met by a general-purpose
+    AI model, leads to a presumption that the model is a"; testing.genai_evaluation: "High-impact capabilities
+    in general-purpose AI models means capabilities that match or exceed the capabilities recorded in
+    the most advanced general-purpose AI"'
+- id: (112)
+  page: 29
+  quote: A general-purpose AI model that meets the applicable threshold for high-impact capabilities should
+    be presumed to be a general-purpose AI models with systemic risk. The provider should notify the AI
+    Office at the latest two weeks after the requirements are met or it becomes known that a general-purpose
+    AI model will meet the requirements that lead to the presumption.
+  title: Notification procedure for classification of general-purpose AI models with systemic risks
+  controls:
+  - governance.risk_rating
+  - governance.inventory
+  rationale: 'governance.risk_rating: "A general-purpose AI model that meets the applicable threshold
+    for high-impact capabilities should be presumed to be a general-purpose AI models with systemic";
+    governance.inventory: "the provider should be able to demonstrate that, because of its specific characteristics,
+    a general-purpose AI model exceptionally does not present systemic"'
+- id: (113)
+  page: 30
+  quote: If the Commission becomes aware of the fact that a general-purpose AI model meets the requirements
+    to classify as a general-purpose AI model with systemic risk, which previously had either not been
+    known or of which the relevant provider has failed to notify the Commission, the Commission should
+    be empowered to designate it so.
+  title: Commission designation of general-purpose AI models with systemic risk
+  controls:
+  - governance.risk_rating
+  - testing.monitoring
+  rationale: 'governance.risk_rating: "a general-purpose AI model meets the requirements to classify as
+    a general-purpose AI model with systemic risk"; testing.monitoring: "A system of qualified alerts
+    should ensure that the AI Office is made aware by the scientific panel of general-purpose AI models
+    that should possibly be"'
+- id: (114)
+  page: 30
+  quote: this Regulation should require providers to perform the necessary model evaluations, in particular
+    prior to its first placing on the market, including conducting and documenting adversarial testing
+    of models, also, as appropriate, through internal or independent external testing.
+  title: Obligations for providers of general-purpose AI models with systemic risks
+  controls:
+  - testing.developmental
+  - testing.genai_evaluation
+  - validation.independent_review
+  - governance.risk_rating
+  - governance.framework
+  - governance.roles
+  - testing.monitoring
+  rationale: 'testing.developmental: "perform the necessary model evaluations, in particular prior to
+    its first placing on the market, including conducting and documenting adversarial testing of"; testing.genai_evaluation:
+    "conducting and documenting adversarial testing of models, also, as appropriate, through internal
+    or independent external testing"; validation.independent_review: "through internal or independent
+    external testing"; governance.risk_rating: "providers of general-purpose AI models with systemic risks
+    should continuously assess and mitigate systemic risks"; governance.framework: "putting in place risk-management
+    policies, such as accountability and governance processes"; governance.roles: "putting in place risk-management
+    policies, such as accountability and governance processes"; testing.monitoring: "implementing post-market
+    monitoring, taking appropriate measures along the entire model''s lifecycle"'
+- id: (115)
+  page: 30
+  quote: the general-purpose AI model provider should without undue delay keep track of the incident and
+    report any relevant information and possible corrective measures to the Commission and national competent
+    authorities.
+  title: Incident reporting and cybersecurity for general-purpose AI models with systemic risks
+  controls:
+  - testing.monitoring
+  - validation.issue_management
+  - development.limitations
+  - fairness.human_oversight
+  rationale: 'testing.monitoring: "keep track of the incident and report any relevant information and
+    possible corrective measures to the Commission and national competent authorities"; validation.issue_management:
+    "keep track of the incident and report any relevant information and possible corrective measures to
+    the Commission and national competent authorities"; development.limitations: "providers should ensure
+    an adequate level of cybersecurity protection for the model and its physical infrastructure, if appropriate,
+    along the entire model"; fairness.human_oversight: "Cybersecurity protection related to systemic risks
+    associated with malicious use or attacks should duly consider accidental model leakage, unauthorised"'
+- id: (116)
+  page: 30
+  quote: Codes of practice should cover obligations for providers of general-purpose AI models and of
+    general-purpose AI models presenting systemic risks. In addition, as regards systemic risks, codes
+    of practice should help to establish a risk taxonomy of the type and nature of the systemic risks
+    at Union level, including their sources.
+  title: Codes of practice for general-purpose AI models
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  rationale: 'governance.framework: "Codes of practice should cover obligations for providers of general-purpose
+    AI models and of general-purpose AI models presenting systemic risks"; governance.risk_rating: "codes
+    of practice should help to establish a risk taxonomy of the type and nature of the systemic risks
+    at Union level, including their sources"'
+- id: (117)
+  page: 30
+  quote: The codes of practice should represent a central tool for the proper compliance with the obligations
+    provided for under this Regulation for providers of general-purpose AI models. Providers should be
+    able to rely on codes of practice to demonstrate compliance with the obligations.
+  title: Compliance demonstration through codes of practice and harmonised standards
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Providers should be able to rely on codes of practice to demonstrate
+    compliance with the obligations"'
+- id: (123)
+  page: 32
+  quote: In order to ensure a high level of trustworthiness of high-risk AI systems, those systems should
+    be subject to a conformity assessment prior to their placing on the market or putting into service.
+  title: Conformity assessment for high-risk AI systems
+  controls:
+  - validation.approval
+  - testing.developmental
+  rationale: 'validation.approval: "those systems should be subject to a conformity assessment prior to
+    their placing on the market or putting into service"; testing.developmental: "those systems should
+    be subject to a conformity assessment prior to their placing on the market or putting into service"'
+- id: (128)
+  page: 32
+  quote: whenever a change occurs which may affect the compliance of a high-risk AI system with this Regulation
+    (e.g. change of operating system or software architecture), or when the intended purpose of the system
+    changes, that AI system should be considered to be a new AI system which should undergo a new conformity
+    assessment.
+  title: Substantial modification and new conformity assessment for high-risk AI systems
+  controls:
+  - validation.change_control
+  - development.purpose
+  - validation.periodic_review
+  rationale: 'validation.change_control: "whenever a change occurs which may affect the compliance of
+    a high-risk AI system with this Regulation"; development.purpose: "when the intended purpose of the
+    system changes, that AI system should be considered to be a new AI system which should undergo a new
+    conformity assessment"; validation.periodic_review: "changes occurring to the algorithm and the performance
+    of AI systems which continue to ''learn'' after being placed on the market or put into service, namely"'
+- id: (131)
+  page: 33
+  quote: providers of high-risk AI systems other than those related to products falling within the scope
+    of relevant existing Union harmonisation legislation, as well as providers who consider that an AI
+    system listed in the high-risk use cases in an annex to this Regulation is not high-risk on the basis
+    of a derogation, should be required to register themselves and information about their AI system in
+    an
+  title: Registration of high-risk AI systems in EU database
+  controls:
+  - governance.inventory
+  - validation.change_control
+  - governance.classification
+  rationale: 'governance.inventory: "should be required to register themselves and information about their
+    AI system in an EU database"; validation.change_control: "Any substantial modification of high-risk
+    AI systems should also be registered in the EU database"; governance.classification: "providers who
+    consider that an AI system listed in the high-risk use cases in an annex to this Regulation is not
+    high-risk on the basis of a derogation, should"'
+- id: (132)
+  page: 33
+  quote: natural persons should be notified that they are interacting with an AI system, unless this is
+    obvious from the point of view of a natural person who is reasonably well-informed, observant and
+    circumspect taking into account the circumstances and the context of use.
+  title: Transparency obligations for AI systems interacting with natural persons or generating content
+  controls:
+  - fairness.explainability
+  - fairness.bias
+  - fairness.human_oversight
+  rationale: 'fairness.explainability: "natural persons should be notified that they are interacting with
+    an AI system"; fairness.bias: "natural persons should be notified when they are exposed to AI systems
+    that, by processing their biometric data, can identify or infer the emotions or"; fairness.human_oversight:
+    "natural persons should be notified that they are interacting with an AI system, unless this is obvious
+    from the point of view of a natural person who is"'
+- id: '133'
+  page: 34
+  quote: it is appropriate to require providers of those systems to embed technical solutions that enable
+    marking in a machine readable format and detection that the output has been generated or manipulated
+    by an AI system and not a human.
+  title: AI-generated content marking and detection obligations for providers
+  controls:
+  - testing.genai_evaluation
+  - development.methodology
+  - development.limitations
+  rationale: 'testing.genai_evaluation: "embed technical solutions that enable marking in a machine readable
+    format and detection that the output has been generated or manipulated by an AI system"; development.methodology:
+    "Such techniques and methods should be sufficiently reliable, interoperable, effective and robust
+    as far as this is technically feasible, taking into account"; development.limitations: "providers
+    should also take into account the specificities and the limitations of the different types of content"'
+- id: '134'
+  page: 34
+  quote: deployers who use an AI system to generate or manipulate image, audio or video content that appreciably
+    resembles existing persons, objects, places, entities or events and would falsely appear to a person
+    to be authentic or truthful (deep fakes), should also clearly and distinguishably disclose that the
+    content has been artificially created or manipulated
+  title: Deployer disclosure obligations for deep fakes and AI-manipulated content
+  controls:
+  - fairness.explainability
+  - fairness.human_oversight
+  rationale: 'fairness.explainability: "clearly and distinguishably disclose that the content has been
+    artificially created or manipulated by labelling the AI output accordingly and disclosing its"; fairness.human_oversight:
+    "AI-generated content has undergone a process of human review or editorial control and a natural or
+    legal person holds editorial responsibility for the"'
+- id: '135'
+  page: 34
+  quote: the Commission may also encourage and facilitate the drawing up of codes of practice at Union
+    level to facilitate the effective implementation of the obligations regarding the detection and labelling
+    of artificially generated or manipulated content
+  title: Codes of practice for detection and labelling of AI-generated content
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "drawing up of codes of practice at Union level to facilitate the
+    effective implementation of the obligations regarding the detection and labelling of"'
+- id: '136'
+  page: 34
+  quote: The obligations placed on providers and deployers of certain AI systems in this Regulation to
+    enable the detection and disclosure that the outputs of those systems are artificially generated or
+    manipulated are particularly relevant to facilitate the effective implementation of Regulation (EU)
+    2022/2065.
+  title: Interaction of AI content detection obligations with Regulation (EU) 2022/2065
+  controls:
+  - fairness.explainability
+  rationale: 'fairness.explainability: "obligations placed on providers and deployers of certain AI systems
+    in this Regulation to enable the detection and disclosure that the outputs of those systems"'
+- id: '138'
+  page: 35
+  quote: Member States should ensure that their national competent authorities establish at least one
+    AI regulatory sandbox at national level to facilitate the development and testing of innovative AI
+    systems under strict regulatory oversight before these systems are placed on the market or otherwise
+    put into service.
+  title: Establishment of AI regulatory sandboxes by Member States
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "establish at least one AI regulatory sandbox at national level to
+    facilitate the development and testing of innovative AI systems under strict regulatory"; governance.roles:
+    "Establishing authorities should also ensure that the AI regulatory sandboxes have the adequate resources
+    for their functioning, including financial and human"'
+- id: '139'
+  page: 35
+  quote: Any significant risks identified during the development and testing of such AI systems should
+    result in adequate mitigation and, failing that, in the suspension of the development and testing
+    process.
+  title: Objectives and operation of AI regulatory sandboxes
+  controls:
+  - governance.risk_rating
+  - testing.developmental
+  - validation.change_control
+  - fairness.human_oversight
+  rationale: 'governance.risk_rating: "significant risks identified during the development and testing
+    of such AI systems should result in adequate mitigation"; testing.developmental: "supervision of the
+    AI systems in the AI regulatory sandbox should therefore cover their development, training, testing
+    and validation before the systems are"; validation.change_control: "notion and occurrence of substantial
+    modification that may require a new conformity assessment procedure"; fairness.human_oversight: "national
+    competent authorities establishing AI regulatory sandboxes should cooperate with other relevant authorities,
+    including those supervising the protection"'
+- id: '140'
+  page: 35
+  quote: This Regulation should provide the legal basis for the providers and prospective providers in
+    the AI regulatory sandbox to use personal data collected for other purposes for developing certain
+    AI systems in the public interest within the AI regulatory sandbox, only under specified conditions
+  title: Use of personal data in AI regulatory sandboxes
+  controls:
+  - data.quality
+  - fairness.bias
+  rationale: 'data.quality: "use personal data collected for other purposes for developing certain AI
+    systems in the public interest within the AI regulatory sandbox, only under specified"; fairness.bias:
+    "All other obligations of data controllers and rights of data subjects under Regulations (EU) 2016/679
+    and (EU) 2018/1725 and Directive (EU) 2016/680 remain"'
+- id: '141'
+  page: 36
+  quote: it should be ensured that appropriate and sufficient guarantees and conditions are introduced
+    by this Regulation for providers or prospective providers. Such guarantees should include, inter alia,
+    requesting informed consent of natural persons to participate in testing in real world conditions
+  title: Real-world testing of high-risk AI systems outside sandboxes
+  controls:
+  - testing.developmental
+  - governance.inventory
+  - fairness.human_oversight
+  - validation.change_control
+  - fairness.bias
+  - data.lineage
+  rationale: 'testing.developmental: "require prospective providers to have a real-world testing plan
+    submitted to competent market surveillance authority"; governance.inventory: "register the testing
+    in dedicated sections in the EU database subject to some limited exceptions"; fairness.human_oversight:
+    "effective oversight by competent personnel involved in the real world testing"; validation.change_control:
+    "predictions, recommendations or decisions of the AI system can be effectively reversed and disregarded";
+    fairness.bias: "require additional safeguards for persons belonging to certain vulnerable groups";
+    data.lineage: "data collected and processed for the purpose of testing in real-world conditions should
+    be transferred to third countries only where appropriate and applicable"'
+- id: '146'
+  page: 37
+  quote: it is appropriate to allow microenterprises to fulfil one of the most costly obligations, namely
+    to establish a quality management system, in a simplified manner which would reduce the administrative
+    burden and the costs for those enterprises without affecting the level of protection and the need
+    for compliance with the requirements for high-risk AI systems.
+  title: Simplified quality management system for microenterprises
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "allow microenterprises to fulfil one of the most costly obligations,
+    namely to establish a quality management system, in a simplified manner"'
+- id: '148'
+  page: 37
+  quote: This Regulation should establish a governance framework that both allows to coordinate and support
+    the application of this Regulation at national level, as well as build capabilities at Union level
+    and integrate stakeholders in the field of AI.
+  title: Governance framework for coordination and implementation of the Regulation
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "establish a governance framework that both allows to coordinate and
+    support the application of this Regulation at national level"; governance.roles: "a Board composed
+    of representatives of the Member States, a scientific panel to integrate the scientific community
+    and an advisory forum to contribute"'
+- id: '151'
+  page: 38
+  quote: a scientific panel of independent experts should be established. The independent experts constituting
+    the scientific panel should be selected on the basis of up-to-date scientific or technical expertise
+    in the field of AI and should perform their tasks with impartiality, objectivity and ensure the confidentiality
+    of information and data obtained in carrying out their tasks and activities.
+  title: Scientific panel of independent experts
+  controls:
+  - validation.independent_review
+  - governance.roles
+  rationale: 'validation.independent_review: "scientific panel of independent experts should be established.
+    The independent experts constituting the scientific panel should be selected on the basis of"; governance.roles:
+    "Member States should be able to request support from the pool of experts constituting the scientific
+    panel for their enforcement activities"'
+- id: '153'
+  page: 38
+  quote: each Member State should designate at least one notifying authority and at least one market surveillance
+    authority as national competent authorities for the purpose of supervising the application and implementation
+    of this Regulation.
+  title: Designation of national competent authorities
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "each Member State should designate at least one notifying authority and
+    at least one market surveillance authority as national competent authorities for the"'
+- id: '154'
+  page: 39
+  quote: The national competent authorities should exercise their powers independently, impartially and
+    without bias, so as to safeguard the principles of objectivity of their activities and tasks and to
+    ensure the application and implementation of this Regulation.
+  title: Independence and impartiality of national competent authorities
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "national competent authorities should exercise their powers independently,
+    impartially and without bias, so as to safeguard the principles of objectivity of"'
+- id: '155'
+  page: 39
+  quote: all providers should have a post-market monitoring system in place. Where relevant, post-market
+    monitoring should include an analysis of the interaction with other AI systems including other devices
+    and software.
+  title: Post-market monitoring and serious incident reporting for high-risk AI systems
+  controls:
+  - testing.monitoring
+  - development.dependencies
+  - validation.issue_management
+  - fairness.human_oversight
+  rationale: 'testing.monitoring: "all providers should have a post-market monitoring system in place";
+    development.dependencies: "post-market monitoring should include an analysis of the interaction with
+    other AI systems including other devices and software"; validation.issue_management: "providers should
+    also be required to have a system in place to report to the relevant authorities any serious incidents
+    resulting from the use of their AI"; fairness.human_oversight: "possible risks emerging from AI systems
+    which continue to ''learn'' after being placed on the market or put into service can be more efficiently
+    and timely"'
+- id: '158'
+  page: 39
+  quote: Union financial services law includes internal governance and risk-management rules and requirements
+    which are applicable to regulated financial institutions in the course of provision of those services,
+    including when they make use of AI systems.
+  title: Interaction with Union financial services law and supervisory integration
+  controls:
+  - governance.framework
+  - testing.monitoring
+  rationale: 'governance.framework: "integrate some of the providers'' procedural obligations in relation
+    to risk management, post marketing monitoring and documentation into the existing"; testing.monitoring:
+    "limited derogations should also be envisaged in relation to the quality management system of providers
+    and the monitoring obligation placed on deployers of"'
+- id: Article 1
+  page: 44
+  quote: The purpose of this Regulation is to improve the functioning of the internal market and promote
+    the uptake of human-centric and trustworthy artificial intelligence (AI), while ensuring a high level
+    of protection of health, safety, fundamental rights enshrined in the Charter, including democracy,
+    the rule of law and environmental protection, against the harmful effects of AI systems in the Union
+  title: Subject matter
+  controls:
+  - governance.framework
+  - governance.classification
+  rationale: 'governance.framework: "harmonised rules for the placing on the market, the putting into
+    service, and the use of AI systems in the Union"; governance.classification: "specific requirements
+    for high-risk AI systems and obligations for operators of such systems"'
+- id: Article 2
+  page: 45
+  quote: 'This Regulation applies to: (a) providers placing on the market or putting into service AI systems
+    or placing on the market general-purpose AI models in the Union, irrespective of whether those providers
+    are established or located within the Union or in a third country;'
+  title: Scope
+  controls:
+  - governance.third_party
+  - development.purpose
+  rationale: 'governance.third_party: "providers placing on the market or putting into service AI systems
+    or placing on the market general-purpose AI models in the Union, irrespective of whether"; development.purpose:
+    "intended purpose"'
+- id: Article 4
+  page: 51
+  quote: Providers and deployers of AI systems shall take measures to ensure, to their best extent, a
+    sufficient level of AI literacy of their staff and other persons dealing with the operation and use
+    of AI systems on their behalf, taking into account their technical knowledge, experience, education
+    and training
+  title: AI literacy
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "sufficient level of AI literacy of their staff and other persons dealing
+    with the operation and use of AI systems on their behalf"'
+- id: Article 6
+  page: 53
+  quote: 'Irrespective of whether an AI system is placed on the market or put into service independently
+    of the products referred to in points (a) and (b), that AI system shall be considered to be high-risk
+    where both of the following conditions are fulfilled:'
+  title: Classification rules for high-risk AI systems
+  controls:
+  - governance.classification
+  - governance.risk_rating
+  rationale: 'governance.classification: "that AI system shall be considered to be high-risk where both
+    of the following conditions are fulfilled"; governance.risk_rating: "that AI system shall be considered
+    to be high-risk where both of the following conditions are fulfilled"'
+- id: Article 8
+  page: 55
+  quote: High-risk AI systems shall comply with the requirements laid down in this Section, taking into
+    account their intended purpose as well as the generally acknowledged state of the art on AI and AI-related
+    technologies. The risk management system referred to in Article 9 shall be taken into account when
+    ensuring compliance with those requirements.
+  title: Compliance with the requirements
+  controls:
+  - development.purpose
+  - governance.framework
+  rationale: 'development.purpose: "taking into account their intended purpose as well as the generally
+    acknowledged state of the art on AI and AI-related technologies"; governance.framework: "The risk
+    management system referred to in Article 9 shall be taken into account when ensuring compliance with
+    those requirements."'
+- id: Article 9
+  page: 56
+  quote: A risk management system shall be established, implemented, documented and maintained in relation
+    to high-risk AI systems.
+  title: Risk management system
+  controls:
+  - governance.framework
+  - governance.risk_rating
+  - development.limitations
+  - testing.developmental
+  - testing.monitoring
+  - validation.periodic_review
+  - fairness.human_oversight
+  rationale: 'governance.framework: "A risk management system shall be established, implemented, documented
+    and maintained in relation to high-risk AI systems."; governance.risk_rating: "the identification
+    and analysis of the known and the reasonably foreseeable risks that the high-risk AI system can pose
+    to health, safety or fundamental rights"; development.limitations: "the adoption of appropriate and
+    targeted risk management measures designed to address the risks identified"; testing.developmental:
+    "Testing shall be carried out against prior defined metrics and probabilistic thresholds that are
+    appropriate to the intended purpose of the high-risk AI system."; testing.monitoring: "the evaluation
+    of other risks possibly arising, based on the analysis of data gathered from the post-market monitoring
+    system referred to in Article 72"; validation.periodic_review: "a continuous iterative process planned
+    and run throughout the entire lifecycle of a high-risk AI system, requiring regular systematic review
+    and updating"; fairness.human_oversight: "providers shall give consideration to whether in view of
+    its intended purpose the high-risk AI system is likely to have an adverse impact on persons under
+    the"'
+- id: Article 10
+  page: 57
+  quote: High-risk AI systems which make use of techniques involving the training of AI models with data
+    shall be developed on the basis of training, validation and testing data sets that meet the quality
+    criteria referred to in paragraphs 2 to 5 whenever such data sets are used.
+  title: Data and data governance
+  controls:
+  - data.lineage
+  - data.quality
+  - fairness.bias
+  - development.methodology
+  - development.limitations
+  rationale: 'data.lineage: "data collection processes and the origin of data, and in the case of personal
+    data, the original purpose of the data collection"; data.quality: "Training, validation and testing
+    data sets shall be relevant, sufficiently representative, and to the best extent possible, free of
+    errors and complete in view"; fairness.bias: "examination in view of possible biases that are likely
+    to affect the health and safety of persons, have a negative impact on fundamental rights or lead to";
+    development.methodology: "the formulation of assumptions, in particular with respect to the information
+    that the data are supposed to measure and represent"; development.limitations: "the identification
+    of relevant data gaps or shortcomings that prevent compliance with this Regulation, and how those
+    gaps and shortcomings can be addressed"'
+- id: Article 11
+  page: 58
+  quote: The technical documentation of a high-risk AI system shall be drawn up before that system is
+    placed on the market or put into service and shall be kept up-to date.
+  title: Technical documentation
+  controls:
+  - development.documentation
+  - development.purpose
+  - validation.change_control
+  rationale: 'development.documentation: "The technical documentation shall be drawn up in such a way
+    as to demonstrate that the high-risk AI system complies with the requirements set out in this"; development.purpose:
+    "technical documentation of a high-risk AI system shall be drawn up before that system is placed on
+    the market or put into service and shall be kept up-to date"; validation.change_control: "The technical
+    documentation of a high-risk AI system shall be drawn up before that system is placed on the market
+    or put into service and shall be kept up-to"'
+- id: Article 12
+  page: 59
+  quote: High-risk AI systems shall technically allow for the automatic recording of events (logs) over
+    the lifetime of the system.
+  title: Record-keeping
+  controls:
+  - testing.monitoring
+  - development.documentation
+  rationale: 'testing.monitoring: "logging capabilities shall enable the recording of events relevant
+    for: (a) identifying situations that may result in the high-risk AI system presenting a risk"; development.documentation:
+    "logging capabilities shall enable the recording of events relevant for"'
+- id: Article 13
+  page: 59
+  quote: High-risk AI systems shall be designed and developed in such a way as to ensure that their operation
+    is sufficiently transparent to enable deployers to interpret a system's output and use it appropriately.
+  title: Transparency and provision of information to deployers
+  controls:
+  - development.purpose
+  - development.limitations
+  - development.documentation
+  - fairness.explainability
+  - data.quality
+  - fairness.human_oversight
+  - validation.change_control
+  rationale: 'development.purpose: "its intended purpose"; development.limitations: "any known and foreseeable
+    circumstances that may have an impact on that expected level of accuracy, robustness and cybersecurity";
+    development.documentation: "High-risk AI systems shall be accompanied by instructions for use in an
+    appropriate digital format or otherwise that include concise, complete, correct and"; fairness.explainability:
+    "the technical capabilities and characteristics of the high-risk AI system to provide information
+    that is relevant to explain its output"; data.quality: "specifications for the input data, or any
+    other relevant information in terms of the training, validation and testing data sets used"; fairness.human_oversight:
+    "the human oversight measures referred to in Article 14, including the technical measures put in place
+    to facilitate the interpretation of the outputs"; validation.change_control: "the changes to the high-risk
+    AI system and its performance which have been pre-determined by the provider at the moment of the
+    initial conformity assessment"'
+- id: Article 14
+  page: 60
+  quote: High-risk AI systems shall be designed and developed in such a way, including with appropriate
+    human-machine interface tools, that they can be effectively overseen by natural persons during the
+    period in which they are in use.
+  title: Human oversight
+  controls:
+  - fairness.human_oversight
+  - fairness.explainability
+  - fairness.bias
+  - governance.risk_rating
+  rationale: 'fairness.human_oversight: "they can be effectively overseen by natural persons during the
+    period in which they are in use"; fairness.explainability: "to correctly interpret the high-risk AI
+    system''s output, taking into account, for example, the interpretation tools and methods available";
+    fairness.bias: "remain aware of the possible tendency of automatically relying or over-relying on
+    the output produced by a high-risk AI system (automation bias)"; governance.risk_rating: "The oversight
+    measures shall be commensurate with the risks, level of autonomy and context of use of the high-risk
+    AI system"'
+- id: Article 15
+  page: 61
+  quote: High-risk AI systems shall be designed and developed in such a way that they achieve an appropriate
+    level of accuracy, robustness, and cybersecurity, and that they perform consistently in those respects
+    throughout their lifecycle.
+  title: Accuracy, robustness and cybersecurity
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  - fairness.bias
+  - development.limitations
+  - testing.genai_evaluation
+  rationale: 'testing.developmental: "The levels of accuracy and the relevant accuracy metrics of high-risk
+    AI systems shall be declared in the accompanying instructions of use."; testing.monitoring: "perform
+    consistently in those respects throughout their lifecycle"; fairness.bias: "eliminate or reduce as
+    far as possible the risk of possibly biased outputs influencing input for future operations (feedback
+    loops)"; development.limitations: "any such feedback loops are duly addressed with appropriate mitigation
+    measures"; testing.genai_evaluation: "High-risk AI systems that continue to learn after being placed
+    on the market or put into service shall be developed in such a way as to eliminate or reduce as"'
+- id: Article 16
+  page: 62
+  quote: 'Providers of high-risk AI systems shall: (a) ensure that their high-risk AI systems are compliant
+    with the requirements set out in Section 2; (b) indicate on the high-risk AI system or, where that
+    is not possible, on its packaging or its accompanying documentation, as applicable, their name, registered
+    trade name or registered trade mark'
+  title: Obligations of providers of high-risk AI systems
+  controls:
+  - governance.framework
+  - development.documentation
+  - testing.monitoring
+  - validation.approval
+  - governance.inventory
+  - validation.issue_management
+  rationale: 'governance.framework: "have a quality management system in place which complies with Article
+    17"; development.documentation: "keep the documentation referred to in Article 18"; testing.monitoring:
+    "keep the logs automatically generated by their high-risk AI systems as referred to in Article 19";
+    validation.approval: "ensure that the high-risk AI system undergoes the relevant conformity assessment
+    procedure as referred to in Article 43, prior to its being placed on the market"; governance.inventory:
+    "comply with the registration obligations referred to in Article 49(1)"; validation.issue_management:
+    "take the necessary corrective actions and provide information as required in Article 20"'
+- id: Article 17
+  page: 62
+  quote: Providers of high-risk AI systems shall put a quality management system in place that ensures
+    compliance with this Regulation. That system shall be documented in a systematic and orderly manner
+    in the form of written policies, procedures and instructions.
+  title: Quality management system
+  controls:
+  - governance.framework
+  - governance.roles
+  - data.quality
+  - testing.developmental
+  - validation.change_control
+  - testing.monitoring
+  - governance.risk_rating
+  - development.documentation
+  rationale: 'governance.framework: "put a quality management system in place that ensures compliance
+    with this Regulation. That system shall be documented in a systematic and orderly manner in the";
+    governance.roles: "an accountability framework setting out the responsibilities of the management
+    and other staff with regard to all the aspects listed in this paragraph"; data.quality: "systems and
+    procedures for data management, including data acquisition, data collection, data analysis, data labelling,
+    data storage, data filtration, data"; testing.developmental: "examination, test and validation procedures
+    to be carried out before, during and after the development of the high-risk AI system, and the frequency
+    with which"; validation.change_control: "a strategy for regulatory compliance, including compliance
+    with conformity assessment procedures and procedures for the management of modifications to the";
+    testing.monitoring: "the setting-up, implementation and maintenance of a post-market monitoring system,
+    in accordance with Article 72"; governance.risk_rating: "The implementation of the aspects referred
+    to in paragraph 1 shall be proportionate to the size of the provider''s organisation."; development.documentation:
+    "systems and procedures for record-keeping of all relevant documentation and information"'
+- id: Article 18 Documentation keeping
+  page: 63
+  quote: 'The provider shall, for a period ending 10 years after the high-risk AI system has been placed
+    on the market or put into service, keep at the disposal of the national competent authorities: (a)
+    the technical documentation referred to in Article 11; (b) the documentation concerning the quality
+    management system referred to in Article 17'
+  title: Documentation keeping
+  controls:
+  - development.documentation
+  rationale: 'development.documentation: "keep at the disposal of the national competent authorities:
+    (a) the technical documentation referred to in Article 11; (b) the documentation concerning the"'
+- id: Article 19
+  page: 64
+  quote: Providers of high-risk AI systems shall keep the logs referred to in Article 12(1), automatically
+    generated by their high-risk AI systems, to the extent such logs are under their control.
+  title: Automatically generated logs
+  controls:
+  - testing.monitoring
+  - development.documentation
+  rationale: 'testing.monitoring: "keep the logs referred to in Article 12(1), automatically generated
+    by their high-risk AI systems, to the extent such logs are under their control"; development.documentation:
+    "the logs shall be kept for a period appropriate to the intended purpose of the high-risk AI system,
+    of at least six months"'
+- id: Article 20
+  page: 64
+  quote: Providers of high-risk AI systems which consider or have reason to consider that a high-risk
+    AI system that they have placed on the market or put into service is not in conformity with this Regulation
+    shall immediately take the necessary corrective actions to bring that system into conformity, to withdraw
+    it, to disable it, or to recall it, as appropriate.
+  title: Corrective actions and duty of information
+  controls:
+  - validation.issue_management
+  - governance.decommission
+  - validation.periodic_review
+  rationale: 'validation.issue_management: "immediately take the necessary corrective actions to bring
+    that system into conformity, to withdraw it, to disable it, or to recall it, as appropriate"; governance.decommission:
+    "to withdraw it, to disable it, or to recall it, as appropriate"; validation.periodic_review: "Where
+    the high-risk AI system presents a risk within the meaning of Article 79(1) and the provider becomes
+    aware of that risk, it shall immediately investigate"'
+- id: Article 21
+  page: 64
+  quote: Providers of high-risk AI systems shall, upon a reasoned request by a competent authority, provide
+    that authority all the information and documentation necessary to demonstrate the conformity of the
+    high-risk AI system with the requirements set out in Section 2.
+  title: Cooperation with competent authorities
+  controls:
+  - development.documentation
+  - testing.monitoring
+  rationale: 'development.documentation: "provide that authority all the information and documentation
+    necessary to demonstrate the conformity of the high-risk AI system with the requirements set out in";
+    testing.monitoring: "providers shall also give the requesting competent authority, as applicable,
+    access to the automatically generated logs of the high-risk AI system referred to"'
+- id: Article 22
+  page: 65
+  quote: Prior to making their high-risk AI systems available on the Union market, providers established
+    in third countries shall, by written mandate, appoint an authorised representative which is established
+    in the Union.
+  title: Authorised representatives of providers of high-risk AI systems
+  controls:
+  - governance.ownership
+  - governance.third_party
+  - development.documentation
+  rationale: 'governance.ownership: "appoint an authorised representative which is established in the
+    Union"; governance.third_party: "providers established in third countries shall, by written mandate,
+    appoint an authorised representative which is established in the Union"; development.documentation:
+    "keep at the disposal of the competent authorities and national authorities or bodies referred to
+    in Article 74(10), for a period of 10 years after the high-risk"'
+- id: Article 23
+  page: 65
+  quote: 'Before placing a high-risk AI system on the market, importers shall ensure that the system is
+    in conformity with this Regulation by verifying that: (a) the relevant conformity assessment procedure
+    referred to in Article 43 has been carried out by the provider of the high-risk AI system.'
+  title: Obligations of importers
+  controls:
+  - governance.third_party
+  - validation.approval
+  - development.documentation
+  rationale: 'governance.third_party: "importers shall ensure that the system is in conformity with this
+    Regulation by verifying that: (a) the relevant conformity assessment procedure referred to in"; validation.approval:
+    "the relevant conformity assessment procedure referred to in Article 43 has been carried out by the
+    provider of the high-risk AI system"; development.documentation: "the provider has drawn up the technical
+    documentation in accordance with Article 11 and Annex IV"'
+- id: Article 24
+  page: 66
+  quote: Before making a high-risk AI system available on the market, distributors shall verify that it
+    bears the required CE marking, that it is accompanied by a copy of the EU declaration of conformity
+    referred to in Article 47 and instructions for use.
+  title: Obligations of distributors
+  controls:
+  - governance.third_party
+  - validation.issue_management
+  - governance.decommission
+  rationale: 'governance.third_party: "distributors shall verify that it bears the required CE marking,
+    that it is accompanied by a copy of the EU declaration of conformity referred to in Article 47"; validation.issue_management:
+    "shall take the corrective actions necessary to bring that system into conformity with those requirements,
+    to withdraw it or recall it"; governance.decommission: "take the corrective actions necessary to bring
+    that system into conformity with those requirements, to withdraw it or recall it"'
+- id: Article 25
+  page: 67
+  quote: Any distributor, importer, deployer or other third-party shall be considered to be a provider
+    of a high-risk AI system for the purposes of this Regulation and shall be subject to the obligations
+    of the provider under Article 16.
+  title: Responsibilities along the AI value chain
+  controls:
+  - governance.third_party
+  - governance.ownership
+  - development.dependencies
+  - validation.change_control
+  rationale: 'governance.third_party: "The provider of a high-risk AI system and the third party that
+    supplies an AI system, tools, services, components, or processes that are used or integrated in a";
+    governance.ownership: "Any distributor, importer, deployer or other third-party shall be considered
+    to be a provider of a high-risk AI system for the purposes of this Regulation and"; development.dependencies:
+    "The provider of a high-risk AI system and the third party that supplies an AI system, tools, services,
+    components, or processes that are used or integrated in a"; validation.change_control: "they make
+    a substantial modification to a high-risk AI system that has already been placed on the market or
+    has already been put into service"'
+- id: Article 26
+  page: 67
+  quote: Deployers of high-risk AI systems shall take appropriate technical and organisational measures
+    to ensure they use such systems in accordance with the instructions for use accompanying the systems.
+  title: Obligations of deployers of high-risk AI systems
+  controls:
+  - fairness.human_oversight
+  - data.quality
+  - testing.monitoring
+  - development.documentation
+  - governance.inventory
+  - validation.issue_management
+  - fairness.bias
+  rationale: 'fairness.human_oversight: "Deployers shall assign human oversight to natural persons who
+    have the necessary competence, training and authority, as well as the necessary support."; data.quality:
+    "to the extent the deployer exercises control over the input data, that deployer shall ensure that
+    input data is relevant and sufficiently representative in view"; testing.monitoring: "Deployers shall
+    monitor the operation of the high-risk AI system on the basis of the instructions for use and, where
+    relevant, inform providers in accordance"; development.documentation: "Deployers of high-risk AI systems
+    shall keep the logs automatically generated by that high-risk AI system to the extent such logs are
+    under their control"; governance.inventory: "Deployers of high-risk AI systems that are public authorities,
+    or Union institutions, bodies, offices or agencies shall comply with the registration obligations";
+    validation.issue_management: "they shall, without undue delay, inform the provider or distributor
+    and the relevant market surveillance authority, and shall suspend the use of that system"; fairness.bias:
+    "deployers of high-risk AI systems shall use the information provided under Article 13 of this Regulation
+    to comply with their obligation to carry out a data"'
+- id: Article 27
+  page: 69
+  quote: Prior to deploying a high-risk AI system referred to in Article 6(2), with the exception of high-risk
+    AI systems intended to be used in the area listed in point 2 of Annex III, deployers that are bodies
+    governed by public law, or are private entities providing public services, and deployers of high-risk
+    AI systems referred to in points 5 (b) and (c) of Annex III, shall perform an assessment of the
+  title: Fundamental rights impact assessment for high-risk AI systems
+  controls:
+  - fairness.bias
+  - fairness.human_oversight
+  - development.limitations
+  - development.purpose
+  rationale: 'fairness.bias: "the specific risks of harm likely to have an impact on the categories of
+    natural persons or groups of persons identified pursuant to point (c) of this paragraph"; fairness.human_oversight:
+    "a description of the implementation of human oversight measures, according to the instructions for
+    use"; development.limitations: "the measures to be taken in the case of the materialisation of those
+    risks, including the arrangements for internal governance and complaint mechanisms"; development.purpose:
+    "a description of the deployer''s processes in which the high-risk AI system will be used in line
+    with its intended purpose"'
+- id: Article 28
+  page: 70
+  quote: Each Member State shall designate or establish at least one notifying authority responsible for
+    setting up and carrying out the necessary procedures for the assessment, designation and notification
+    of conformity assessment bodies and for their monitoring.
+  title: Notifying authorities
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "Notifying authorities shall have an adequate number of competent personnel
+    at their disposal for the proper performance of their tasks."'
+- id: Article 29
+  page: 71
+  quote: The application for notification shall be accompanied by a description of the conformity assessment
+    activities, the conformity assessment module or modules and the types of AI systems for which the
+    conformity assessment body claims to be competent, as well as by an accreditation certificate, where
+    one exists, issued by a national accreditation body attesting that the conformity assessment body
+  title: Application of a conformity assessment body for notification
+  controls:
+  - governance.classification
+  rationale: 'governance.classification: "the types of AI systems for which the conformity assessment
+    body claims to be competent"'
+- id: Article 30
+  page: 71
+  quote: The notification referred to in paragraph 2 of this Article shall include full details of the
+    conformity assessment activities, the conformity assessment module or modules, the types of AI systems
+    concerned, and the relevant attestation of competence.
+  title: Notification procedure
+  controls:
+  - validation.approval
+  rationale: 'validation.approval: "Notifying authorities may notify only conformity assessment bodies
+    which have satisfied the requirements laid down in Article 31."'
+- id: Article 31
+  page: 71
+  quote: Notified bodies shall satisfy the organisational, quality management, resources and process requirements
+    that are necessary to fulfil their tasks, as well as suitable cybersecurity requirements.
+  title: Requirements relating to notified bodies
+  controls:
+  - governance.roles
+  - validation.independent_review
+  rationale: 'governance.roles: "Notified bodies shall have sufficient internal competences to be able
+    effectively to evaluate the tasks conducted by external parties on their behalf."; validation.independent_review:
+    "Notified bodies shall be independent of the provider of a high-risk AI system in relation to which
+    they perform conformity assessment activities."'
+- id: Article 33
+  page: 73
+  quote: Where a notified body subcontracts specific tasks connected with the conformity assessment or
+    has recourse to a subsidiary, it shall ensure that the subcontractor or the subsidiary meets the requirements
+    laid down in Article 31, and shall inform the notifying authority accordingly.
+  title: Subsidiaries of notified bodies and subcontracting
+  controls:
+  - governance.third_party
+  rationale: 'governance.third_party: "it shall ensure that the subcontractor or the subsidiary meets
+    the requirements laid down in Article 31"'
+- id: Article 34
+  page: 73
+  quote: Notified bodies shall verify the conformity of high-risk AI systems in accordance with the conformity
+    assessment procedures set out in Article 43.
+  title: Operational obligations of notified bodies
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "Notified bodies shall verify the conformity of high-risk
+    AI systems in accordance with the conformity assessment procedures set out in Article 43."'
+- id: Article 35
+  page: 73
+  quote: The Commission shall assign a single identification number to each notified body, even where
+    a body is notified under more than one Union act.
+  title: Identification numbers and lists of notified bodies
+  controls:
+  - governance.inventory
+  rationale: 'governance.inventory: "The Commission shall make publicly available the list of the bodies
+    notified under this Regulation, including their identification numbers and the activities"'
+- id: Article 36
+  page: 74
+  quote: Where a notified body decides to cease its conformity assessment activities, it shall inform
+    the notifying authority and the providers concerned as soon as possible and, in the case of a planned
+    cessation, at least one year before ceasing its activities.
+  title: Changes to notifications
+  controls:
+  - governance.decommission
+  - validation.change_control
+  rationale: 'governance.decommission: "Where a notified body decides to cease its conformity assessment
+    activities, it shall inform the notifying authority and the providers concerned as soon as"; validation.change_control:
+    "The procedures laid down in Articles 29 and 30 shall apply to extensions of the scope of the notification."'
+- id: Article 37
+  page: 75
+  quote: The Commission shall, where necessary, investigate all cases where there are reasons to doubt
+    the competence of a notified body or the continued fulfilment by a notified body of the requirements
+    laid down in Article 31 and of its applicable responsibilities.
+  title: Challenge to the competence of notified bodies
+  controls:
+  - validation.periodic_review
+  - validation.issue_management
+  rationale: 'validation.periodic_review: "investigate all cases where there are reasons to doubt the
+    competence of a notified body or the continued fulfilment by a notified body of the requirements laid";
+    validation.issue_management: "it shall inform the notifying Member State accordingly and request it
+    to take the necessary corrective measures, including the suspension or withdrawal of the"'
+- id: Article 38
+  page: 75
+  quote: The Commission shall ensure that, with regard to high-risk AI systems, appropriate coordination
+    and cooperation between notified bodies active in the conformity assessment procedures pursuant to
+    this Regulation are put in place and properly operated in the form of a sectoral group of notified
+    bodies.
+  title: Coordination of notified bodies
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "appropriate coordination and cooperation between notified bodies active
+    in the conformity assessment procedures pursuant to this Regulation are put in place and"'
+- id: Article 40
+  page: 76
+  quote: High-risk AI systems or general-purpose AI models which are in conformity with harmonised standards
+    or parts thereof the references of which have been published in the Official Journal of the European
+    Union in accordance with Regulation (EU) No 1025/2012 shall be presumed to be in conformity with the
+    requirements set out in Section 2 of this Chapter.
+  title: Harmonised standards and standardisation deliverables
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "the Commission shall issue, without undue delay, standardisation
+    requests covering all requirements set out in Section 2 of this Chapter"'
+- id: Article 41
+  page: 76
+  quote: The Commission may adopt, implementing acts establishing common specifications for the requirements
+    set out in Section 2 of this Chapter or, as applicable, for the obligations set out in Sections 2
+    and 3 of Chapter V where the following conditions have been fulfilled
+  title: Common specifications
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Where providers of high-risk AI systems or general-purpose AI models
+    do not comply with the common specifications referred to in paragraph 1, they shall duly"'
+- id: Article 42
+  page: 77
+  quote: High-risk AI systems that have been trained and tested on data reflecting the specific geographical,
+    behavioural, contextual or functional setting within which they are intended to be used shall be presumed
+    to comply with the relevant requirements laid down in Article 10(4).
+  title: Presumption of conformity with certain requirements
+  controls:
+  - data.quality
+  rationale: 'data.quality: "trained and tested on data reflecting the specific geographical, behavioural,
+    contextual or functional setting within which they are intended to be used"'
+- id: Article 43
+  page: 78
+  quote: High-risk AI systems that have already been subject to a conformity assessment procedure shall
+    undergo a new conformity assessment procedure in the event of a substantial modification, regardless
+    of whether the modified system is intended to be further distributed or continues to be used by the
+    current deployer.
+  title: Conformity assessment
+  controls:
+  - validation.approval
+  - validation.change_control
+  - governance.classification
+  rationale: 'validation.approval: "providers shall follow the conformity assessment procedure based on
+    internal control as referred to in Annex VI"; validation.change_control: "High-risk AI systems that
+    have already been subject to a conformity assessment procedure shall undergo a new conformity assessment
+    procedure in the event of a"; governance.classification: "the types of AI systems for which the conformity
+    assessment body claims to be competent"'
+- id: Article 44
+  page: 79
+  quote: Where a notified body finds that an AI system no longer meets the requirements set out in Section
+    2, it shall, taking account of the principle of proportionality, suspend or withdraw the certificate
+    issued or impose restrictions on it, unless compliance with those requirements is ensured by appropriate
+    corrective action taken by the provider of the system within an appropriate deadline set by the
+  title: Certificates
+  controls:
+  - validation.periodic_review
+  - validation.issue_management
+  rationale: 'validation.periodic_review: "the validity of a certificate may be extended for further periods,
+    each not exceeding five years for AI systems covered by Annex I, and four years for AI"; validation.issue_management:
+    "suspend or withdraw the certificate issued or impose restrictions on it, unless compliance with those
+    requirements is ensured by appropriate corrective action"'
+- id: Article 45
+  page: 79
+  quote: 'Notified bodies shall inform the notifying authority of the following: (a) any Union technical
+    documentation assessment certificates, any supplements to those certificates, and any quality management
+    system approvals issued in accordance with the requirements of Annex VII; (b) any refusal, restriction,
+    suspension or withdrawal of a Union technical documentation assessment certificate'
+  title: Information obligations of notified bodies
+  controls:
+  - validation.approval
+  rationale: 'validation.approval: "any Union technical documentation assessment certificates, any supplements
+    to those certificates, and any quality management system approvals issued in"'
+- id: Article 46
+  page: 80
+  quote: By way of derogation from Article 43 and upon a duly justified request, any market surveillance
+    authority may authorise the placing on the market or the putting into service of specific high-risk
+    AI systems within the territory of the Member State concerned, for exceptional reasons of public security
+    or the protection of life and health of persons
+  title: Derogation from conformity assessment procedure
+  controls:
+  - validation.approval
+  - validation.change_control
+  rationale: 'validation.approval: "any market surveillance authority may authorise the placing on the
+    market or the putting into service of specific high-risk AI systems"; validation.change_control: "That
+    authorisation shall be for a limited period while the necessary conformity assessment procedures are
+    being carried out"'
+- id: Article 47
+  page: 80
+  quote: The provider shall draw up a written machine readable, physical or electronically signed EU declaration
+    of conformity for each high-risk AI system, and keep it at the disposal of the national competent
+    authorities for 10 years after the high-risk AI system has been placed on the market or put into service.
+  title: EU declaration of conformity
+  controls:
+  - development.documentation
+  - validation.approval
+  - governance.ownership
+  rationale: 'development.documentation: "draw up a written machine readable, physical or electronically
+    signed EU declaration of conformity for each high-risk AI system, and keep it at the disposal of";
+    validation.approval: "The EU declaration of conformity shall state that the high-risk AI system concerned
+    meets the requirements set out in Section 2."; governance.ownership: "By drawing up the EU declaration
+    of conformity, the provider shall assume responsibility for compliance with the requirements set out
+    in Section 2."'
+- id: Article 48
+  page: 81
+  quote: The CE marking shall be affixed visibly, legibly and indelibly for high-risk AI systems. Where
+    that is not possible or not warranted on account of the nature of the high-risk AI system, it shall
+    be affixed to the packaging or to the accompanying documentation, as appropriate.
+  title: CE marking
+  controls:
+  - validation.approval
+  rationale: 'validation.approval: "the CE marking shall be followed by the identification number of the
+    notified body responsible for the conformity assessment procedures set out in Article 43"'
+- id: Article 49
+  page: 81
+  quote: Before placing on the market or putting into service a high-risk AI system listed in Annex III,
+    with the exception of high-risk AI systems referred to in point 2 of Annex III, the provider or, where
+    applicable, the authorised representative shall register themselves and their system in the EU database
+    referred to in Article 71.
+  title: Registration
+  controls:
+  - governance.inventory
+  - governance.classification
+  rationale: 'governance.inventory: "the provider or, where applicable, the authorised representative
+    shall register themselves and their system in the EU database referred to in Article 71"; governance.classification:
+    "Before placing on the market or putting into service an AI system for which the provider has concluded
+    that it is not high-risk according to Article 6(3), that"'
+- id: Article 50
+  page: 82
+  quote: Providers shall ensure that AI systems intended to interact directly with natural persons are
+    designed and developed in such a way that the natural persons concerned are informed that they are
+    interacting with an AI system, unless this is obvious from the point of view of a natural person who
+    is reasonably well-informed, observant and circumspect
+  title: Transparency obligations for providers and deployers of certain AI systems
+  controls:
+  - fairness.explainability
+  - fairness.human_oversight
+  - testing.genai_evaluation
+  - development.purpose
+  rationale: 'fairness.explainability: "natural persons concerned are informed that they are interacting
+    with an AI system"; fairness.human_oversight: "Deployers of an AI system that generates or manipulates
+    text which is published with the purpose of informing the public on matters of public interest shall";
+    testing.genai_evaluation: "Providers of AI systems, including general-purpose AI systems, generating
+    synthetic audio, image, video or text content, shall ensure that the outputs of the AI"; development.purpose:
+    "Deployers of an emotion recognition system or a biometric categorisation system shall inform the
+    natural persons exposed thereto of the operation of the system"'
+- id: Article 51
+  page: 83
+  quote: 'A general-purpose AI model shall be classified as a general-purpose AI model with systemic risk
+    if it meets any of the following conditions: (a) it has high impact capabilities evaluated on the
+    basis of appropriate technical tools and methodologies, including indicators and benchmarks;'
+  title: Classification of general-purpose AI models as general-purpose AI models with systemic risk
+  controls:
+  - governance.classification
+  - governance.risk_rating
+  - testing.genai_evaluation
+  rationale: 'governance.classification: "A general-purpose AI model shall be classified as a general-purpose
+    AI model with systemic risk if it meets any of the following conditions"; governance.risk_rating:
+    "it has high impact capabilities evaluated on the basis of appropriate technical tools and methodologies,
+    including indicators and benchmarks"; testing.genai_evaluation: "high impact capabilities evaluated
+    on the basis of appropriate technical tools and methodologies, including indicators and benchmarks"'
+- id: Article 52
+  page: 83
+  quote: Where a general-purpose AI model meets the condition referred to in Article 51(1), point (a),
+    the relevant provider shall notify the Commission without delay and in any event within two weeks
+    after that requirement is met or it becomes known that it will be met. That notification shall include
+    the information necessary to demonstrate that the relevant requirement has been met.
+  title: Procedure
+  controls:
+  - governance.classification
+  - governance.inventory
+  rationale: 'governance.classification: "the general-purpose AI model does not present, due to its specific
+    characteristics, systemic risks and therefore should not be classified as a general-purpose"; governance.inventory:
+    "the Commission shall ensure that a list of general-purpose AI models with systemic risk is published
+    and shall keep that list up to date"'
+- id: Article 53
+  page: 84
+  quote: 'Providers of general-purpose AI models shall: (a) draw up and keep up-to-date the technical
+    documentation of the model, including its training and testing process and the results of its evaluation,
+    which shall contain, at a minimum, the information set out in Annex XI'
+  title: Obligations for providers of general-purpose AI models
+  controls:
+  - development.documentation
+  - data.lineage
+  - development.purpose
+  - development.limitations
+  - testing.genai_evaluation
+  - governance.third_party
+  rationale: 'development.documentation: "draw up and keep up-to-date the technical documentation of the
+    model, including its training and testing process and the results of its evaluation"; data.lineage:
+    "draw up and make publicly available a sufficiently detailed summary about the content used for training
+    of the general-purpose AI model"; development.purpose: "enable providers of AI systems to have a good
+    understanding of the capabilities and limitations of the general-purpose AI model and to comply with
+    their"; development.limitations: "enable providers of AI systems to have a good understanding of the
+    capabilities and limitations of the general-purpose AI model"; testing.genai_evaluation: "draw up
+    and keep up-to-date the technical documentation of the model, including its training and testing process
+    and the results of its evaluation"; governance.third_party: "draw up, keep up-to-date and make available
+    information and documentation to providers of AI systems who intend to integrate the general-purpose
+    AI model into"'
+- id: Article 54
+  page: 85
+  quote: Prior to placing a general-purpose AI model on the Union market, providers established in third
+    countries shall, by written mandate, appoint an authorised representative which is established in
+    the Union.
+  title: Authorised representatives of providers of general-purpose AI models
+  controls:
+  - governance.ownership
+  - governance.roles
+  - development.documentation
+  rationale: 'governance.ownership: "providers established in third countries shall, by written mandate,
+    appoint an authorised representative which is established in the Union"; governance.roles: "the mandate
+    shall empower the authorised representative to carry out the following tasks: (a) verify that the
+    technical documentation specified in Annex XI has"; development.documentation: "keep a copy of the
+    technical documentation specified in Annex XI at the disposal of the AI Office and national competent
+    authorities, for a period of 10 years"'
+- id: Article 55
+  page: 86
+  quote: 'providers of general-purpose AI models with systemic risk shall: (a) perform model evaluation
+    in accordance with standardised protocols and tools reflecting the state of the art, including conducting
+    and documenting adversarial testing of the model with a view to identifying and mitigating systemic
+    risks;'
+  title: Obligations of providers of general-purpose AI models with systemic risk
+  controls:
+  - testing.genai_evaluation
+  - testing.developmental
+  - governance.risk_rating
+  - validation.issue_management
+  - testing.monitoring
+  - development.limitations
+  rationale: 'testing.genai_evaluation: "perform model evaluation in accordance with standardised protocols
+    and tools reflecting the state of the art, including conducting and documenting adversarial"; testing.developmental:
+    "perform model evaluation in accordance with standardised protocols and tools reflecting the state
+    of the art, including conducting and documenting adversarial"; governance.risk_rating: "assess and
+    mitigate possible systemic risks at Union level, including their sources, that may stem from the development,
+    the placing on the market, or the use"; validation.issue_management: "keep track of, document, and
+    report, without undue delay, to the AI Office and, as appropriate, to national competent authorities,
+    relevant information about"; testing.monitoring: "keep track of, document, and report, without undue
+    delay, to the AI Office and, as appropriate, to national competent authorities, relevant information
+    about"; development.limitations: "assess and mitigate possible systemic risks at Union level, including
+    their sources, that may stem from the development, the placing on the market, or the use"'
+- id: Article 56
+  page: 86
+  quote: 'The AI Office and the Board shall aim to ensure that the codes of practice cover at least the
+    obligations provided for in Articles 53 and 55, including the following issues: (a) the means to ensure
+    that the information referred to in Article 53(1), points (a) and (b), is kept up to date in light
+    of market and technological developments;'
+  title: Codes of practice
+  controls:
+  - governance.framework
+  - testing.monitoring
+  - validation.periodic_review
+  rationale: 'governance.framework: "The AI Office shall encourage and facilitate the drawing up of codes
+    of practice at Union level in order to contribute to the proper application of this"; testing.monitoring:
+    "The AI Office and the Board shall regularly monitor and evaluate the achievement of the objectives
+    of the codes of practice by the participants and their"; validation.periodic_review: "The AI Office
+    shall, as appropriate, also encourage and facilitate the review and adaptation of the codes of practice,
+    in particular in light of emerging"'
+- id: Article 57
+  page: 88
+  quote: AI regulatory sandboxes established under paragraph 1 shall provide for a controlled environment
+    that fosters innovation and facilitates the development, training, testing and validation of innovative
+    AI systems for a limited time before their being placed on the market or put into service pursuant
+    to a specific sandbox plan agreed between the providers or prospective providers and the competent
+  title: AI regulatory sandboxes
+  controls:
+  - testing.developmental
+  - development.limitations
+  - fairness.bias
+  rationale: 'testing.developmental: "facilitates the development, training, testing and validation of
+    innovative AI systems"; development.limitations: "identifying risks, in particular to fundamental
+    rights, health and safety, testing, mitigation measures, and their effectiveness"; fairness.bias:
+    "identifying risks, in particular to fundamental rights, health and safety, testing, mitigation measures,
+    and their effectiveness"'
+- id: Article 58
+  page: 90
+  quote: AI regulatory sandboxes facilitate the development of tools and infrastructure for testing, benchmarking,
+    assessing and explaining dimensions of AI systems relevant for regulatory learning, such as accuracy,
+    robustness and cybersecurity, as well as measures to mitigate risks to fundamental rights and society
+    at large.
+  title: Detailed arrangements for, and functioning of, AI regulatory sandboxes
+  controls:
+  - testing.developmental
+  - fairness.explainability
+  - fairness.bias
+  rationale: 'testing.developmental: "testing, benchmarking, assessing and explaining dimensions of AI
+    systems relevant for regulatory learning, such as accuracy, robustness and cybersecurity"; fairness.explainability:
+    "assessing and explaining dimensions of AI systems relevant for regulatory learning"; fairness.bias:
+    "measures to mitigate risks to fundamental rights and society at large"'
+- id: Article 59
+  page: 91
+  quote: there are effective monitoring mechanisms to identify if any high risks to the rights and freedoms
+    of the data subjects, as referred to in Article 35 of Regulation (EU) 2016/679 and in Article 39 of
+    Regulation (EU) 2018/1725, may arise during the sandbox experimentation, as well as response mechanisms
+    to promptly mitigate those risks
+  title: Further processing of personal data for developing certain AI systems in the public interest
+    in the AI regulatory sandbox
+  controls:
+  - data.quality
+  - data.lineage
+  - testing.monitoring
+  - fairness.bias
+  - development.documentation
+  rationale: 'data.quality: "the data processed are necessary for complying with one or more of the requirements
+    referred to in Chapter III, Section 2 where those requirements cannot"; data.lineage: "a complete
+    and detailed description of the process and rationale behind the training, testing and validation
+    of the AI system is kept together with the testing"; testing.monitoring: "effective monitoring mechanisms
+    to identify if any high risks to the rights and freedoms of the data subjects"; fairness.bias: "effective
+    monitoring mechanisms to identify if any high risks to the rights and freedoms of the data subjects";
+    development.documentation: "a complete and detailed description of the process and rationale behind
+    the training, testing and validation of the AI system is kept together with the testing"'
+- id: Article 60
+  page: 93
+  quote: the testing in real world conditions is effectively overseen by the provider or prospective provider,
+    as well as by deployers or prospective deployers through persons who are suitably qualified in the
+    relevant field and have the necessary capacity, training and authority to perform their tasks
+  title: Testing of high-risk AI systems in real world conditions outside AI regulatory sandboxes
+  controls:
+  - governance.inventory
+  - testing.developmental
+  - testing.monitoring
+  - fairness.human_oversight
+  - fairness.bias
+  - validation.approval
+  - governance.roles
+  - governance.decommission
+  rationale: 'governance.inventory: "has registered the testing in real world conditions in accordance
+    with Article 71(4) with a Union-wide unique single identification number"; testing.developmental:
+    "Testing of high-risk AI systems in real world conditions outside AI regulatory sandboxes may be conducted
+    by providers or prospective providers"; testing.monitoring: "Any serious incident identified in the
+    course of the testing in real world conditions shall be reported to the national market surveillance
+    authority"; fairness.human_oversight: "the testing in real world conditions is effectively overseen
+    by the provider or prospective provider, as well as by deployers or prospective deployers through";
+    fairness.bias: "the subjects of the testing in real world conditions who are persons belonging to
+    vulnerable groups due to their age or disability, are appropriately protected"; validation.approval:
+    "the market surveillance authority in the Member State where the testing in real world conditions
+    is to be conducted has approved the testing in real world"; governance.roles: "the provider or prospective
+    provider and the deployer or prospective deployer shall conclude an agreement specifying their roles
+    and responsibilities"; governance.decommission: "The provider or prospective provider shall establish
+    a procedure for the prompt recall of the AI system upon such termination of the testing in real world"'
+- id: Article 61
+  page: 94
+  quote: 'freely-given informed consent shall be obtained from the subjects of testing prior to their
+    participation in such testing and after their having been duly informed with concise, clear, relevant,
+    and understandable information regarding: (a) the nature and objectives of the testing in real world
+    conditions and the possible inconvenience that may be linked to their participation'
+  title: Informed consent to participate in testing in real world conditions outside AI regulatory sandboxes
+  controls:
+  - fairness.bias
+  - fairness.explainability
+  - development.purpose
+  rationale: 'fairness.bias: "freely-given informed consent shall be obtained from the subjects of testing
+    prior to their participation in such testing"; fairness.explainability: "the arrangements for requesting
+    the reversal or the disregarding of the predictions, recommendations or decisions of the AI system";
+    development.purpose: "the nature and objectives of the testing in real world conditions and the possible
+    inconvenience that may be linked to their participation"'
+- id: Article 62
+  page: 94
+  quote: 'Member States shall undertake the following actions: (a) provide SMEs, including start-ups,
+    having a registered office or a branch in the Union, with priority access to the AI regulatory sandboxes,
+    to the extent that they fulfil the eligibility conditions and selection criteria'
+  title: Measures for providers and deployers, in particular SMEs, including start-ups
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "organise specific awareness raising and training activities on the
+    application of this Regulation tailored to the needs of SMEs including start-ups, deployers"'
+- id: Article 63
+  page: 95
+  quote: Microenterprises within the meaning of Recommendation 2003/361/EC may comply with certain elements
+    of the quality management system required by Article 17 of this Regulation in a simplified manner,
+    provided that they do not have partner enterprises or linked enterprises within the meaning of that
+    Recommendation.
+  title: Derogations for specific operators
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "comply with certain elements of the quality management system required
+    by Article 17 of this Regulation in a simplified manner"'
+- id: Article 65
+  page: 95
+  quote: 'Member States shall ensure that their representatives on the Board: (a) have the relevant competences
+    and powers in their Member State so as to contribute actively to the achievement of the Board''s tasks
+    referred to in Article 66'
+  title: Establishment and structure of the European Artificial Intelligence Board
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "have the relevant competences and powers in their Member State so as
+    to contribute actively to the achievement of the Board''s tasks"'
+- id: Article 66
+  page: 96
+  quote: The Board shall advise and assist the Commission and the Member States in order to facilitate
+    the consistent and effective application of this Regulation.
+  title: Tasks of the Board
+  controls:
+  - governance.framework
+  - governance.roles
+  - testing.monitoring
+  rationale: 'governance.framework: "contribute to the harmonisation of administrative practices in the
+    Member States, including in relation to the derogation from the conformity assessment"; governance.roles:
+    "The Board shall advise and assist the Commission and the Member States in order to facilitate the
+    consistent and effective application of this Regulation."; testing.monitoring: "receive opinions by
+    the Member States on qualified alerts regarding general-purpose AI models, and on national experiences
+    and practices on the monitoring and"'
+- id: Article 67
+  page: 97
+  quote: An advisory forum shall be established to provide technical expertise and advise the Board and
+    the Commission, and to contribute to their tasks under this Regulation.
+  title: Advisory forum
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "An advisory forum shall be established to provide technical expertise
+    and advise the Board and the Commission, and to contribute to their tasks under this"'
+- id: Article 68
+  page: 98
+  quote: 'The scientific panel shall consist of experts selected by the Commission on the basis of up-to-date
+    scientific or technical expertise in the field of AI necessary for the tasks set out in paragraph
+    3, and shall be able to demonstrate meeting all of the following conditions: (a) having particular
+    expertise and competence and scientific or technical expertise in the field of AI; (b) independence'
+  title: Scientific panel of independent experts
+  controls:
+  - validation.independent_review
+  - testing.genai_evaluation
+  - governance.classification
+  rationale: 'validation.independent_review: "independence from any provider of AI systems or general-purpose
+    AI models"; testing.genai_evaluation: "contributing to the development of tools and methodologies
+    for evaluating capabilities of general-purpose AI models and systems, including through benchmarks";
+    governance.classification: "providing advice on the classification of general-purpose AI models with
+    systemic risk"'
+- id: Article 69
+  page: 99
+  quote: Member States may call upon experts of the scientific panel to support their enforcement activities
+    under this Regulation.
+  title: Access to the pool of experts by the Member States
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "experts of the scientific panel to support their enforcement
+    activities under this Regulation"'
+- id: Article 70
+  page: 99
+  quote: Each Member State shall establish or designate as national competent authorities at least one
+    notifying authority and at least one market surveillance authority for the purposes of this Regulation.
+    Those national competent authorities shall exercise their powers independently, impartially and without
+    bias so as to safeguard the objectivity of their activities and tasks
+  title: Designation of national competent authorities and single points of contact
+  controls:
+  - governance.roles
+  - governance.framework
+  rationale: 'governance.roles: "establish or designate as national competent authorities at least one
+    notifying authority and at least one market surveillance authority"; governance.framework: "exercise
+    their powers independently, impartially and without bias so as to safeguard the objectivity of their
+    activities and tasks, and to ensure the"'
+- id: Article 71
+  page: 100
+  quote: The Commission shall, in collaboration with the Member States, set up and maintain an EU database
+    containing information referred to in paragraphs 2 and 3 of this Article concerning high-risk AI systems
+    referred to in Article 6(2) which are registered in accordance with Articles 49 and 60
+  title: EU database for high-risk AI systems listed in Annex III
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - governance.classification
+  rationale: 'governance.inventory: "set up and maintain an EU database containing information referred
+    to in paragraphs 2 and 3 of this Article concerning high-risk AI systems"; governance.ownership: "the
+    names and contact details of natural persons who are responsible for registering the system and have
+    the legal authority to represent the provider or the"; governance.classification: "high-risk AI systems
+    referred to in Article 6(2) which are registered in accordance with Articles 49 and 60"'
+- id: Article 72
+  page: 101
+  quote: Providers shall establish and document a post-market monitoring system in a manner that is proportionate
+    to the nature of the AI technologies and the risks of the high-risk AI system.
+  title: Post-market monitoring by providers and post-market monitoring plan for high-risk AI systems
+  controls:
+  - testing.monitoring
+  - governance.risk_rating
+  - development.documentation
+  - development.dependencies
+  rationale: 'testing.monitoring: "actively and systematically collect"; governance.risk_rating: "proportionate
+    to the nature of the AI technologies and the risks of the high-risk AI system"; development.documentation:
+    "The post-market monitoring plan shall be part of the technical documentation referred to in Annex
+    IV"; development.dependencies: "post-market monitoring shall include an analysis of the interaction
+    with other AI systems"'
+- id: Article 73
+  page: 101
+  quote: Providers of high-risk AI systems placed on the Union market shall report any serious incident
+    to the market surveillance authorities of the Member States where that incident occurred.
+  title: Reporting of serious incidents
+  controls:
+  - testing.monitoring
+  - validation.issue_management
+  rationale: 'testing.monitoring: "Providers of high-risk AI systems placed on the Union market shall
+    report any serious incident to the market surveillance authorities"; validation.issue_management:
+    "the provider shall, without delay, perform the necessary investigations in relation to the serious
+    incident and the AI system concerned. This shall include a"'
+- id: Article 74
+  page: 104
+  quote: the market surveillance authorities shall be granted full access by providers to the documentation
+    as well as the training, validation and testing data sets used for the development of high-risk AI
+    systems, including, where appropriate and subject to security safeguards, through application programming
+    interfaces (API) or other relevant technical means and tools enabling remote access.
+  title: Market surveillance and control of AI systems in the Union market
+  controls:
+  - data.lineage
+  - development.documentation
+  - governance.roles
+  rationale: 'data.lineage: "full access by providers to the documentation as well as the training, validation
+    and testing data sets used for the development of high-risk AI systems"; development.documentation:
+    "market surveillance authorities shall be granted full access by providers to the documentation as
+    well as the training, validation and testing data sets"; governance.roles: "market surveillance authority
+    for the purposes of this Regulation shall be the authority responsible for market surveillance activities
+    designated under those"'
+- id: Article 75
+  page: 104
+  quote: Where an AI system is based on a general-purpose AI model, and the model and the system are developed
+    by the same provider, the AI Office shall have powers to monitor and supervise compliance of that
+    AI system with obligations under this Regulation.
+  title: Mutual assistance, market surveillance and control of general-purpose AI systems
+  controls:
+  - testing.monitoring
+  - governance.third_party
+  rationale: 'testing.monitoring: "the AI Office shall have powers to monitor and supervise compliance
+    of that AI system with obligations under this Regulation"; governance.third_party: "Where an AI system
+    is based on a general-purpose AI model, and the model and the system are developed by the same provider"'
+- id: Article 76
+  page: 104
+  quote: Market surveillance authorities shall have competences and powers to ensure that testing in real
+    world conditions is in accordance with this Regulation.
+  title: Supervision of testing in real world conditions by market surveillance authorities
+  controls:
+  - testing.developmental
+  - validation.change_control
+  rationale: 'testing.developmental: "testing in real world conditions is in accordance with this Regulation";
+    validation.change_control: "to suspend or terminate the testing in real world conditions"'
+- id: Article 77
+  page: 105
+  quote: National public authorities or bodies which supervise or enforce the respect of obligations under
+    Union law protecting fundamental rights, including the right to non-discrimination, in relation to
+    the use of high-risk AI systems referred to in Annex III shall have the power to request and access
+    any documentation created or maintained under this Regulation
+  title: Powers of authorities protecting fundamental rights
+  controls:
+  - fairness.bias
+  - development.documentation
+  rationale: 'fairness.bias: "obligations under Union law protecting fundamental rights, including the
+    right to non-discrimination, in relation to the use of high-risk AI systems"; development.documentation:
+    "power to request and access any documentation created or maintained under this Regulation in accessible
+    language and format"'
+- id: Article 78
+  page: 105
+  quote: The Commission, market surveillance authorities and notified bodies and any other natural or
+    legal person involved in the application of this Regulation shall, in accordance with Union or national
+    law, respect the confidentiality of information and data obtained in carrying out their tasks and
+    activities
+  title: Confidentiality
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "respect the confidentiality of information and data obtained in carrying
+    out their tasks and activities"'
+- id: Article 79
+  page: 106
+  quote: Where the market surveillance authority of a Member State has sufficient reason to consider an
+    AI system to present a risk as referred to in paragraph 1 of this Article, it shall carry out an evaluation
+    of the AI system concerned in respect of its compliance with all the requirements and obligations
+    laid down in this Regulation.
+  title: Procedure at national level for dealing with AI systems presenting a risk
+  controls:
+  - governance.risk_rating
+  - validation.periodic_review
+  - fairness.bias
+  rationale: 'governance.risk_rating: "sufficient reason to consider an AI system to present a risk as
+    referred to in paragraph 1 of this Article"; validation.periodic_review: "it shall carry out an evaluation
+    of the AI system concerned in respect of its compliance with all the requirements and obligations
+    laid down in this Regulation"; fairness.bias: "Particular attention shall be given to AI systems presenting
+    a risk to vulnerable groups. Where risks to fundamental rights are identified"'
+- id: Article 80
+  page: 107
+  quote: Where a market surveillance authority has sufficient reason to consider that an AI system classified
+    by the provider as non-high-risk pursuant to Article 6(3) is indeed high-risk, the market surveillance
+    authority shall carry out an evaluation of the AI system concerned in respect of its classification
+    as a high-risk AI system
+  title: Procedure for dealing with AI systems classified by the provider as non-high-risk in application
+    of Annex III
+  controls:
+  - governance.classification
+  - governance.risk_rating
+  - validation.independent_review
+  rationale: 'governance.classification: "an AI system classified by the provider as non-high-risk pursuant
+    to Article 6(3) is indeed high-risk"; governance.risk_rating: "evaluation of the AI system concerned
+    in respect of its classification as a high-risk AI system based on the conditions set out in Article
+    6(3)"; validation.independent_review: "the market surveillance authority shall carry out an evaluation
+    of the AI system concerned"'
+- id: Article 81
+  page: 108
+  quote: the Commission shall without undue delay enter into consultation with the market surveillance
+    authority of the relevant Member State and the operator or operators, and shall evaluate the national
+    measure. On the basis of the results of that evaluation, the Commission shall, within six months,
+    or within 60 days in the case of non-compliance with the prohibition of the AI practices referred
+    to in
+  title: Union safeguard procedure
+  controls: []
+- id: Article 82
+  page: 108
+  quote: although a high-risk AI system complies with this Regulation, it nevertheless presents a risk
+    to the health or safety of persons, to fundamental rights, or to other aspects of public interest
+    protection, it shall require the relevant operator to take all appropriate measures to ensure that
+    the AI system concerned, when placed on the market or put into service, no longer presents that risk
+  title: Compliant AI systems which present a risk
+  controls:
+  - fairness.bias
+  - validation.issue_management
+  rationale: 'fairness.bias: "presents a risk to the health or safety of persons, to fundamental rights,
+    or to other aspects of public interest protection"; validation.issue_management: "require the relevant
+    operator to take all appropriate measures to ensure that the AI system concerned, when placed on the
+    market or put into service, no longer"'
+- id: Article 83
+  page: 109
+  quote: 'Where the market surveillance authority of a Member State makes one of the following findings,
+    it shall require the relevant provider to put an end to the non-compliance concerned, within a period
+    it may prescribe: (a) the CE marking has been affixed in violation of Article 48; (b) the CE marking
+    has not been affixed; (c) the EU declaration of conformity referred to in Article 47 has not been'
+  title: Formal non-compliance
+  controls:
+  - governance.inventory
+  - development.documentation
+  - validation.approval
+  rationale: 'governance.inventory: "the registration in the EU database referred to in Article 71 has
+    not been carried out"; development.documentation: "technical documentation is not available"; validation.approval:
+    "the EU declaration of conformity referred to in Article 47 has not been drawn up"'
+- id: Article 84
+  page: 109
+  quote: The Commission shall designate one or more Union AI testing support structures to perform the
+    tasks listed under Article 21(6) of Regulation (EU) 2019/1020 in the area of AI.
+  title: Union AI testing support structures
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "Union AI testing support structures shall also provide independent
+    technical or scientific advice at the request of the Board, the Commission, or of market"'
+- id: Article 85
+  page: 110
+  quote: Without prejudice to other administrative or judicial remedies, any natural or legal person having
+    grounds to consider that there has been an infringement of the provisions of this Regulation may submit
+    complaints to the relevant market surveillance authority.
+  title: Right to lodge a complaint with a market surveillance authority
+  controls:
+  - validation.issue_management
+  rationale: 'validation.issue_management: "any natural or legal person having grounds to consider that
+    there has been an infringement of the provisions of this Regulation may submit complaints to the"'
+- id: Article 86
+  page: 110
+  quote: Any affected person subject to a decision which is taken by the deployer on the basis of the
+    output from a high-risk AI system listed in Annex III, with the exception of systems listed under
+    point 2 thereof, and which produces legal effects or similarly significantly affects that person in
+    a way that they consider to have an adverse impact on their health, safety or fundamental rights shall
+    have
+  title: Right to explanation of individual decision-making
+  controls:
+  - fairness.explainability
+  - fairness.human_oversight
+  rationale: 'fairness.explainability: "shall have the right to obtain from the deployer clear and meaningful
+    explanations of the role of the AI system in the decision-making procedure and the main"; fairness.human_oversight:
+    "a decision which is taken by the deployer on the basis of the output from a high-risk AI system"'
+- id: Article 87
+  page: 110
+  quote: Directive (EU) 2019/1937 shall apply to the reporting of infringements of this Regulation and
+    the protection of persons reporting such infringements.
+  title: Reporting of infringements and protection of reporting persons
+  controls:
+  - validation.issue_management
+  rationale: 'validation.issue_management: "reporting of infringements of this Regulation and the protection
+    of persons reporting such infringements"'
+- id: Article 88
+  page: 110
+  quote: The Commission shall have exclusive powers to supervise and enforce Chapter V, taking into account
+    the procedural guarantees under Article 94. The Commission shall entrust the implementation of these
+    tasks to the AI Office, without prejudice to the powers of organisation of the Commission and the
+    division of competences between Member States and the Union based on the Treaties.
+  title: Enforcement of the obligations of providers of general-purpose AI models
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "The Commission shall have exclusive powers to supervise and enforce Chapter
+    V"'
+- id: Article 89
+  page: 111
+  quote: the AI Office may take the necessary actions to monitor the effective implementation and compliance
+    with this Regulation by providers of general-purpose AI models, including their adherence to approved
+    codes of practice.
+  title: Monitoring actions
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "monitor the effective implementation and compliance with this Regulation
+    by providers of general-purpose AI models, including their adherence to approved codes"'
+- id: Article 90
+  page: 111
+  quote: 'The scientific panel may provide a qualified alert to the AI Office where it has reason to suspect
+    that: (a) a general-purpose AI model poses concrete identifiable risk at Union level; or (b) a general-purpose
+    AI model meets the conditions referred to in Article 51.'
+  title: Alerts of systemic risks by the scientific panel
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "a general-purpose AI model poses concrete identifiable risk at
+    Union level"'
+- id: Article 91
+  page: 111
+  quote: The Commission may request the provider of the general-purpose AI model concerned to provide
+    the documentation drawn up by the provider in accordance with Articles 53 and 55, or any additional
+    information that is necessary for the purpose of assessing compliance of the provider with this Regulation.
+  title: Power to request documentation and information
+  controls:
+  - development.documentation
+  rationale: 'development.documentation: "provide the documentation drawn up by the provider in accordance
+    with Articles 53 and 55, or any additional information that is necessary for the purpose of"'
+- id: Article 92
+  page: 112
+  quote: 'The AI Office, after consulting the Board, may conduct evaluations of the general-purpose AI
+    model concerned: (a) to assess compliance of the provider with obligations under this Regulation,
+    where the information gathered pursuant to Article 91 is insufficient; or (b) to investigate systemic
+    risks at Union level of general-purpose AI models with systemic risk'
+  title: Power to conduct evaluations
+  controls:
+  - validation.independent_review
+  - testing.developmental
+  - fairness.human_oversight
+  rationale: 'validation.independent_review: "The Commission may decide to appoint independent experts
+    to carry out evaluations on its behalf, including from the scientific panel"; testing.developmental:
+    "the AI Office may initiate a structured dialogue with the provider of the general-purpose AI model
+    to gather more information on the internal testing of the"; fairness.human_oversight: "internal safeguards
+    for preventing systemic risks, and other internal procedures and measures the provider has taken to
+    mitigate such risks"'
+- id: Article 93
+  page: 112
+  quote: 'Where necessary and appropriate, the Commission may request providers to: (a) take appropriate
+    measures to comply with the obligations set out in Articles 53 and 54; (b) implement mitigation measures,
+    where the evaluation carried out in accordance with Article 92 has given rise to serious and substantiated
+    concern of a systemic risk at Union level; (c) restrict the making available on the market,'
+  title: Power to request measures
+  controls:
+  - validation.issue_management
+  - governance.decommission
+  rationale: 'validation.issue_management: "implement mitigation measures, where the evaluation carried
+    out in accordance with Article 92 has given rise to serious and substantiated concern of a systemic";
+    governance.decommission: "restrict the making available on the market, withdraw or recall the model"'
+- id: Article 95
+  page: 113
+  quote: The AI Office and the Member States shall encourage and facilitate the drawing up of codes of
+    conduct, including related governance mechanisms, intended to foster the voluntary application to
+    AI systems, other than high-risk AI systems, of some or all of the requirements set out in Chapter
+    III, Section 2 taking into account the available technical solutions and industry best practices
+  title: Codes of conduct for voluntary application of specific requirements
+  controls:
+  - governance.framework
+  - fairness.bias
+  - fairness.explainability
+  rationale: 'governance.framework: "drawing up of codes of conduct, including related governance mechanisms,
+    intended to foster the voluntary application to AI systems"; fairness.bias: "assessing and preventing
+    the negative impact of AI systems on vulnerable persons or groups of vulnerable persons, including
+    as regards accessibility for persons"; fairness.explainability: "applicable elements provided for
+    in Union ethical guidelines for trustworthy AI"'
+- id: Article 96
+  page: 114
+  quote: 'The Commission shall develop guidelines on the practical implementation of this Regulation,
+    and in particular on: (a) the application of the requirements and obligations referred to in Articles
+    8 to 15 and in Article 25; (b) the prohibited practices referred to in Article 5; (c) the practical
+    implementation of the provisions related to substantial modification;'
+  title: Guidelines from the Commission on the implementation of this Regulation
+  controls:
+  - governance.framework
+  - validation.change_control
+  rationale: 'governance.framework: "The Commission shall develop guidelines on the practical implementation
+    of this Regulation"; validation.change_control: "the practical implementation of the provisions related
+    to substantial modification"'
+- id: Article 99
+  page: 115
+  quote: Member States shall lay down the rules on penalties and other enforcement measures, which may
+    also include warnings and non-monetary measures, applicable to infringements of this Regulation by
+    operators, and shall take all measures necessary to ensure that they are properly and effectively
+    implemented, thereby taking into account the guidelines issued by the Commission pursuant to Article
+    96.
+  title: Penalties
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "rules on penalties and other enforcement measures, which may also
+    include warnings and non-monetary measures, applicable to infringements of this Regulation"'
+- id: Article 100
+  page: 116
+  quote: The European Data Protection Supervisor may impose administrative fines on Union institutions,
+    bodies, offices and agencies falling within the scope of this Regulation. When deciding whether to
+    impose an administrative fine and when deciding on the amount of the administrative fine in each individual
+    case, all relevant circumstances of the specific situation shall be taken into account
+  title: Administrative fines on Union institutions, bodies, offices and agencies
+  controls: []
+- id: Article 101
+  page: 117
+  quote: 'The Commission may impose on providers of general-purpose AI models fines not exceeding 3 %
+    of their annual total worldwide turnover in the preceding financial year or EUR 15 000 000, whichever
+    is higher., when the Commission finds that the provider intentionally or negligently: (a) infringed
+    the relevant provisions of this Regulation;'
+  title: Fines for providers of general-purpose AI models
+  controls:
+  - governance.framework
+  - governance.third_party
+  rationale: 'governance.framework: "infringed the relevant provisions of this Regulation"; governance.third_party:
+    "providers of general-purpose AI models"'
+- id: Article 111
+  page: 121
+  quote: Without prejudice to the application of Article 5 as referred to in Article 113(3), point (a),
+    this Regulation shall apply to operators of high-risk AI systems, other than the systems referred
+    to in paragraph 1 of this Article, that have been placed on the market or put into service before
+    2 August 2026, only if, as from that date, those systems are subject to significant changes in their
+    designs.
+  title: AI systems already placed on the market or put into service and general-purpose AI models already
+    placed on the marked
+  controls:
+  - validation.change_control
+  - governance.inventory
+  rationale: 'validation.change_control: "those systems are subject to significant changes in their designs";
+    governance.inventory: "AI systems which are components of the large-scale IT systems established by
+    the legal acts listed in Annex X that have been placed on the market or put into"'
+- id: Article 112
+  page: 122
+  quote: 'By 2 August 2028 and every four years thereafter, the Commission shall evaluate and report to
+    the European Parliament and to the Council on the following: (a) the need for amendments extending
+    existing area headings or adding new area headings in Annex III; (b) amendments to the list of AI
+    systems requiring additional transparency measures in Article 50;'
+  title: Evaluation and review
+  controls:
+  - governance.framework
+  - validation.periodic_review
+  - governance.risk_rating
+  rationale: 'governance.framework: "the Commission shall evaluate and report to the European Parliament
+    and to the Council"; validation.periodic_review: "By 2 August 2028 and every four years thereafter,
+    the Commission shall evaluate and report"; governance.risk_rating: "the AI Office shall undertake
+    to develop an objective and participative methodology for the evaluation of risk levels based on the
+    criteria outlined in the"'
+- id: Article 113
+  page: 123
+  quote: This Regulation shall enter into force on the twentieth day following that of its publication
+    in the Official Journal of the European Union. It shall apply from 2 August 2026.
+  title: Entry into force and application
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Chapters I and II shall apply from 2 February 2025"'
+- id: Technical documentation referred to in Article 11(1)
+  page: 130
+  quote: 'The technical documentation referred to in Article 11(1) shall contain at least the following
+    information, as applicable to the relevant AI system:'
+  title: Technical documentation for high-risk AI systems
+  controls:
+  - development.purpose
+  - development.documentation
+  - development.dependencies
+  - governance.third_party
+  - development.methodology
+  - data.lineage
+  - data.quality
+  - fairness.human_oversight
+  - testing.developmental
+  - fairness.bias
+  rationale: 'development.purpose: "its intended purpose, the name of the provider and the version of
+    the system reflecting its relation to previous versions"; development.documentation: "The technical
+    documentation referred to in Article 11(1) shall contain at least the following information, as applicable
+    to the relevant AI system"; development.dependencies: "how the AI system interacts with, or can be
+    used to interact with, hardware or software, including with other AI systems, that are not part of
+    the AI system"; governance.third_party: "recourse to pre-trained systems or tools provided by third
+    parties and how those were used, integrated or modified by the provider"; development.methodology:
+    "the design specifications of the system, namely the general logic of the AI system and of the algorithms;
+    the key design choices including the rationale and"; data.lineage: "datasheets describing the training
+    methodologies and techniques and the training data sets used, including a general description of these
+    data sets, information"; data.quality: "how the data was obtained and selected; labelling procedures
+    (e.g. for supervised learning), data cleaning methodologies (e.g. outliers detection)"; fairness.human_oversight:
+    "assessment of the human oversight measures needed in accordance with Article 14, including an assessment
+    of the technical measures needed to facilitate the"; testing.developmental: "the validation and testing
+    procedures used, including information about the validation and testing data used and their main characteristics;
+    metrics used to"; fairness.bias: "metrics used to measure accuracy, robustness and compliance with
+    other relevant requirements set out in Chapter III, Section 2, as well as potentially"'
+- id: '3'
+  page: 131
+  quote: 'Detailed information about the monitoring, functioning and control of the AI system, in particular
+    with regard to: its capabilities and limitations in performance, including the degrees of accuracy
+    for specific persons or groups of persons on which the system is intended to be used'
+  title: Monitoring, functioning and control of the AI system
+  controls:
+  - testing.monitoring
+  - development.limitations
+  - fairness.human_oversight
+  - fairness.bias
+  - fairness.explainability
+  - development.documentation
+  rationale: 'testing.monitoring: "Detailed information about the monitoring, functioning and control
+    of the AI system"; development.limitations: "its capabilities and limitations in performance, including
+    the degrees of accuracy for specific persons or groups of persons on which the system is intended
+    to"; fairness.human_oversight: "the human oversight measures needed in accordance with Article 14,
+    including the technical measures put in place to facilitate the interpretation of the outputs"; fairness.bias:
+    "the foreseeable unintended outcomes and sources of risks to health and safety, fundamental rights
+    and discrimination in view of the intended purpose of the AI"; fairness.explainability: "the technical
+    measures put in place to facilitate the interpretation of the outputs of AI systems by the deployers";
+    development.documentation: "The provider examines the information contained in the technical documentation
+    in order to assess the compliance of the AI system"'
+- id: '4'
+  page: 131
+  quote: A description of the appropriateness of the performance metrics for the specific AI system;
+  title: Appropriateness of performance metrics
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  - development.documentation
+  rationale: 'testing.developmental: "A description of the appropriateness of the performance metrics
+    for the specific AI system"; testing.monitoring: "its post-market monitoring as referred to in Article
+    72 is consistent with the technical documentation"; development.documentation: "the design and development
+    process of the AI system and its post-market monitoring as referred to in Article 72 is consistent
+    with the technical documentation"'
+- id: '5'
+  page: 131
+  quote: A detailed description of the risk management system in accordance with Article 9;
+  title: Risk management system
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "A detailed description of the risk management system in accordance
+    with Article 9"'
+- id: '6'
+  page: 131
+  quote: A description of relevant changes made by the provider to the system through its lifecycle;
+  title: Changes through lifecycle
+  controls:
+  - validation.change_control
+  rationale: 'validation.change_control: "A description of relevant changes made by the provider to the
+    system through its lifecycle"'
+- id: '9'
+  page: 131
+  quote: A detailed description of the system in place to evaluate the AI system performance in the post-market
+    phase in accordance with Article 72, including the post-market monitoring plan referred to in Article
+    72(3).
+  title: Post-market monitoring plan
+  controls:
+  - testing.monitoring
+  - validation.periodic_review
+  rationale: 'testing.monitoring: "the system in place to evaluate the AI system performance in the post-market
+    phase in accordance with Article 72, including the post-market monitoring plan"; validation.periodic_review:
+    "A detailed description of the system in place to evaluate the AI system performance in the post-market
+    phase"'
+- id: ANNEX V
+  page: 132
+  quote: 'The EU declaration of conformity referred to in Article 47, shall contain all of the following
+    information: 1. AI system name and type and any additional unambiguous reference allowing the identification
+    and traceability of the AI system;'
+  title: EU declaration of conformity
+  controls:
+  - governance.inventory
+  - governance.classification
+  - validation.approval
+  rationale: 'governance.inventory: "AI system name and type and any additional unambiguous reference
+    allowing the identification and traceability of the AI system"; governance.classification: "AI system
+    name and type and any additional unambiguous reference allowing the identification and traceability
+    of the AI system"; validation.approval: "A statement that the EU declaration of conformity referred
+    to in Article 47 is issued under the sole responsibility of the provider"'
+- id: '2'
+  page: 133
+  quote: The provider verifies that the established quality management system is in compliance with the
+    requirements of Article 17.
+  title: Conformity assessment — provider verifies quality management system
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "The provider verifies that the established quality management system
+    is in compliance with the requirements of Article 17"'
+- id: 3.1.
+  page: 134
+  quote: 'The application of the provider shall include: (a) the name and address of the provider and,
+    if the application is lodged by an authorised representative, also their name and address; (b) the
+    list of AI systems covered under the same quality management system;'
+  title: Quality management system — application contents
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - development.documentation
+  - governance.framework
+  rationale: 'governance.inventory: "the list of AI systems covered under the same quality management
+    system"; governance.ownership: "the name and address of the provider and, if the application is lodged
+    by an authorised representative, also their name and address"; development.documentation: "the technical
+    documentation for each AI system covered under the same quality management system"; governance.framework:
+    "the documentation concerning the quality management system which shall cover all the aspects listed
+    under Article 17"'
+- id: 3.2.
+  page: 134
+  quote: The quality management system shall be assessed by the notified body, which shall determine whether
+    it satisfies the requirements referred to in Article 17.
+  title: Quality management system — assessment by notified body
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "The quality management system shall be assessed by the notified
+    body, which shall determine whether it satisfies the requirements referred to in Article 17"'
+- id: 3.3.
+  page: 134
+  quote: The quality management system as approved shall continue to be implemented and maintained by
+    the provider so that it remains adequate and efficient.
+  title: Quality management system — continued implementation
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "The quality management system as approved shall continue to be implemented
+    and maintained by the provider so that it remains adequate and efficient"'
+- id: 4.2.
+  page: 134
+  quote: 'The application shall include: (a) the name and address of the provider; (b) a written declaration
+    that the same application has not been lodged with any other notified body; (c) the technical documentation
+    referred to in Annex IV.'
+  title: Control of technical documentation — application contents
+  controls:
+  - development.documentation
+  rationale: 'development.documentation: "the technical documentation referred to in Annex IV"'
+- id: 4.3.
+  page: 135
+  quote: The technical documentation shall be examined by the notified body. Where relevant, and limited
+    to what is necessary to fulfil its tasks, the notified body shall be granted full access to the training,
+    validation, and testing data sets used
+  title: Technical documentation examination by notified body
+  controls:
+  - validation.independent_review
+  - data.lineage
+  rationale: 'validation.independent_review: "The technical documentation shall be examined by the notified
+    body"; data.lineage: "the notified body shall be granted full access to the training, validation,
+    and testing data sets used"'
+- id: 4.5.
+  page: 135
+  quote: Where necessary to assess the conformity of the high-risk AI system with the requirements set
+    out in Chapter III, Section 2, after all other reasonable means to verify conformity have been exhausted
+    and have proven to be insufficient, and upon a reasoned request, the notified body shall also be granted
+    access to the training and trained models of the AI system
+  title: Access to training and trained models for conformity assessment
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "the notified body shall also be granted access to the training
+    and trained models of the AI system, including its relevant parameters"'
+- id: 4.6.
+  page: 135
+  quote: Where the AI system is in conformity with the requirements set out in Chapter III, Section 2,
+    the notified body shall issue a Union technical documentation assessment certificate. The certificate
+    shall indicate the name and address of the provider, the conclusions of the examination, the conditions
+    (if any) for its validity
+  title: Notified body decision and certificate issuance
+  controls:
+  - validation.approval
+  - data.quality
+  rationale: 'validation.approval: "the notified body shall issue a Union technical documentation assessment
+    certificate"; data.quality: "the reasoned assessment decision of the notified body refusing to issue
+    the Union technical documentation assessment certificate shall contain specific"'
+- id: 4.7.
+  page: 135
+  quote: Any change to the AI system that could affect the compliance of the AI system with the requirements
+    or its intended purpose shall be assessed by the notified body which issued the Union technical documentation
+    assessment certificate.
+  title: Changes affecting compliance — reassessment
+  controls:
+  - validation.change_control
+  - validation.periodic_review
+  rationale: 'validation.change_control: "Any change to the AI system that could affect the compliance
+    of the AI system with the requirements or its intended purpose shall be assessed by the notified";
+    validation.periodic_review: "The intended changes shall be assessed by the notified body, which shall
+    decide whether those changes require a new conformity assessment"'
+- id: 5.3.
+  page: 135
+  quote: The notified body shall carry out periodic audits to make sure that the provider maintains and
+    applies the quality management system and shall provide the provider with an audit report.
+  title: Periodic audits of quality management system
+  controls:
+  - validation.periodic_review
+  - governance.framework
+  rationale: 'validation.periodic_review: "The notified body shall carry out periodic audits to make sure
+    that the provider maintains and applies the quality management system"; governance.framework: "periodic
+    audits to make sure that the provider maintains and applies the quality management system"'
+- id: Information to be submitted upon the registration of high-risk AI systems in accordance with Article
+    49
+  page: 136
+  quote: 'The following information shall be provided and thereafter kept up to date with regard to high-risk
+    AI systems to be registered in accordance with Article 49(1):'
+  title: Registration information for high-risk AI systems — Section A (providers)
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - development.purpose
+  - governance.classification
+  - data.lineage
+  rationale: 'governance.inventory: "The AI system trade name and any additional unambiguous reference
+    allowing the identification and traceability of the AI system"; governance.ownership: "The name, address
+    and contact details of the provider"; development.purpose: "A description of the intended purpose
+    of the AI system and of the components and functions supported through this AI system"; governance.classification:
+    "The type, number and expiry date of the certificate issued by the notified body and the name or identification
+    number of that notified body, where applicable"; data.lineage: "A basic and concise description of
+    the information used by the system (data, inputs) and its operating logic"'
+- id: ANNEX IX
+  page: 138
+  quote: 'The following information shall be provided and thereafter kept up to date with regard to testing
+    in real world conditions to be registered in accordance with Article 60:'
+  title: Registration of testing in real world conditions
+  controls:
+  - governance.inventory
+  - testing.developmental
+  - development.purpose
+  rationale: 'governance.inventory: "A Union-wide unique single identification number of the testing in
+    real world conditions"; testing.developmental: "A summary of the main characteristics of the plan
+    for testing in real world conditions"; development.purpose: "A brief description of the AI system,
+    its intended purpose, and other information necessary for the identification of the system"'
+- id: Section 1
+  page: 141
+  quote: 'The technical documentation referred to in Article 53(1), point (a) shall contain at least the
+    following information as appropriate to the size and risk profile of the model:'
+  title: Technical documentation for providers of general-purpose AI models — Section 1
+  controls:
+  - development.purpose
+  - governance.classification
+  - development.methodology
+  - data.lineage
+  - data.quality
+  - fairness.bias
+  - development.documentation
+  rationale: 'development.purpose: "the tasks that the model is intended to perform and the type and nature
+    of AI systems in which it can be integrated"; governance.classification: "the architecture and number
+    of parameters"; development.methodology: "the design specifications of the model and training process,
+    including training methodologies and techniques, the key design choices including the rationale and";
+    data.lineage: "information on the data used for training, testing and validation, where applicable,
+    including the type and provenance of data and curation methodologies"; data.quality: "all other measures
+    to detect the unsuitability of data sources and methods to detect identifiable biases, where applicable";
+    fairness.bias: "methods to detect identifiable biases, where applicable"; development.documentation:
+    "The technical documentation referred to in Article 53(1), point (a) shall contain at least the following
+    information as appropriate to the size and risk profile"'
+- id: Section 2
+  page: 141
+  quote: A detailed description of the evaluation strategies, including evaluation results, on the basis
+    of available public evaluation protocols and tools or otherwise of other evaluation methodologies.
+    Evaluation strategies shall include evaluation criteria, metrics and the methodology on the identification
+    of limitations.
+  title: Technical documentation for general-purpose AI models with systemic risk — Section 2
+  controls:
+  - testing.developmental
+  - development.limitations
+  - testing.genai_evaluation
+  - development.methodology
+  - development.dependencies
+  rationale: 'testing.developmental: "A detailed description of the evaluation strategies, including evaluation
+    results, on the basis of available public evaluation protocols and tools or otherwise"; development.limitations:
+    "Evaluation strategies shall include evaluation criteria, metrics and the methodology on the identification
+    of limitations"; testing.genai_evaluation: "A detailed description of the evaluation strategies, including
+    evaluation results, on the basis of available public evaluation protocols and tools or otherwise";
+    development.methodology: "a detailed description of the measures put in place for the purpose of conducting
+    internal and/or external adversarial testing (e.g. red teaming), model"; development.dependencies:
+    "a detailed description of the system architecture explaining how software components build or feed
+    into each other and integrate into the overall processing"'
+- id: Criteria for the designation of general-purpose AI models with systemic risk referred to in Article
+    51
+  page: 144
+  quote: 'For the purpose of determining that a general-purpose AI model has capabilities or an impact
+    equivalent to those set out in Article 51(1), point (a), the Commission shall take into account the
+    following criteria:'
+  title: Criteria for designation of general-purpose AI models with systemic risk
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  - testing.genai_evaluation
+  rationale: 'governance.risk_rating: "For the purpose of determining that a general-purpose AI model
+    has capabilities or an impact equivalent to those set out in Article 51(1), point (a), the"; governance.classification:
+    "the benchmarks and evaluations of capabilities of the model, including considering the number of
+    tasks without additional training, adaptability to learn new,"; testing.genai_evaluation: "the benchmarks
+    and evaluations of capabilities of the model, including considering the number of tasks without additional
+    training, adaptability to learn new,"'

@@ -1,0 +1,11 @@
+# Agent Bricks project manifest (databricks-agentbricks 0.11.0, Beta).
+# The handler is plain Python, not an LLM framework loop; `framework` is still required by the
+# CLI, and "openai" is the documented value for agents that use neither framework.
+schema_version = 1
+
+[agent]
+framework = "openai"
+server = "agentbricks"
+
+[tracing]
+experiment_name = "/Shared/agentbricks_traces/osfi-fw-parser"

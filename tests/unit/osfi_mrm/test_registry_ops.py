@@ -122,12 +122,18 @@ class _Rows:
 
 
 class _Spark:
-    """Records statements. DESCRIBE answers with an up-to-date table (no migration needed)."""
+    """Records statements. DESCRIBE answers with an up-to-date table (no migration needed);
+    ``catalog.tableExists`` answers from *existing*."""
 
     def __init__(self, columns=("decision_id", "residual_risk", "justification",
-                                "data_fingerprint")):
+                                "data_fingerprint", "evidence_hash", "evidence_format",
+                                "submitted_by", "identity_source", "source_system",
+                                "controls", "reviewed_by", "reviewed_at", "met_op_id"), existing=()):
+        from types import SimpleNamespace as NS
+
         self.statements = []
         self.columns = columns
+        self.catalog = NS(tableExists=lambda name: name in set(existing))
 
     def sql(self, stmt):
         if stmt.startswith("DESCRIBE TABLE"):
@@ -252,15 +258,16 @@ def test_run_setup_proceeds_when_schemas_absent_or_marked():
     assert spark2.statements == setup_statements(_settings(), None)
 
 
-def test_signoff_status_view_uses_latest_approver_decision():
+def test_signoff_status_view_reads_the_configured_evidence_packs_deduplicated():
+    """The state logic is covered by scenarios in test_signoff_contract.py; this checks the
+    wiring: the view's name, and the configured source in place of the registry default."""
     from osfi_mrm.registry.ops import signoff_status_view_ddl
 
     ddl = signoff_status_view_ddl("c", "r")
     assert ddl.splitlines()[0] == "CREATE OR REPLACE VIEW c.r.signoff_status AS"
-    assert "PARTITION BY model_key, model_version, role ORDER BY decided_at DESC" in ddl
-    for state in ("pending", "rejected", "review_due", "conditional", "approved"):
-        assert f"'{state}'" in ddl
-    assert "FROM c.r.model_inventory i" in ddl
+    assert "FROM c.r.evidence_packs) ep" in ddl and "{" not in ddl
+    ext = signoff_status_view_ddl("c", "r", "pub.signoff.evidence_packs")
+    assert "FROM pub.signoff.evidence_packs) ep" in ext and "c.r.evidence_packs" not in ext
 
 
 def test_retire_statement_archives_inventory_versions_and_lineage():
@@ -276,14 +283,3 @@ def test_retire_statement_archives_inventory_versions_and_lineage():
 
 def test_retired_models_is_never_purged():
     assert all("retired_models" not in s for s in model_purge_statements("c", "r"))
-
-
-def test_signoff_status_review_triggers_and_rating_status():
-    from osfi_mrm.registry.ops import signoff_status_view_ddl
-
-    ddl = signoff_status_view_ddl("c", "r")
-    for trigger in ("overdue", "breach", "data_changed", "rating_changed"):
-        assert f"'{trigger}'" in ddl
-    for status in ("provisional", "confirmed", "changed"):
-        assert f"'{status}'" in ddl
-    assert "decision <> 'exempt'" in ddl and "{" not in ddl

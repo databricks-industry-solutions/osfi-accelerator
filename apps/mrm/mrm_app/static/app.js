@@ -1,5 +1,7 @@
-/* MRM Registry single-page UI. Plain JS, hash routes. Reads only, plus one append-only write:
-   recording a sign-off decision (POST /api/signoff/decisions). */
+/* MRM Registry single-page UI. Plain JS, hash routes. Reads as the signed-in user, plus
+   append-only writes attributed to them (the server checks as the user and writes with the app's
+   service principal): sign-off decisions (POST /api/signoff/decisions) and control attestations
+   (POST /api/frameworks/attestations). */
 (function () {
   'use strict';
 
@@ -66,7 +68,8 @@
         <p>Use the <strong>single model lifecycle</strong> job in your deployed bundle. Run
         <strong>train</strong> first to create the synthetic credit-risk model <code>pd_lifecycle</code>.
         Keep its version number. This step registers a candidate and does not start an endpoint.</p>
-        <p>Run the registry refresh, then choose the model in <a href="#/">Overview</a>.
+        <p>Run <strong>publish-evidence</strong> with that version to publish its demonstration evaluation pack,
+        then run the registry refresh and choose the model in <a href="#/">Overview</a>.
         With Lakebase enabled, synchronize after refresh to publish its evidence to the app.</p>
         <form id="walkthroughModel" class="ask-box"><input id="walkthroughKey" aria-label="Model key"
           placeholder="catalog.schema.pd_lifecycle" required>
@@ -82,12 +85,13 @@
           <p><strong>Evidence:</strong> Metrics and evaluation artifacts in the model evidence pack.
           Framework pre-validation checks documentation; it does not replace performance testing.</p></section>
         <section class="block"><h2>3. Review independently</h2><p>A reviewer who did not develop or own
-          the model assesses conceptual soundness, test results and findings. Open <strong>Record a decision</strong>
+          the model assesses conceptual soundness, test results and findings. The owner or developer first selects
+          <strong>Request review</strong>. Then the reviewer opens <strong>Record a decision</strong>
           on the model page and select <strong>Reviewer</strong>.</p><p><strong>Evidence:</strong>
           Recommendation, rationale, conditions, actor identity and evidence snapshot.</p></section>
         <section class="block"><h2>4. Approve the version</h2><p>A separate approver records approved uses,
           risk rating, residual risk and the next review date. Tier policy can require security attestation.
-          A new candidate version needs new decisions.</p><p><strong>Evidence:</strong>
+          A new version or changed evidence pack needs fresh review and approval.</p><p><strong>Evidence:</strong>
           Sign-off history and current state in the model page and <a href="#/signoff">Sign-off queue</a>.</p></section>
         <section class="block"><h2>5. Serve after approval</h2><p>Synchronize Lakebase decisions back to
           Unity Catalog before deployment. Run the lifecycle job's <strong>serve</strong> step with the
@@ -531,6 +535,7 @@
           { label: 'Rule', render: (r) => (r.rule_id ? `<span class="mono">${esc(r.rule_id)}</span>` : dash) },
           { label: 'Finding', render: (r) => `${esc(r.message)}<div class="muted">${esc(r.detail || '')}</div>` },
         ], d.findings, { empty: 'No open findings: every active rule is satisfied.' }), gd)}
+      ${section('controls', '<div id="controlsBox"><p class="muted"><span class="spinner"></span>Loading controls&hellip;</p></div>', gd)}
       ${section('monitoring', d.monitoring.length ? table([
           { label: 'Source', key: 'source' },
           { label: 'Metric', render: (r) => `<span class="mono">${esc(r.metric_name)}</span>` },
@@ -543,7 +548,13 @@
           ${fact('Reviewer recommendation', pill(st.reviewer_decision))}${fact('Decided', when(st.decided_at))}
           ${fact('Review trigger', st.review_trigger ? pill(String(st.review_trigger).replace('_', ' '), 'high') : dash)}${fact('Risk rating', st.rating_status ? `${val(details.risk_tier)} ${pill(st.rating_status, st.rating_status === 'confirmed' ? 'ok' : 'warn')}` : val(details.risk_tier))}
           ${fact('Next review', val(st.next_review_date))}${fact('Conditions', list(st.conditions))}
-        </div><h3>Decision history</h3>${table([
+          ${fact('Overdue conditions', st.open_conditions_overdue ? pill(String(st.open_conditions_overdue), 'high') : dash)}${fact('Evidence hash', d.evidence_pack ? `<span class="mono" title="${esc(d.evidence_pack.evidence_hash)}">${esc(String(d.evidence_pack.evidence_hash).slice(0, 12))}…</span>${st.signoff_state === 'stale' ? ' ' + pill('changed since approval', 'high') : ''}` : dash)}
+        </div>${(d.conditions || []).length ? `<h3>Conditions</h3>${table([
+          { label: 'Condition', key: 'description' },
+          { label: 'Owner', key: 'owner' },
+          { label: 'Due', render: (r) => `${val(r.due_date)}${r.overdue ? ' ' + pill('overdue', 'high') : ''}` },
+          { label: 'Met', render: (r) => (r.met_at ? `${when(r.met_at)}<div class="muted">${esc(r.met_by || '')}: ${esc(r.met_note || '')}</div>` : `<button class="btn no-print" data-met="${esc(r.condition_id)}">Mark met</button>`) },
+        ], d.conditions)}` : ''}<h3>Decision history</h3>${table([
           { label: 'Decided', render: (r) => when(r.decided_at) },
           { label: 'Version', key: 'model_version' },
           { label: 'Role', key: 'role' },
@@ -554,7 +565,7 @@
           { label: 'Residual risk', render: (r) => val(r.residual_risk) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
         ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
-        ${d.signoff_available && details.status !== 'decommissioned' ? decisionForm(i, details, d.tier_policy) : ''}`, gd)}
+        ${d.signoff_available && details.status !== 'decommissioned' ? submissionBox(i, d.submission) + decisionForm(i, details, d.tier_policy, d.evidence_pack) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
     app.querySelectorAll('button[data-section]').forEach((button) => {
@@ -562,7 +573,10 @@
         document.getElementById(`sec-${button.dataset.section}`).scrollIntoView({ behavior: 'smooth' });
       });
     });
+    bindSubmission(key);
     bindDecisionForm(key);
+    bindConditionMet();
+    loadControls(key);
     const run = document.getElementById('pvRun');
     if (run) run.addEventListener('click', () => runPrevalidation(key));
   }
@@ -669,8 +683,161 @@
     ], rows)}`;
   }
 
+  // ---------- frameworks ----------
+  const STATUS_CLS = { evidenced: 'ok', pending: 'warn', gap: 'high', unmapped: 'muted' };
+  const STATUS_ORDER = ['evidenced', 'pending', 'gap', 'unmapped'];
+  function statusBar(counts) {
+    const total = STATUS_ORDER.reduce((a, k) => a + (counts[k] || 0), 0);
+    if (!total) return dash;
+    const pct = (k) => Math.round(100 * (counts[k] || 0) / total);
+    return `<div class="statusbar" title="${STATUS_ORDER.map((k) => `${k} ${counts[k] || 0}`).join(', ')}">${STATUS_ORDER.filter((k) => counts[k]).map((k) => `<span class="seg ${STATUS_CLS[k]}" style="width:${pct(k)}%"></span>`).join('')}</div>
+      <div class="muted">${STATUS_ORDER.filter((k) => counts[k]).map((k) => `${esc(counts[k])} ${esc(k)}`).join(' · ')}</div>`;
+  }
+  async function modelPicker(selected) {
+    const inv = await api('/api/registry/overview');
+    const keys = (inv.models || []).map((r) => r.model_key);
+    return `<label class="picker">Model <select id="fwModel"><option value="">All models</option>${keys.map((k) => `<option value="${esc(k)}"${k === selected ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>`;
+  }
+  async function frameworksView(modelKey) {
+    loading('Loading frameworks');
+    const q = modelKey ? `?model=${encodeURIComponent(modelKey)}` : '';
+    const [d, picker] = await Promise.all([api(`/api/frameworks${q}`), modelPicker(modelKey)]);
+    const rows = d.frameworks || [];
+    app.innerHTML = `
+      <div class="hero"><h1>Framework <span class="accent">readiness</span></h1>
+        <p>Every loaded framework (a regulation or an internal policy) maps its requirements to the same universal controls, so the evidence below is collected once and read by all of them. A requirement is <strong>evidenced</strong> when every control it maps to is evidenced (by passing rules or an attestation), <strong>pending</strong> when a documentary control awaits attestation, and in <strong>gap</strong> when a rule fails or an attestation says not met. Draft maps were drafted by the parse agent and are not yet reviewed.</p></div>
+      ${d.available ? '' : '<div class="note warn">No frameworks are loaded. Run the setup and refresh jobs.</div>'}
+      <div class="toolbar">${picker}</div>
+      ${table([
+        { label: 'Framework', render: (r) => `<strong>${esc(r.title || r.framework_id)}</strong><div class="muted mono">${esc(r.framework_id)}</div>` },
+        { label: 'Issuer', render: (r) => `${val(r.issuer)}<div class="muted">${esc(r.jurisdiction || '')}</div>` },
+        { label: 'Map', render: (r) => (r.review === 'approved' ? `${pill('approved', 'ok')}<div class="muted">${esc(r.reviewed_by || '')} ${esc(r.reviewed_at || '')}</div>` : pill('draft', 'warn')) },
+        { label: 'Requirements', key: 'requirements' },
+        { label: modelKey ? 'Status for this model' : 'Status across models', render: (r) => statusBar(r.status || {}) },
+      ], rows, { onRow: true, empty: 'No frameworks loaded.' })}`;
+    bindRows(app, rows, (r) => { location.hash = `#/frameworks/${encodeURIComponent(r.framework_id)}${q}`; });
+    document.getElementById('fwModel').addEventListener('change', (e) => {
+      location.hash = `#/frameworks${e.target.value ? `?model=${encodeURIComponent(e.target.value)}` : ''}`;
+    });
+  }
+  async function frameworkView(fid, modelKey) {
+    loading('Loading the framework');
+    const q = modelKey ? `?model=${encodeURIComponent(modelKey)}` : '';
+    const [f, picker] = await Promise.all([api(`/api/frameworks/${encodeURIComponent(fid)}${q}`), modelPicker(modelKey)]);
+    const chips = (r) => (r.controls || []).map((c) => {
+      const cls = (r.failing_controls || []).includes(c) ? 'high' : ((r.pending_controls || []).includes(c) ? 'warn' : (modelKey ? 'ok' : 'muted'));
+      return `<span class="pill ${cls} mono">${esc(c)}</span>`;
+    }).join(' ') || '<span class="muted">no control maps: the registry holds no evidence for this requirement</span>';
+    app.innerHTML = `
+      <p><a href="#/frameworks${q}">&larr; All frameworks</a></p>
+      <div class="hero"><h1>${esc(f.title || f.framework_id)}</h1>
+        <p class="mono muted">${esc(f.framework_id)} · ${esc(f.issuer || '')} ${esc(f.jurisdiction || '')}</p>
+        ${f.review === 'approved' ? `<p>Map approved by ${esc(f.reviewed_by)} on ${esc(f.reviewed_at)}.</p>` : '<div class="note warn">Draft map: drafted by the parse agent and not yet reviewed. Review the quotes and control mappings, then set <code>review: approved</code> with <code>reviewed_by</code> and <code>reviewed_at</code> in the map.</div>'}</div>
+      <div class="toolbar">${picker}${modelKey ? ` <a href="${modelHref(modelKey)}#sec-controls">Attest this model's controls &rarr;</a>` : ''}</div>
+      ${table([
+        { label: 'Requirement', render: (r) => `<span class="req-id">${esc(r.requirement_id)}</span> <strong>${esc(r.title)}</strong><div class="muted">p. ${val(r.page)}</div>` },
+        { label: 'Quote', render: (r) => `<blockquote class="quote">${esc(r.quote)}</blockquote>${r.rationale ? `<div class="muted">${esc(r.rationale)}</div>` : ''}` },
+        { label: 'Controls', render: chips },
+        ...(modelKey ? [{ label: 'Status', render: (r) => `${pill(r.status, STATUS_CLS[r.status])}${(r.failing_rules || []).length ? `<div class="muted mono">${list(r.failing_rules)}</div>` : ''}` }] : []),
+      ], f.requirements || [])}`;
+    document.getElementById('fwModel').addEventListener('change', (e) => {
+      location.hash = `#/frameworks/${encodeURIComponent(fid)}${e.target.value ? `?model=${encodeURIComponent(e.target.value)}` : ''}`;
+    });
+  }
+  async function loadControls(key) {
+    const box = document.getElementById('controlsBox');
+    if (!box) return;
+    let d;
+    try { d = await api(`/api/frameworks/controls/${encodeURIComponent(key)}`); } catch (e) {
+      box.innerHTML = `<div class="note error">${esc(e.message)}</div>`; return;
+    }
+    if (!d.available) { box.innerHTML = '<div class="note warn">The framework views are not set up yet. Run the setup job.</div>'; return; }
+    const rows = d.controls || [];
+    box.innerHTML = table([
+      { label: 'Control', render: (r) => `<strong>${esc(r.title)}</strong><div class="muted mono">${esc(r.control_id)}</div>` },
+      { label: 'State', render: (r) => pill(r.state, STATUS_CLS[r.state]) },
+      { label: 'Evidence', render: (r) => {
+        const parts = [];
+        if (r.automated) parts.push(`${(r.failing_rules || []).length ? `failing: <span class="mono">${list(r.failing_rules)}</span>` : 'rules pass'} <span class="muted">(${esc((r.rules || []).length)} rule${(r.rules || []).length === 1 ? '' : 's'})</span>`);
+        if (r.attestation) parts.push(`${pill(r.attestation, r.attestation === 'not_met' ? 'high' : 'ok')}${r.attested_for_all ? ' <span class="muted">(all models)</span>' : ''} by ${esc(r.attested_by)} ${when(r.attested_at)}${r.evidence_uri ? `<div class="mono muted">${esc(r.evidence_uri)}</div>` : ''}${r.attestation_note ? `<div class="muted">${esc(r.attestation_note)}</div>` : ''}${r.valid_until ? `<div class="muted">valid until ${esc(r.valid_until)}</div>` : ''}`);
+        return parts.join('<br>') || '<span class="muted">documentary: not yet attested</span>';
+      } },
+      { label: '', render: (r) => `<button class="btn no-print" data-attest="${esc(r.control_id)}">Attest</button>` },
+    ], rows) + `<form id="attestForm" class="decision-form no-print" hidden>
+        <input type="hidden" name="control_id">
+        <div class="wide"><strong id="attestTitle"></strong></div>
+        <label>Status<select name="status"><option value="met">Met</option><option value="not_met">Not met</option><option value="not_applicable">Not applicable</option></select></label>
+        <label>Valid until <span class="muted">(blank = no expiry)</span><input name="valid_until" type="date"></label>
+        <label class="wide">Evidence link <span class="muted">(/Volumes/ path or https:// URL; required for met)</span><input name="evidence_uri" maxlength="1000"></label>
+        <label class="wide">What you reviewed, and your conclusion<textarea name="note" rows="3" maxlength="4000" required></textarea></label>
+        <label><input type="checkbox" name="this_version_only"> This version only</label>
+        <label><input type="checkbox" name="all_models"> All models <span class="muted">(an institution-wide control, such as the MRM policy or defined roles)</span></label>
+        <div class="wide"><button type="submit" class="btn">Record attestation</button> <span id="attestMsg" role="status"></span></div>
+      </form>`;
+    const form = document.getElementById('attestForm');
+    box.querySelectorAll('[data-attest]').forEach((b) => b.addEventListener('click', () => {
+      const c = rows.find((r) => r.control_id === b.dataset.attest);
+      form.hidden = false;
+      form.control_id.value = c.control_id;
+      document.getElementById('attestTitle').textContent = `Attest ${c.control_id}: ${c.title}`;
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }));
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      const msg = document.getElementById('attestMsg');
+      const btn = form.querySelector('button[type=submit]');
+      btn.disabled = true; msg.className = 'muted'; msg.textContent = 'Recording…';
+      try {
+        const r = await api('/api/frameworks/attestations', { method: 'POST', body: JSON.stringify({
+          model_key: f.get('all_models') === 'on' ? '*' : key, control_id: f.get('control_id'), status: f.get('status'),
+          note: f.get('note'), evidence_uri: f.get('evidence_uri'), valid_until: f.get('valid_until'),
+          this_version_only: f.get('this_version_only') === 'on' }) });
+        msg.className = 'ok'; msg.textContent = `Recorded (${r.status} by ${r.attested_by}).`;
+        setTimeout(() => loadControls(key), 700);
+      } catch (err) {
+        msg.className = 'error'; msg.textContent = err.message; btn.disabled = false;
+      }
+    });
+  }
+
+  // ---------- requesting review (contract process step 1, Submit) ----------
+  function submissionBox(i, sub) {
+    const ver = i.model_version ? `version ${esc(i.model_version)}` : 'this model';
+    const state = sub
+      ? `Review of ${ver} requested by <strong>${esc(sub.submitted_by)}</strong> ${when(sub.submitted_at)}. Decisions on this version record them as the submitter; they cannot decide on it.`
+      : `No review request for ${ver} yet. The model owner or developer requests review before anyone can record a decision.`;
+    return `<div class="note no-print" id="submissionBox">${state}
+      <form id="submissionForm" class="decision-form">
+        <input type="hidden" name="model_version" value="${esc(i.model_version || '')}">
+        <label class="wide">Note for the reviewer <span class="muted">(optional)</span><input name="note" maxlength="4000"></label>
+        <div class="wide"><button type="submit" class="btn">Request review</button> <span id="submissionMsg" role="status"></span></div>
+      </form></div>`;
+  }
+  function bindSubmission(key) {
+    const form = document.getElementById('submissionForm');
+    if (!form) return;
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('submissionMsg');
+      const btn = form.querySelector('button[type=submit]');
+      const f = new FormData(form);
+      btn.disabled = true;
+      msg.className = 'muted'; msg.textContent = 'Recording…';
+      try {
+        const r = await api('/api/signoff/submissions', { method: 'POST', body: JSON.stringify({
+          model_key: key, model_version: String(f.get('model_version') || '').trim() || null,
+          note: String(f.get('note') || '').trim() || null }) });
+        msg.className = 'ok'; msg.textContent = `Review requested by ${r.submitted_by}.`;
+        setTimeout(() => route(), 900);
+      } catch (err) {
+        msg.className = 'error'; msg.textContent = err.message; btn.disabled = false;
+      }
+    });
+  }
+
   // ---------- recording a decision ----------
-  function decisionForm(i, details, policy) {
+  function decisionForm(i, details, policy, pack) {
     const tier = (details && details.risk_tier) || '';
     const days = policy && policy.review_interval_days;
     const due = days ? new Date(Date.now() + days * 864e5).toISOString().slice(0, 10) : '';
@@ -679,10 +846,13 @@
         <span class="muted">for ${i.model_version ? `version ${esc(i.model_version)}` : 'this model (no versions: metadata only)'}, as you. Independence is enforced: the model owner and developer cannot review or approve, and the reviewer of a version cannot approve it.</span></summary>
       ${rules}<form id="decisionForm" class="decision-form">
         <input type="hidden" name="model_version" value="${esc(i.model_version || '')}">
+        <input type="hidden" name="evidence_hash" value="${esc((pack && pack.evidence_hash) || '')}">
         <label>Role<select name="role"><option value="reviewer">Model reviewer</option><option value="approver">Model approver</option><option value="security">Security attestation</option></select></label>
         <label>Decision<select name="decision"><option value="approve">Approve</option><option value="condition">Approve with conditions</option><option value="reject">Reject</option></select></label>
         <label class="wide">Rationale<textarea name="rationale" rows="3" maxlength="4000" required></textarea></label>
-        <label class="wide">Conditions or mitigants <span class="muted">(one per line; required for conditional approval)</span><textarea name="conditions" rows="2"></textarea></label>
+        <label class="wide">Conditions or mitigants <span class="muted">(one per line; for conditional approval, give conditions or a justification)</span><textarea name="conditions" rows="2"></textarea></label>
+        <label>Condition owner <span class="muted">(accountable; required with an approver's conditions)</span><input name="condition_owner" maxlength="256"></label>
+        <label>Conditions due<input name="condition_due_date" type="date"></label>
         <label class="wide">Approved uses <span class="muted">(one per line; required for an approval)</span><textarea name="approved_uses" rows="2"></textarea></label>
         <label class="wide">Limitations <span class="muted">(one per line)</span><textarea name="limitations" rows="2"></textarea></label>
         <label>Affirmed risk rating<input name="risk_rating" maxlength="64" value="${esc(tier)}"></label>
@@ -710,6 +880,8 @@
         risk_rating: opt('risk_rating'), next_review_date: opt('next_review_date'),
         residual_risk: opt('residual_risk'), justification: opt('justification'),
         evidence_pack_uri: opt('evidence_pack_uri'),
+        condition_owner: opt('condition_owner'), condition_due_date: opt('condition_due_date'),
+        evidence_hash: opt('evidence_hash'),
       };
       btn.disabled = true;
       msg.className = 'muted'; msg.textContent = 'Recording…';
@@ -722,6 +894,21 @@
         btn.disabled = false;
       }
     });
+  }
+
+  function bindConditionMet() {
+    app.querySelectorAll('[data-met]').forEach((b) => b.addEventListener('click', async () => {
+      const note = window.prompt('Evidence that the condition is met (recorded with your name):');
+      if (!note || !note.trim()) return;
+      b.disabled = true;
+      try {
+        await api('/api/signoff/conditions/met', { method: 'POST', body: JSON.stringify({ condition_id: b.dataset.met, met_note: note.trim() }) });
+        route();
+      } catch (err) {
+        alert(err.message);
+        b.disabled = false;
+      }
+    }));
   }
 
   // ---------- risk appetite (E-23 1.2, 2.2) ----------
@@ -803,13 +990,13 @@
   async function signoff(state) {
     loading('Loading the sign-off queue');
     const d = await api('/api/signoff/queue' + (state ? `?state=${encodeURIComponent(state)}` : ''));
-    const states = ['review_due', 'pending', 'rejected', 'conditional', 'approved', 'decommissioned'];
+    const states = ['review_due', 'stale', 'pending', 'rejected', 'conditional', 'approved', 'decommissioned'];
     const chips = [`<button class="chip${state ? '' : ' on'}" data-state="">All</button>`]
       .concat(states.map((s) => `<button class="chip${state === s ? ' on' : ''}" data-state="${s}">${esc(s.replace('_', ' '))} (${esc(d.counts[s] || 0)})</button>`)).join('');
     app.innerHTML = `
       <div class="hero"><h1>Sign-<span class="accent">off</span></h1>
         <p>Where each model version stands with its model reviewer and model approver.</p></div>
-      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded as you; your Unity Catalog grants on <code>signoff_decisions</code> decide whether you can write.</div>
+      <div class="note">Open a model to record a reviewer or approver decision. Decisions are append-only and recorded with you as the decider. The app checks independence and approval authority as you, then writes the row with its own service principal, the only identity that can change <code>signoff_decisions</code>.</div>
       ${d.available ? '' : '<div class="note warn">The <code>signoff_status</code> view is missing. Re-run the setup job.</div>'}
       <div class="toolbar">${chips}</div>
       ${table([
@@ -823,7 +1010,7 @@
         { label: 'Next review', key: 'next_review_date' },
         { label: 'Trigger', render: (r) => (r.review_trigger ? pill(String(r.review_trigger).replace('_', ' '), 'high') : dash) },
         { label: 'Rating', render: (r) => pill(r.rating_status, r.rating_status === 'confirmed' ? 'ok' : 'warn') },
-        { label: 'Conditions', render: (r) => list(r.conditions) },
+        { label: 'Conditions', render: (r) => `${list(r.conditions)}${r.open_conditions_overdue ? ' ' + pill(`${r.open_conditions_overdue} overdue`, 'high') : ''}` },
       ], d.items, { onRow: true, empty: 'No models in this state.' })}`;
     bindRows(app, d.items, (r) => { location.hash = modelHref(r.model_key); });
     app.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
@@ -899,6 +1086,8 @@
     try {
       if (path === '/walkthrough') { setActive('walkthrough'); walkthrough(); }
       else if (path.startsWith('/model/')) { setActive('overview'); await model(decodeURIComponent(path.slice(7))); }
+      else if (path === '/frameworks') { setActive('frameworks'); await frameworksView(params.get('model') || ''); }
+      else if (path.startsWith('/frameworks/')) { setActive('frameworks'); await frameworkView(decodeURIComponent(path.slice(12)), params.get('model') || ''); }
       else if (path === '/coverage') { setActive('coverage'); await coverage(); }
       else if (path === '/signoff') { setActive('signoff'); await signoff(params.get('state')); }
       else if (path === '/ask') { setActive('ask'); askView(); }

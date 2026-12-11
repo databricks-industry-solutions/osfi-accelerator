@@ -9,6 +9,8 @@ execute them. All training data is synthetic.
 |---|---|---|
 | Develop | Train and register a candidate | MLflow run, parameters, dataset lineage, signature and UC version |
 | Evaluate | Inspect holdout testing and limitations | AUC, KS, calibration, stability and fairness metrics; model documentation |
+| Publish pack | Explicit sample publisher hashes synthetic evaluation evidence | Canonical JSON artifact, hash and `evidence_packs` row |
+| Submit | Owner or developer requests review of the exact harvested version | Trusted requester in `signoff_submissions` |
 | Review | Independent reviewer records a recommendation | Reviewer identity, rationale, conditions and evidence snapshot |
 | Approve | Separate approver decides on the exact version | Approved uses, affirmed risk rating, residual risk and next review date |
 | Serve | Run the approval gate and deploy that version | Model Serving configuration, version and inference logging |
@@ -73,11 +75,22 @@ its test evidence. Reviewers evaluate that candidate's suitability independently
 stages. An advisory framework pre-validation run assesses documentation completeness; it does
 not replace model performance evaluation or an independent reviewer.
 
-## 3. Publish the evidence to the MRM registry
+## 3. Publish the sample evidence pack and refresh the registry
+
+Use the numeric version printed by training:
 
 ```bash
+databricks bundle run mrm_model_lifecycle --params lifecycle_step=publish-evidence,model_version=<version> --profile <profile> --var catalog=<catalog>
 databricks bundle run mrm_refresh --profile <profile> --var catalog=<catalog>
 ```
+
+The explicit publisher in `samples/credit_pd/evidence_publisher.py` builds a demonstration-only
+canonical JSON pack from evaluations for the exact revision, logs its hashed artifact in MLflow,
+and appends the hash, format and artifact URI to the default `evidence_packs` placeholder.
+It is restricted to allowlisted lifecycle samples in the accelerator-managed samples schema,
+requires the unchanged managed placeholder's comment/type and normal write permissions, and
+refuses an external pack source. It neither creates an approval nor replaces institutional
+validation. Refresh itself only reads pack evidence; it does not publish packs.
 
 In Lakebase mode, run the [synchronization command](lakebase.md#migrate-and-deploy) after refresh
 to publish harvested evidence to the app. Refresh discovers models in scope, harvests their
@@ -94,23 +107,34 @@ The model developer, reviewer and approver use separate identities. Grant only t
 review and approval roles access to decision entry. The tier policy can also restrict those
 roles to account groups. See [sign-off](signoff.md) for fields and enforcement.
 
-1. The reviewer opens the candidate's evidence pack, assesses conceptual soundness, performance,
+1. The owner or developer chooses **Request review** on the Model page (or calls
+   `POST /api/signoff/submissions`) for the exact harvested version. The app records the verified
+   requester in `signoff_submissions`; a decision without this request is refused.
+2. The reviewer opens the candidate's evidence pack, assesses conceptual soundness, performance,
    limitations and findings, then chooses **Record a decision** with role **Reviewer**. Record
    `approve`, `condition` or `reject`, with a rationale and any compensating mitigants.
-2. A different approver reviews that recommendation and records a decision with role
+3. A different approver reviews that recommendation and records a decision with role
    **Approver** for the same version. An approval needs approved uses, the risk rating, residual
    risk and a next review date. Conditional use also needs mitigants or justification.
-3. Confirm the model's sign-off state and decision history. A rejection blocks serving. A
+4. Confirm the model's sign-off state and decision history. A rejection blocks serving. A
    conditional approval carries its documented conditions; the deployment operator must ensure
    those conditions permit the intended deployment.
 
-The app derives actor identities from the authenticated storage connection and appends audit
-records. It prevents developers and owners from reviewing or approving their own model, and
-prevents the reviewer from approving that version. A new version needs its own decisions.
+The app verifies the proxy actor header against the forwarded-token identity, runs checks as
+that user, and writes audit records through its service principal. It prevents developers and owners from reviewing or approving their own model, and
+prevents the submitter from reviewing or approving and the reviewer from approving that version. A new version needs its own decisions.
 
 With Lakebase enabled, synchronize decisions back to Unity Catalog before serving. The app's
 live sign-off status updates immediately, while the UC deployment gate sees decisions after
 sync completes. Verify the export succeeds; a pending UC state blocks the serving step.
+
+A passing evaluation, sample publication or an approval row alone does not permit deployment.
+The latest approver decision must carry the current canonical pack hash; missing packs or
+either missing hash make `is_approved()` false. The printable app page is not itself that pack.
+For institutional models, configure `evidence_packs` to a trusted external publisher's source
+and apply the institution's evidence standards; the restricted demo publisher never writes it.
+Republishing changed pack content makes an existing approval stale and requires renewed review
+and approval of the new hash. Publishing identical content does not manufacture a decision.
 
 ## 5. Serve the approved version
 

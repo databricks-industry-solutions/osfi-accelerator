@@ -21,6 +21,25 @@ Supporting references: [requirements](docs/requirements.md), [architecture](docs
 [customer brief](docs/solution-brief.pdf). The [standalone E-23 reference](docs/e23-guide.html)
 remains in the documentation for framework-specific research.
 
+## Choose your level
+
+| You are | Start here |
+|---|---|
+| CRO, Head of MRM, CIO | [L100 executive overview](docs/L100-executive-overview.md) (one page) and the [solution brief](docs/solution-brief.html) (the PDF copy is pending regeneration from this HTML) |
+| Technical champion running a demo | [L200 demo guide](docs/L200-demo-guide.md): preparation, walkthrough with the credit PD sample, known sample limitations |
+| Security reviewer or developer | [L300 security and data flows](docs/L300-security-and-data-flows.md): identity, grants, write paths, LLM usage, residual risks |
+| Specialist | [Architecture and data model](docs/architecture.md), [sign-off](docs/signoff.md), [risk appetite](docs/risk-appetite.md), [frameworks](docs/frameworks.md), [rule packs](docs/rule-packs.md), [pre-validation](docs/agentic-evaluation.md), [bring your own models](docs/bring-your-own-models.md), [configuration](docs/configuration.md) |
+
+## More detail
+
+- **What it must do, and where each requirement is met:** [docs/requirements.md](docs/requirements.md)
+- **E-23 requirement by requirement, interactive:** [docs/e23-guide.html](docs/e23-guide.html)
+  (standalone framework reference)
+- **Two-page customer brief:** [docs/solution-brief.html](docs/solution-brief.html). The PDF
+  copy (`docs/solution-brief.pdf`) predates the current HTML and is pending regeneration with
+  `scripts/render_brief.sh`.
+- **Rule-level mapping:** [docs/e23-mapping.md](docs/e23-mapping.md)
+
 ![Architecture](docs/images/architecture.png)
 
 For MLflow ML, a custom LLM with its own trained weights, and provider or Databricks model
@@ -41,22 +60,24 @@ human review, validation, publication and ongoing findings.
 | Refresh job | Discovers models in scope, harvests their evidence, runs the rule pack, measures the risk appetite, reports models not yet inventoried, and archives models that left scope |
 | Registry | Delta tables and views in one schema: inventory, lineage, monitoring, documentation, findings, decisions, sign-off status, appetite, history, coverage. See [docs/architecture.md](docs/architecture.md) |
 | Rule pack | `src/osfi_mrm/rules/packs/osfi_e23.yaml`: deterministic rules numbered by E-23 principle, and the risk-tier policy. See [docs/rule-packs.md](docs/rule-packs.md) |
+| Frameworks | 26 universal controls; every rule names the controls it evidences, so any regulation or internal policy, mapped requirement by requirement to those controls, reads the same evidence. 20 maps ship (E-23 hand-built, 19 agent-drafted for review); reviewers attest documentary controls once per model for every framework. See [docs/frameworks.md](docs/frameworks.md) |
 | Sign-off | Reviewers and approvers decide as themselves, with independence, residual risk and the tier policy enforced. See [docs/signoff.md](docs/signoff.md) |
 | Risk appetite | Published limits measured on every refresh; each alerts by email or blocks approvals until remediated. A synthetic sample statement ships. See [docs/risk-appetite.md](docs/risk-appetite.md) |
-| MRM app | Walkthrough, Overview, printable evidence pack per model, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie), all on behalf of the signed-in user |
+| MRM app | Walkthrough, Overview, printable evidence pack and evaluation history, Frameworks, Coverage, Sign-off, Risk appetite, Guidelines, Ask (Genie); reads and checks as the user, writes by the app service principal |
 | Genie space | Instructions, example SQL and benchmarks over the registry and the `mrm_metrics` metric view |
 | Board reporting | The **MRM executive** AI/BI dashboard, and the `mrm-board-pack` Genie One skill ([skills/](skills/README.md)) that drafts the quarterly pack for the committee to approve |
 | Model users | `model_consumers`: endpoint callers, readers of the model's output tables, Delta Sharing recipients, from system tables; decommission notices emailed to them |
 | Security assessment | Deployment rules over AI Gateway and endpoint evidence, a `security` attestation required per tier, and the `mrm-security-assessment` skill that drafts the B-13 / E-21 assessment |
-| Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, citing every verdict. See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
+| Pre-validation (optional) | An advisory agent that checks a model's documentation against a guideline's text, with guideline citations where valid (verdicts without one are labelled uncited). See [docs/agentic-evaluation.md](docs/agentic-evaluation.md) |
 | Samples | Four synthetic workloads: a served credit-risk classifier, an experiment-only claims GLM, a model-of-models capital simulation, and a GenAI underwriting agent |
 
 ## One-call actions
 
 | Task | Call | E-23 |
 |---|---|---|
+| Request review | **Request review** on the Model page, or `POST /api/signoff/submissions` (owner or developer; exact version) | 3.4 |
 | Approve, condition or reject | **Record a decision** on the Model page, or `POST /api/signoff/decisions` | 3.4 |
-| Check approval (deployment gate, Genie, MCP) | UC function `is_approved(model_key, version)` | 3.4, 3.5 |
+| Check approval (deployment gate, Genie, MCP) | UC function `is_approved(model_key, version)`: the latest approver decision approves and its evidence hash matches the current pack, with no review trigger; anything else fails closed | 3.4, 3.5 |
 | Exempt a negligible-risk model | **Approve exemption** on the Overview, or `POST /api/signoff/exemptions` | 2.2 |
 | Record an appetite remediation plan | **Record remediation** on Risk appetite, or `POST /api/appetite/remediations` | 2.2 |
 | Inventory a vendor or off-platform model | `osfi_mrm.actions.register_external_model(name, description, origin="vendor")` | 2.1 |
@@ -84,11 +105,13 @@ databricks bundle run mrm_refresh --profile <profile> --var catalog=<your_catalo
 ```
 
 Choose a profile explicitly and add `--var warehouse_id=<id>` if needed (see prerequisites).
-Open the app's **Walkthrough**, select the new `pd_lifecycle` model, and complete independent
-review and approval before running the separate `serve` step. The
+Open the app's **Walkthrough**, select the new `pd_lifecycle` model, and submit
+a review request and complete independent review and approval before running the separate `serve` step. The
 [walkthrough](docs/model-lifecycle.md) gives the commands, expected evidence, and monitoring
 step. With Lakebase enabled, run the documented synchronization after refresh and after app
-decisions so Unity Catalog deployment gates see current evidence.
+decisions so Unity Catalog deployment gates see current evidence. A trusted publisher must
+also supply canonical `evidence_packs`: passing evaluations and approval rows cannot open the
+gate when a pack or either required hash is absent.
 
 The setup job creates the registry and samples schemas and marks them as accelerator-managed.
 It refuses to use an existing unmarked schema; choose other names with
@@ -125,11 +148,15 @@ that it is not set up.
 If the workspace has reached its data-quality monitor quota, the samples log a warning and continue
 without their monitors; the registry then reports the corresponding monitoring gaps.
 
-**Access to the app.** Every read runs on behalf of the signed-in user (scopes `sql` and
-`dashboards.genie`), so each viewer needs `CAN_USE` on the warehouse, `SELECT` on the registry
-tables, and `CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Unity Catalog grants
-decide what each person sees in warehouse mode. Lakebase mode uses caller-specific PostgreSQL
-roles and grants; follow [Lakebase setup and migration](docs/lakebase.md) before enabling it.
+**Access to the app.** Every read and every check runs on behalf of the signed-in user (scopes
+`sql`, `dashboards.genie`, `serving.serving-endpoints` and `files.files`; see `resources/app.yml`),
+so each viewer needs `CAN_USE` on the app and the warehouse, `SELECT` on the registry tables, and
+`CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Sign-off decisions and control attestations are
+written by the app's service principal, the only identity setup grants `MODIFY` on
+`signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations`, and attributed to the signed-in user from the app proxy (sign-off data
+contract 0.3, [docs/signoff.md](docs/signoff.md#who-can-write-the-decision-tables)). People hold
+`SELECT` only; setup grants nothing to users or groups. Per-role
+grants: [docs/L300-security-and-data-flows.md](docs/L300-security-and-data-flows.md#grants-per-role).
 
 
 
@@ -146,7 +173,8 @@ databricks bundle run mrm_prevalidate --var catalog=<your_catalog>
 
 An agent reads the guideline section by section and judges each model's documentation and
 evidence against it (`ready`, `strengthen`, `missing`, `over_indexed`, `deferred`,
-`not_applicable`). Every verdict is cited to the guideline text. The results are advisory, show on
+`not_applicable`), citing the guideline text where the citation is valid; the app labels
+verdicts without a surviving citation uncited. The results are advisory, show on
 the app's Model page, and never become gap findings. See
 [docs/agentic-evaluation.md](docs/agentic-evaluation.md).
 
@@ -200,15 +228,18 @@ resources such as endpoints and schemas may then be left behind).
 
 ```
 databricks.yml        Bundle: variables and targets
-resources/            Jobs (model lifecycle, install, setup, sample models, refresh, validate, load guidelines,
-                      pre-validate, propose rules, teardown) and the app
+resources/            Jobs (model lifecycle, model classes, install, setup, sample models, refresh, validate, load guidelines,
+                      pre-validate, propose rules, parse frameworks, teardown), the app and
+                      the framework parse ledger (Lakebase)
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown
 dashboards/           The MRM executive AI/BI dashboard
-skills/               Genie One skills (mrm-board-pack)
+skills/               Genie One skills (mrm-board-pack, mrm-security-assessment)
 samples/              Synthetic workloads; credit_pd also powers the single-model walkthrough
 guidelines/           Guideline catalog (MANIFEST.md); PDFs are downloaded, not committed
+frameworks/           Framework maps (one per guideline) seeded into the frameworks volume
+agents/               framework-parser: the idempotent parse agent (Agent Bricks app)
 apps/mrm/             Databricks App (Flask + a static single-page UI) and mrm_agent, the
                       pre-validation agent shared by the app and the jobs
 docs/                 Model lifecycle walkthrough, Lakebase, requirements, brief, architecture and data model,

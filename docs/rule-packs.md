@@ -29,7 +29,10 @@ model:
 - the `model_inventory` row (top-level fields, plus `details.risk_tier` and
   `details.upstream_models`), and
 - three collections filtered to the model: `edges` (`lineage_edges`), `snapshots`
-  (`monitoring_snapshots`) and `signoffs` (`signoff_decisions`).
+  (`monitoring_snapshots`) and `signoffs` (`signoff_decisions`), and
+- `approval_state`, derived from `signoffs` with the `signoff_status` rule (sign-off data contract
+  0.3): `pending`, `approved`, `conditional`, or `rejected` for any latest approver decision other
+  than `approve` or `condition`.
 
 A rule that names any other field fails validation.
 

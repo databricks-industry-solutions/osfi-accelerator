@@ -6,6 +6,17 @@ and checks their evidence with deterministic rule packs (OSFI E-23 supplies the 
 Separate example jobs train and deploy models through an approval gate. The app records human
 decisions. See the [walkthrough](model-lifecycle.md) and [three model classes](model-classes.md).
 
+The accelerator is an aggregation layer over native assets. Model teams keep using native
+Databricks capabilities; the accelerator harvests the resulting evidence into one Unity Catalog
+schema and checks it with deterministic rule packs (OSFI E-23 first; see
+[rule-packs.md](rule-packs.md)). The harvest and the app never write to the source models,
+experiments, endpoints or monitors. The writes are the registry's own tables (including the app's
+decisions, conditions, remediation plans, exemptions, board-pack approvals and control
+attestations, written by the app's service principal after checks run as the signed-in user) and, only when someone calls them, the explicit actions in
+`osfi_mrm.actions`: `register_external_model()` creates a metadata-only registered model, and
+`decommission_model()` / `reactivate_model()` set governance tags. See
+[L300-security-and-data-flows.md](L300-security-and-data-flows.md#app-write-paths).
+
 ![Architecture](images/architecture.png)
 
 ## Jobs
@@ -24,11 +35,15 @@ decisions. See the [walkthrough](model-lifecycle.md) and [three model classes](m
 | `mrm_propose_rules` | OSFI MRM - propose rules (optional) | Reads a parsed guideline section by section and writes rule candidates to `rule_candidates` |
 | `mrm_teardown` | OSFI MRM - teardown | Removes runtime-created resources (see below) |
 
-The bundle deploys the Flask app as `mrm-registry-<target>`. Registry access uses the signed-in
-user's identity in either storage backend. [Lakebase](lakebase.md) provides pooled operational
-reads and transactional decision entry. UC retains analytical evidence and deployment functions;
-explicit synchronization transfers evidence to Lakebase and decisions back to UC. Live
-PostgreSQL views reflect decisions immediately; UC consumers see them after synchronization.
+The app (`apps/mrm`, Flask) is deployed as `mrm-registry-<target>`. Every read and check runs on
+behalf of the signed-in user. Sign-off writes run with the app's service principal, the only
+identity with `MODIFY` on the decision tables ([signoff.md](signoff.md#who-can-write-the-decision-tables)).
+
+[Lakebase](lakebase.md) provides pooled operational reads and transactional app writes through
+a separate service-principal writer. Explicit synchronization publishes UC evidence to PostgreSQL
+and operational records back to UC. Live views update immediately; UC deployment functions and
+Genie see app writes after synchronization. Complete the contract 0.3 backend integration and
+additive schema migration before enabling this path.
 
 ## Data flow
 
@@ -48,15 +63,21 @@ PostgreSQL views reflect decisions immediately; UC consumers see them after sync
    endpoint with its AI Gateway inference table, the data-quality monitors on the model's own tables
    (see below), and,
    for `model_type=agent`, the latest MLflow GenAI evaluation run.
-4. **Registry.** Refresh replaces current evidence rows. Lifecycle evaluations append immutable
-   records to `evaluation_runs`, keyed to a numbered model version or service configuration digest.
+4. **Registry.** Each harvested model's rows in `model_inventory`, `lineage_edges` and
+   `monitoring_snapshots` are replaced, and its `model_documentation` row is replaced
+   (`osfi_mrm.harvest.write`). The refresh also rewrites `coverage_gaps` (models visible but not
+   inventoried). Later tasks write findings, consumers, frameworks and the risk appetite.
+Lifecycle evaluations append immutable records to `evaluation_runs`, keyed to a numbered model version or service configuration digest. Refresh and retirement retain them.
 5. **Gaps.** The active rules of every pack in `src/osfi_mrm/rules/packs/` are evaluated per model
    (`osfi_mrm.gaps.rules.analyze_model`) over its inventory row, edges, snapshots and sign-off
    decisions; results go to `gap_findings` and the rules to `rule_catalog`.
    Re-running is idempotent and a closed gap disappears.
 6. **Prune.** Models in an in-scope location that were not discovered this run (deleted, or newly
-   excluded) leave the current inventory. The registry archives their last evidence and retains
-   historical evaluations and decisions. Models whose discovery or harvest failed this
+   excluded) are archived to `retired_models`, then deleted from the current-state tables
+   (`model_inventory`, `lineage_edges`, `monitoring_snapshots`, `gap_findings`;
+   `osfi_mrm.registry.ops.model_purge_statements`). Audit records are kept: sign-off decisions and
+   conditions, attestations, pre-validation runs and findings, and the history tables. The model's
+   `model_documentation` row is also not deleted. Models whose discovery or harvest failed this
    run keep their previous rows. A scope that has registry rows but in which discovery found no
    models at all is not pruned (a warning is printed), because an empty result there usually
    means a permission or naming problem rather than an empty estate. The refresh summary lists
@@ -93,13 +114,17 @@ operational copy in the explicitly selected PostgreSQL schema.
 | `gap_findings` | refresh (rule packs) | model × rule hit | **Deterministic** findings, with `rule_id`, `guideline`, `requirement` |
 | `rule_catalog` | refresh | rule | The rules evaluated, active or proposed |
 | `rule_candidates` | propose rules | proposal | Agent-proposed rules awaiting review |
-| `signoff_decisions` | app (sign-off form, as the user) | decision | Reviewer / approver decisions, append only (audit; never purged) |
+| `signoff_submissions` | app (**Request review**, written by the app's service principal) | review request | Who requested review of which version; a decision's `submitted_by` comes from the latest one (append only; never purged) |
+| `signoff_decisions` | app (checked as the user, written by the app's service principal) | decision | Reviewer / approver decisions, append only (audit; never purged) |
 | `retired_models` | refresh / scope removal | retired model | Last inventory row, versions and lineage of each model that left scope (E-23 3.6; never purged) |
 | `guideline_catalog` | load guidelines | guideline | The catalog from `guidelines/MANIFEST.md`: title, regulator, jurisdiction, dates, status, supersedes, source, loaded |
 | `guideline_elements`, `guideline_sections` | load guidelines | element, section | Source text and digest, retained source path, and PDF page/image or Excel worksheet/cell references (keyed by `guideline`) |
 | `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
 | `mrm_scorecard` (view) | setup | model | Risk tier and materiality, gap count, worst severity, dimensions |
+| `signoff_conditions` | app service principal | decision × condition | Owner, due date and independent mark-met audit |
+| `control_attestations` | app service principal | model × control attestation | Documentary evidence shared by framework maps |
+| `evidence_packs` | external canonical-pack publisher | model × version × published pack | Read-only hash source; required by the deployment gate |
 | `signoff_status` (view) | setup | model × version | Sign-off state from the latest approver decision |
 | `prevalidation_latest` (view) | setup | model × version × guideline × requirement | Findings of the newest successful pre-validation run |
 
@@ -191,14 +216,27 @@ Rules proposed by the optional propose job, one row per proposal: `candidate_id`
 ### `signoff_decisions`
 
 One row per sign-off decision by a model owner, reviewer or approver (`approve` / `condition` /
-`reject`). The app writes it (append only, as the signed-in user, separation of duties enforced),
-never the harvester, and pruning never purges it. Columns are listed in [signoff.md](signoff.md).
+`reject`). The app writes it with its service principal (append only, separation of duties checked
+as the signed-in user, `decided_by` from the verified proxy identity, `identity_source =
+'app_proxy_header'`), never the harvester, and pruning never purges it. Another system such as
+the review app may write it with its own service principal. Columns are listed in [signoff.md](signoff.md).
 
 ### `signoff_status` (view)
 
 Per inventory model and version: `signoff_state` (`pending`, `approved`, `conditional`,
-`rejected`, `review_due`), taken from the latest approver decision, plus the latest reviewer
-decision.
+`rejected`, `stale`, `review_due`, `decommissioned`), taken from the latest approver row by
+`decided_at` then `decision_id`, whatever its value or writer: any decision other than `approve`
+or `condition` is `rejected` (fail closed). Plus the latest reviewer decision, `review_trigger`, the decision's and the current `evidence_hash`, and
+`open_conditions_overdue`.
+
+### `signoff_conditions` and `evidence_packs`
+
+Sign-off data contract 0.3 ([signoff.md](signoff.md#data-contract)): one row per condition of an
+approver's `condition` decision (owner, due date, met once). `evidence_packs` holds the current
+evidence pack hash per model version, published by whichever system builds packs and read only by
+the accelerator, from the source named by the `evidence_packs` variable (default
+`<registry>.evidence_packs`, where setup creates an empty placeholder if nothing exists). Readers
+take one row per version, the latest `built_at`.
 
 ### `guideline_elements` and `guideline_sections`
 
@@ -261,9 +299,11 @@ Genie and the managed MCP server can call.
 
 The space is created by the setup job, not by the bundle, because the Genie API needs the tables to
 exist first. Setup records the space id as the registry schema property `osfi_mrm.genie_space_id`,
-grants the app service principal `CAN_RUN`, and the app reads the property at startup, so the app
-must be restarted (`databricks bundle run mrm_registry`) after the first install or after setup
-recreates a deleted space. Genie runs on
+and grants the app service principal `CAN_RUN`. The app resolves the property lazily, on the first
+Ask request that finds it, and caches the id for the life of the process (`SpaceResolver` in
+`apps/mrm/mrm_app/genie.py`), so a space created after the app started is picked up without a
+restart. Restart the app (`databricks bundle run mrm_registry`) only if setup recreates a deleted
+space after the old id was cached. Genie runs on
 behalf of the signed-in user, so each viewer needs `CAN_RUN` on the space and `SELECT` on the
 registry tables.
 

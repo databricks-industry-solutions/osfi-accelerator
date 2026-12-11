@@ -1,0 +1,132 @@
+contract: osfi-mrm/framework@1
+framework_id: AU_APRA_Letter-to-Industry-on-AI_Apr2026
+title: Letter to Industry on Artificial Intelligence
+issuer: APRA
+jurisdiction: Australia
+source:
+  document: AU_APRA_Letter-to-Industry-on-AI_Apr2026.pdf
+  url: https://www.apra.gov.au
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: APRA Letter to Industry on Artificial Intelligence (AI)
+  page: 1
+  quote: APRA has called for a step-change in how banks, insurers and superannuation trustees manage AI-related
+    risks as it warns that governance, risk management, assurance and operational resilience practices
+    are not keeping pace with AI adoption.
+  title: APRA Letter to Industry on Artificial Intelligence (AI)
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "governance, risk management, assurance and operational resilience
+    practices are not keeping pace with AI adoption"'
+- id: Summary of common weaknesses and expectations for regulated entities - April 2026
+  page: 2
+  quote: APRA requires regulated entities to ensure appropriate risk management of AI, including setting
+    risk appetite, managing AI related exposures, and ensuring appropriate oversight and accountability.
+  title: Summary of common weaknesses and expectations for regulated entities - April 2026
+  controls:
+  - governance.framework
+  - governance.roles
+  - governance.risk_rating
+  rationale: 'governance.framework: "ensure appropriate risk management of AI, including setting risk
+    appetite, managing AI related exposures, and ensuring appropriate oversight and accountability"; governance.roles:
+    "ensuring appropriate oversight and accountability"; governance.risk_rating: "managing AI related
+    exposures"'
+- id: 'AI Supervisory Engagement Debrief: Observations for Executive Management'
+  page: 3
+  quote: The observations highlight areas where governance, risk management, assurance and operational
+    practices are failing to keep pace with the scale, speed, and complexity of AI adoption.
+  title: 'AI Supervisory Engagement Debrief: Observations for Executive Management'
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "governance, risk management, assurance and operational practices
+    are failing to keep pace with the scale, speed, and complexity of AI adoption"'
+- id: AI threats are increasing, but information security practices are struggling to keep pace
+  page: 3
+  quote: Common attack pathways observed include prompt injection, data leakage, insecure integrations,
+    exploit injection and the manipulation or misuse of autonomous AI agents.
+  title: AI threats are increasing, but information security practices are struggling to keep pace
+  controls:
+  - fairness.human_oversight
+  - development.limitations
+  rationale: 'fairness.human_oversight: "manipulation or misuse of autonomous AI agents"; development.limitations:
+    "Common attack pathways observed include prompt injection, data leakage, insecure integrations, exploit
+    injection and the manipulation or misuse of autonomous AI"'
+- id: AI adoption is moving fast, but governance maturity is lagging
+  page: 4
+  quote: 'APRA expects entities to establish consistent governance arrangements that include, at a minimum:
+    frameworks (policy, standard, guidance) and reporting lines to promote safe, responsible and sustainable
+    adoption of AI; ownership and accountability across the AI lifecycle, from design and development
+    through to deployment, monitoring and decommissioning;'
+  title: AI adoption is moving fast, but governance maturity is lagging
+  controls:
+  - governance.framework
+  - governance.roles
+  - governance.ownership
+  - governance.inventory
+  - governance.decommission
+  - testing.monitoring
+  - fairness.human_oversight
+  - fairness.bias
+  - validation.change_control
+  rationale: 'governance.framework: "frameworks (policy, standard, guidance) and reporting lines to promote
+    safe, responsible and sustainable adoption of AI"; governance.roles: "ownership and accountability
+    across the AI lifecycle, from design and development through to deployment, monitoring and decommissioning";
+    governance.ownership: "ownership and accountability across the AI lifecycle, from design and development
+    through to deployment, monitoring and decommissioning"; governance.inventory: "an inventory of AI
+    tooling and AI use cases"; governance.decommission: "ownership and accountability across the AI lifecycle,
+    from design and development through to deployment, monitoring and decommissioning"; testing.monitoring:
+    "weak controls over post deployment monitoring, weak model behaviour monitoring"; fairness.human_oversight:
+    "human involvement for high-risk decisions and accountability"; fairness.bias: "ethical considerations
+    such as inherent bias, and privacy and data risks"; validation.change_control: "gaps in the management
+    of AI across its lifecycle. Gaps include weak controls over post deployment monitoring, weak model
+    behaviour monitoring, change"'
+- id: Supplier risk management is in place, but supplier concentration and opacity present challenges
+  page: 5
+  quote: 'APRA expects entities to manage supplier risks, this would include, at a minimum: mapping and
+    maintain visibility over the full AI supply chain, including material, third‑party and fourth‑party
+    dependencies; contractual and governance arrangements which provide sufficient transparency, auditability
+    and assurance over AI services.'
+  title: Supplier risk management is in place, but supplier concentration and opacity present challenges
+  controls:
+  - governance.third_party
+  - development.dependencies
+  - testing.monitoring
+  - fairness.bias
+  rationale: 'governance.third_party: "mapping and maintain visibility over the full AI supply chain,
+    including material, third‑party and fourth‑party dependencies"; development.dependencies: "upstream
+    dependencies such as foundation models, training data sources and fourth party service providers are
+    opaque"; testing.monitoring: "entities should have the ability to understand model behaviour, material
+    changes, performance issues and outcomes, and risk management practices across the"; fairness.bias:
+    "limits entities'' ability to independently assess model performance, bias, resilience and security"'
+- id: Traditional change management and assurance is in place but is not sufficient for dynamic AI solutions
+  page: 6
+  quote: 'APRA expects entities will adopt effective assurance mechanisms and approaches. This would include
+    at a minimum: employing globally recognised control frameworks including control libraries, and change
+    control for AI implementations; applying integrated assurance across cyber security, data governance,
+    model performance risk, operational resilience, privacy, and conduct risks;'
+  title: Traditional change management and assurance is in place but is not sufficient for dynamic AI
+    solutions
+  controls:
+  - governance.framework
+  - validation.change_control
+  - validation.independent_review
+  - testing.monitoring
+  - validation.periodic_review
+  - development.limitations
+  - fairness.explainability
+  - fairness.bias
+  - governance.risk_rating
+  rationale: 'governance.framework: "employing globally recognised control frameworks including control
+    libraries, and change control for AI implementations"; validation.change_control: "change control
+    for AI implementations"; validation.independent_review: "second line risk management and internal
+    audit functions possess technical capability and tooling to independently assess AI systems including
+    probabilistic"; testing.monitoring: "Monitoring should be continuous and proportionate to the criticality
+    of the use case, including consideration of model purpose, limitations, explainability and"; validation.periodic_review:
+    "conducting comprehensive risk and information security assessments prior to deployment and throughout
+    the lifecycle"; development.limitations: "consideration of model purpose, limitations, explainability
+    and potential customer impacts"; fairness.explainability: "consideration of model purpose, limitations,
+    explainability and potential customer impacts"; fairness.bias: "Few entities had continuous validation
+    or monitoring in place to detect issues such as model drift, bias, failure modes, or control breakdowns
+    in a timely"; governance.risk_rating: "Monitoring should be continuous and proportionate to the criticality
+    of the use case"'

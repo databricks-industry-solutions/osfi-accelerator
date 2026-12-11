@@ -1,0 +1,789 @@
+contract: osfi-mrm/framework@1
+framework_id: BR_BCB_Resolucao-CMN-4557_Risk-Management_2017
+title: Resolução CMN nº 4.557/2017 — estrutura de gerenciamento de riscos e de capital
+issuer: BCB
+jurisdiction: Brazil
+source:
+  document: BR_BCB_Resolucao-CMN-4557_Risk-Management_2017.pdf
+  url: https://normativos.bcb.gov.br
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: Art. 2º
+  page: 1
+  quote: 'As instituições financeiras e demais instituições autorizadas a funcionar pelo Banco Central
+    do Brasil enquadradas no Segmento 1 (S1), no Segmento 2 (S2), no Segmento 3 (S3) ou no Segmento 4
+    (S4), nos termos do art. 2º da Resolução nº 4.553, de 30 de janeiro de 2017, devem implementar, nos
+    termos dos arts. 5º a 60 e 65 a 67 desta Resolução:'
+  title: Scope and implementation of risk and capital management structures
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "estrutura de gerenciamento contínuo e integrado de riscos"'
+- id: Art. 4º
+  page: 3
+  quote: O exercício da faculdade de que trata o caput implica a evidenciação, em políticas e documentos
+    internos, das funções executadas por cada instituição incluída nas estruturas centralizadas.
+  title: Centralised risk management structure for credit cooperatives
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "evidenciação, em políticas e documentos internos, das funções executadas
+    por cada instituição incluída nas estruturas centralizadas"'
+- id: Art. 5º
+  page: 4
+  quote: Os níveis de apetite por riscos devem ser documentados na Declaração de Apetite por Riscos (RAS).
+  title: Risk Appetite Statement (RAS) documentation
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Os níveis de apetite por riscos devem ser documentados na Declaração
+    de Apetite por Riscos (RAS)."'
+- id: Art. 6º
+  page: 4
+  quote: 'A estrutura de gerenciamento de riscos deve identificar, mensurar, avaliar, monitorar, reportar,
+    controlar e mitigar: I - o risco de crédito, conforme definido no art. 21, a que a instituição esteja
+    sujeita de maneira relevante;'
+  title: Risk management structure – identification, measurement and monitoring of relevant risks
+  controls:
+  - governance.framework
+  - testing.monitoring
+  rationale: 'governance.framework: "A estrutura de gerenciamento de riscos deve identificar, mensurar,
+    avaliar, monitorar, reportar, controlar e mitigar"; testing.monitoring: "identificar, mensurar, avaliar,
+    monitorar, reportar, controlar e mitigar"'
+- id: Art. 7º
+  page: 5
+  quote: 'A estrutura de gerenciamento de riscos deve prever: I - políticas e estratégias para o gerenciamento
+    de riscos, claramente documentadas, que estabeleçam limites e procedimentos destinados a manter a
+    exposição aos riscos em conformidade com os níveis fixados na RAS;'
+  title: Requirements of the risk management structure – policies, processes, systems and reporting
+  controls:
+  - governance.framework
+  - governance.roles
+  - governance.third_party
+  - development.limitations
+  - testing.monitoring
+  rationale: 'governance.framework: "políticas e estratégias para o gerenciamento de riscos, claramente
+    documentadas, que estabeleçam limites e procedimentos"; governance.roles: "papéis e responsabilidades
+    para fins do gerenciamento de riscos, claramente documentados, que estabeleçam atribuições ao pessoal
+    da instituição em seus diversos"; governance.third_party: "atribuições ao pessoal da instituição em
+    seus diversos níveis, incluindo os prestadores de serviços terceirizados"; development.limitations:
+    "explicitar as deficiências ou as limitações das estimativas de risco e das premissas adotadas em
+    modelos quantitativos e em cenários"; testing.monitoring: "avaliação contínua da efetividade das estratégias
+    de mitigação de riscos utilizadas, considerando, entre outros aspectos, os resultados dos testes de
+    estresse"'
+- id: Art. 8º
+  page: 7
+  quote: 'Devem ser disseminados ao pessoal da instituição, em seus diversos níveis, inclusive aos prestadores
+    de serviços terceirizados relevantes, com linguagem e grau de informação compatíveis com sua área
+    de atuação: I - o apetite por riscos documentado na RAS e sua conexão com as atividades e as decisões
+    rotineiras de assunção de riscos;'
+  title: Dissemination of risk appetite and risk management policies to staff
+  controls:
+  - governance.framework
+  - governance.third_party
+  rationale: 'governance.framework: "as políticas, as estratégias, os processos e os limites previstos
+    na estrutura de gerenciamento de riscos"; governance.third_party: "inclusive aos prestadores de serviços
+    terceirizados relevantes"'
+- id: Art. 9º
+  page: 8
+  quote: 'Os modelos para o gerenciamento de riscos, quando utilizados e relevantes, devem ser submetidos
+    a avaliação periódica quanto: I - à adequação e à robustez das premissas e das metodologias utilizadas;
+    II - ao seu desempenho, incluindo a comparação, quando aplicável, entre as perdas estimadas e as observadas
+    (backtesting).'
+  title: Periodic evaluation of risk management models
+  controls:
+  - validation.periodic_review
+  - testing.developmental
+  - validation.independent_review
+  - development.methodology
+  rationale: 'validation.periodic_review: "devem ser submetidos a avaliação periódica quanto: I - à adequação
+    e à robustez das premissas e das metodologias utilizadas"; testing.developmental: "ao seu desempenho,
+    incluindo a comparação, quando aplicável, entre as perdas estimadas e as observadas (backtesting)";
+    validation.independent_review: "A avaliação dos modelos de que trata o caput não pode ser realizada
+    por unidade responsável pelo seu desenvolvimento nem por unidade que assume riscos."; development.methodology:
+    "à adequação e à robustez das premissas e das metodologias utilizadas"'
+- id: Art. 10.
+  page: 8
+  quote: A instituição deve manter quantidade suficiente de profissionais tecnicamente qualificados nas
+    áreas sujeitas à assunção de riscos.
+  title: Sufficient qualified professionals in risk-taking areas
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "manter quantidade suficiente de profissionais tecnicamente qualificados
+    nas áreas sujeitas à assunção de riscos"'
+- id: Art. 12.
+  page: 8
+  quote: 'São requisitos do programa de testes de estresse: I - abranger os riscos relevantes mencionados
+    no art. 6º; II - avaliar o impacto de concentrações significativas de riscos;'
+  title: Requirements of the stress testing programme
+  controls:
+  - development.methodology
+  - development.documentation
+  - development.limitations
+  rationale: 'development.methodology: "utilizar, de forma adequada às necessidades do gerenciamento de
+    riscos, as seguintes metodologias de teste de estresse"; development.documentation: "ser claramente
+    documentado, com detalhamento dos seguintes aspectos: a) governança e processos do programa; b) finalidade,
+    frequência e metodologia de cada"; development.limitations: "limitações metodológicas dos testes de
+    estresse, incluindo aquelas relacionadas à seleção de modelos, às suas premissas e às bases de dados
+    utilizadas"'
+- id: Art. 13.
+  page: 9
+  quote: 'A instituição deve assegurar, relativamente ao programa de testes de estresse: I - o uso de
+    seus resultados na identificação, na mensuração, na avaliação, no monitoramento, no controle e na
+    mitigação dos riscos da instituição; II - seu uso auxiliar na avaliação da adequação e da robustez
+    das premissas e das metodologias utilizadas nos modelos de que trata o art. 9º, quando utilizados.'
+  title: Use of stress test results in model assessment and risk management
+  controls:
+  - validation.periodic_review
+  - testing.monitoring
+  rationale: 'validation.periodic_review: "seu uso auxiliar na avaliação da adequação e da robustez das
+    premissas e das metodologias utilizadas nos modelos de que trata o art. 9º"; testing.monitoring: "o
+    uso de seus resultados na identificação, na mensuração, na avaliação, no monitoramento, no controle
+    e na mitigação dos riscos da instituição"'
+- id: Art. 14.
+  page: 9
+  quote: 'Os testes de estresse devem: I - ser realizados de forma integrada para os diversos riscos e
+    unidades de negócios da instituição, considerando: a) diferentes níveis de agregação das exposições,
+    conforme a finalidade dos testes'
+  title: Integrated stress testing across risks and business units
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "ser realizados de forma integrada para os diversos riscos e unidades
+    de negócios da instituição"'
+- id: Art. 15.
+  page: 10
+  quote: 'No processo de elaboração de cenários, quando utilizada a metodologia de análise de cenários,
+    devem ser considerados, quando relevantes: I - elementos históricos e hipotéticos; II - riscos de
+    curto e de longo prazo, idiossincráticos e sistêmicos, de origem nacional e externa;'
+  title: Scenario elaboration in stress testing
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "No processo de elaboração de cenários, quando utilizada a metodologia
+    de análise de cenários, devem ser considerados, quando relevantes"'
+- id: Art. 16.
+  page: 10
+  quote: 'Os sistemas mencionados no art. 7º, inciso III, utilizados no âmbito do programa de testes de
+    estresse, devem ser flexíveis para permitir: I - inclusão e alteração de cenários, quando utilizada
+    a metodologia de análise de cenários; II - incorporação de alterações no modelo de negócio; e III
+    - agregação de operações por fatores de risco, contrapartes e linhas de negócio.'
+  title: Flexibility of systems used in the stress testing programme
+  controls:
+  - development.methodology
+  rationale: 'development.methodology: "devem ser flexíveis para permitir: I - inclusão e alteração de
+    cenários"'
+- id: Art. 17.
+  page: 10
+  quote: 'Os resultados do programa de testes de estresse devem ser incorporados: I - nas decisões estratégicas
+    da instituição; II - na revisão dos níveis de apetite por riscos; III - na revisão das políticas,
+    das estratégias e dos limites estabelecidos para fins do gerenciamento de riscos e do gerenciamento
+    de capital;'
+  title: Incorporation of stress test results into strategic decisions and risk management
+  controls:
+  - governance.framework
+  - validation.periodic_review
+  rationale: 'governance.framework: "na revisão das políticas, das estratégias e dos limites estabelecidos
+    para fins do gerenciamento de riscos e do gerenciamento de capital"; validation.periodic_review: "na
+    revisão dos níveis de apetite por riscos"'
+- id: Art. 18.
+  page: 11
+  quote: A diretoria e o conselho de administração, quando existente, devem se envolver ativamente no
+    programa de testes de estresse, indicando as diretrizes a serem seguidas e aprovando os cenários,
+    quando utilizada a metodologia de análise de cenários.
+  title: Board and senior management involvement in stress testing
+  controls:
+  - governance.roles
+  - validation.approval
+  rationale: 'governance.roles: "A diretoria e o conselho de administração, quando existente, devem se
+    envolver ativamente no programa de testes de estresse"; validation.approval: "aprovando os cenários,
+    quando utilizada a metodologia de análise de cenários"'
+- id: Art. 20.
+  page: 11
+  quote: 'As políticas para a gestão de continuidade de negócios de que trata o art. 7º, inciso IX, devem
+    estabelecer: I - processo para análise de impacto nos negócios que inclua: a) identificação, classificação
+    e documentação dos processos críticos de negócio;'
+  title: Business continuity management policies
+  controls:
+  - governance.framework
+  - governance.third_party
+  rationale: 'governance.framework: "políticas para a gestão de continuidade de negócios"; governance.third_party:
+    "A política e os planos de continuidade de negócios devem considerar os serviços prestados por terceiros,
+    quando relevantes."'
+- id: Art. 22.
+  page: 14
+  quote: Devem constituir uma única contraparte para fins do gerenciamento do risco de crédito as contrapartes
+    conectadas. § 1º São consideradas conectadas as contrapartes que compartilhem o risco de crédito perante
+    a instituição, inclusive por meio de relação de controle.
+  title: Connected counterparties as a single counterparty for credit risk management
+  controls:
+  - development.documentation
+  rationale: 'development.documentation: "Os critérios utilizados para a identificação de cada grupo de
+    contrapartes conectadas devem ser documentados."'
+- id: Art. 23.
+  page: 14
+  quote: 'A estrutura de gerenciamento de que trata o art. 7º deve prever, adicionalmente, para o risco
+    de crédito: I - o gerenciamento de exposições com características semelhantes, tanto em nível individual
+    quanto em nível agregado, abrangendo aspectos como fontes significativas do risco de crédito, identificação
+    da contraparte ou do interveniente, forma de agregação das exposições e uso de instrumento'
+  title: Additional credit risk management requirements
+  controls:
+  - governance.framework
+  - data.quality
+  - testing.developmental
+  - testing.monitoring
+  - development.documentation
+  rationale: 'governance.framework: "políticas que estabeleçam critérios para a identificação dos fatores
+    de risco significativos para fins do gerenciamento do risco de concentração"; data.quality: "utilização
+    de informações relevantes e consistentes para avaliação e mensuração do risco de crédito"; testing.developmental:
+    "estimação, segundo critérios consistentes e passíveis de verificação, das perdas esperadas associadas
+    ao risco de crédito, bem como comparação dos valores"; testing.monitoring: "critérios e procedimentos,
+    claramente definidos e documentados, acessíveis aos envolvidos nos processos de concessão e de acompanhamento
+    de operações sujeitas"; development.documentation: "documentação e armazenamento de informações referentes
+    às perdas associadas ao risco de crédito, incluindo aquelas relacionadas à reestruturação"'
+- id: § 2º
+  page: 18
+  quote: As exposições caracterizadas como ativos problemáticos somente podem ter essa condição alterada
+    diante de evidência de retomada, pela contraparte, da capacidade de honrar suas obrigações nas condições
+    pactuadas.
+  title: Condição para alteração de ativo problemático
+  controls:
+  - development.documentation
+  - validation.periodic_review
+  - governance.roles
+  rationale: 'development.documentation: "Os critérios para a evidenciação de que trata o § 2º devem ser
+    previamente estabelecidos pela instituição e claramente documentados."; validation.periodic_review:
+    "Os resultados das análises de cenários de que trata o caput, inciso VI, devem ser considerados na
+    revisão da estrutura de gerenciamento de riscos"; governance.roles: "aprovado pelo conselho de administração
+    da instituição"'
+- id: § 3º
+  page: 18
+  quote: Os critérios para a evidenciação de que trata o § 2º devem ser previamente estabelecidos pela
+    instituição e claramente documentados.
+  title: Documentação dos critérios de evidenciação
+  controls:
+  - development.documentation
+  rationale: 'development.documentation: "Os critérios para a evidenciação de que trata o § 2º devem ser
+    previamente estabelecidos pela instituição e claramente documentados."'
+- id: Art. 25-A
+  page: 18
+  quote: Os instrumentos sujeitos ao risco de mercado, conforme definido no art. 25, devem ser gerenciados
+    por uma estrutura de mesa de operações.
+  title: Estrutura de mesa de operações para risco de mercado
+  controls:
+  - governance.roles
+  - development.documentation
+  rationale: 'governance.roles: "devem ser gerenciados por uma estrutura de mesa de operações"; development.documentation:
+    "mesa de operações como um grupo de operadores ou de livros de negociação com estratégias de negócio
+    e organização claramente definidas e documentadas"'
+- id: Art. 27
+  page: 20
+  quote: A instituição deve estabelecer políticas claramente definidas para determinar quais instrumentos
+    serão incluídos na carteira de negociação, bem como procedimentos para garantir que os critérios de
+    classificação nessa carteira sejam observados de maneira consistente.
+  title: Políticas para classificação na carteira de negociação
+  controls:
+  - governance.framework
+  - development.documentation
+  rationale: 'governance.framework: "A instituição deve estabelecer políticas claramente definidas para
+    determinar quais instrumentos serão incluídos na carteira de negociação"; development.documentation:
+    "políticas claramente definidas para determinar quais instrumentos serão incluídos na carteira de
+    negociação, bem como procedimentos para garantir que os"'
+- id: Art. 29
+  page: 21
+  quote: 'A estrutura de gerenciamento de que trata o art. 7º deve prever, adicionalmente, para o risco
+    de mercado e para o IRRBB: I - sistemas que considerem todas as fontes significativas de risco e utilizem
+    dados confiáveis de mercado e de liquidez, tanto internos quanto externos;'
+  title: Requisitos adicionais para gerenciamento do risco de mercado e IRRBB
+  controls:
+  - data.quality
+  - data.lineage
+  - development.documentation
+  rationale: 'data.quality: "sistemas que considerem todas as fontes significativas de risco e utilizem
+    dados confiáveis de mercado e de liquidez, tanto internos quanto externos"; data.lineage: "sistemas
+    que considerem todas as fontes significativas de risco e utilizem dados confiáveis de mercado e de
+    liquidez, tanto internos quanto externos"; development.documentation: "documentação adequada das reclassificações
+    de instrumentos entre a carteira de negociação e a carteira bancária e das transferências internas
+    de riscos"'
+- id: Art. 30
+  page: 21
+  quote: 'O gerenciamento do IRRBB deve prever: I - avaliação e controle de seus principais determinantes,
+    incluindo o descasamento entre ativos e passivos, em relação a prazos, taxas, indexadores e moedas;
+    e II - identificação, mensuração e controle desse risco com base em metodologias que sejam consistentes
+    com as características da carteira bancária'
+  title: Gerenciamento do IRRBB
+  controls:
+  - development.methodology
+  - testing.monitoring
+  rationale: 'development.methodology: "identificação, mensuração e controle desse risco com base em metodologias
+    que sejam consistentes com as características da carteira bancária"; testing.monitoring: "avaliação
+    e controle de seus principais determinantes, incluindo o descasamento entre ativos e passivos, em
+    relação a prazos, taxas, indexadores e moedas"'
+- id: § 4º
+  page: 22
+  quote: Os níveis de apetite por IRRBB devem ser documentados na RAS para cada abordagem de que trata
+    o § 3º.
+  title: Documentação dos níveis de apetite por IRRBB na RAS
+  controls:
+  - governance.framework
+  - development.documentation
+  rationale: 'governance.framework: "Os níveis de apetite por IRRBB devem ser documentados na RAS para
+    cada abordagem"; development.documentation: "Os níveis de apetite por IRRBB devem ser documentados
+    na RAS para cada abordagem de que trata o § 3º."'
+- id: Art. 31
+  page: 22
+  quote: 'Os relatórios gerenciais de que trata o art. 7º, inciso X, devem abordar os seguintes aspectos
+    adicionais relativamente ao IRRBB: I - resultados da mensuração do IRRBB com base em abordagens de
+    valor econômico e de resultado de intermediação financeira;'
+  title: Relatórios gerenciais sobre IRRBB
+  controls:
+  - testing.monitoring
+  - development.methodology
+  rationale: 'testing.monitoring: "resultados da mensuração do IRRBB com base em abordagens de valor econômico
+    e de resultado de intermediação financeira"; development.methodology: "premissas utilizadas na modelagem
+    de: a) opcionalidades embutidas; b) mudanças na estrutura temporal dos fluxos de caixa de depósitos
+    sem vencimento contratual"'
+- id: Art. 33
+  page: 23
+  quote: A estrutura de gerenciamento de que trata o art. 7º deve prever, adicionalmente, para o risco
+    operacional
+  title: Requisitos adicionais para gerenciamento do risco operacional
+  controls:
+  - governance.third_party
+  - governance.framework
+  - data.quality
+  - testing.monitoring
+  - validation.change_control
+  - development.dependencies
+  rationale: 'governance.third_party: "políticas que estabeleçam critérios de decisão quanto à terceirização
+    de serviços e de seleção de seus prestadores, incluindo as condições contratuais mínimas"; governance.framework:
+    "implementação de estrutura de governança de TI consistente com os níveis de apetite por riscos estabelecidos
+    na RAS"; data.quality: "sistemas, processos e infraestrutura de TI que"; testing.monitoring: "monitorem
+    as falhas na segurança dos dados e as reclamações dos usuários finais a esse respeito"; validation.change_control:
+    "segregação de funções nos ambientes de tecnologia da informação destinados ao desenvolvimento, teste
+    e produção"; development.dependencies: "alocação de recursos adequados para avaliar, gerenciar e monitorar
+    o risco operacional decorrente de serviços terceirizados relevantes para o funcionamento"'
+- id: § 1º
+  page: 25
+  quote: No caso de terceirização de serviços de TI, incluindo os relacionados com a segurança dos serviços
+    de pagamento oferecidos, o respectivo contrato de prestação de serviços deve estipular que
+  title: Requisitos contratuais para terceirização de TI
+  controls:
+  - governance.third_party
+  rationale: 'governance.third_party: "o respectivo contrato de prestação de serviços deve estipular que"'
+- id: Art. 34
+  page: 27
+  quote: A instituição deve constituir base de dados de risco operacional que contenha valores associados
+    a perdas operacionais, incluindo provisões e despesas relacionadas a cada evento de perda, e outros
+    dados de risco operacional.
+  title: Base de dados de risco operacional
+  controls:
+  - data.quality
+  - data.lineage
+  rationale: 'data.quality: "base de dados de risco operacional que contenha valores associados a perdas
+    operacionais, incluindo provisões e despesas relacionadas a cada evento de perda"; data.lineage: "base
+    de dados de risco operacional que contenha valores associados a perdas operacionais, incluindo provisões
+    e despesas relacionadas a cada evento de perda, e"'
+- id: Art. 35
+  page: 27
+  quote: Os relatórios gerenciais de que trata o art. 7º, inciso X, devem incluir informações referentes
+    às perdas operacionais relevantes.
+  title: Relatórios gerenciais sobre perdas operacionais
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "Os relatórios gerenciais de que trata o art. 7º, inciso X, devem incluir
+    informações referentes às perdas operacionais relevantes."'
+- id: Art. 36
+  page: 27
+  quote: A instituição deve se assegurar da adequada capacitação sobre risco operacional de todos os empregados
+    e dos prestadores de serviços terceirizados relevantes.
+  title: Capacitação sobre risco operacional
+  controls:
+  - governance.roles
+  - governance.third_party
+  rationale: 'governance.roles: "adequada capacitação sobre risco operacional de todos os empregados e
+    dos prestadores de serviços terceirizados relevantes"; governance.third_party: "adequada capacitação
+    sobre risco operacional de todos os empregados e dos prestadores de serviços terceirizados relevantes"'
+- id: Art. 38
+  page: 27
+  quote: 'A estrutura de gerenciamento de que trata o art. 7º deve prever, adicionalmente, para o risco
+    de liquidez: I - políticas, estratégias e processos que assegurem'
+  title: Requisitos adicionais para gerenciamento do risco de liquidez
+  controls:
+  - governance.framework
+  - testing.monitoring
+  - development.documentation
+  rationale: 'governance.framework: "políticas, estratégias e processos que assegurem"; testing.monitoring:
+    "identificação, mensuração, avaliação, monitoramento, reporte, controle e mitigação do risco de liquidez
+    em diferentes horizontes de tempo, inclusive intradia,"; development.documentation: "O plano de contingência
+    de liquidez de que trata o caput, inciso II, deve ser regularmente atualizado e estabelecer responsabilidades,
+    estratégias e"'
+- id: Art. 38-D
+  page: 31
+  quote: 'A estrutura de gerenciamento de que trata o art. 7º deve prever, adicionalmente, para o risco
+    social, o risco ambiental e o risco climático: I - mecanismos para a identificação e o monitoramento
+    do risco social, do risco ambiental e do risco climático incorridos pela instituição'
+  title: Requisitos adicionais para gerenciamento do risco social, ambiental e climático
+  controls:
+  - testing.monitoring
+  - governance.third_party
+  - data.quality
+  - data.lineage
+  - development.methodology
+  rationale: 'testing.monitoring: "mecanismos para a identificação e o monitoramento do risco social,
+    do risco ambiental e do risco climático incorridos pela instituição em decorrência dos seus"; governance.third_party:
+    "fornecedores e prestadores de serviços terceirizados da instituição, quando relevantes, com base
+    em critérios por ela estabelecidos"; data.quality: "identificação, avaliação, classificação e mensuração
+    do risco social, do risco ambiental e do risco climático com base em critérios e informações consistentes
+    e"; data.lineage: "registro de dados relevantes para o gerenciamento, incluindo, quando disponíveis,
+    dados referentes às perdas incorridas pela instituição"; development.methodology: "realização de análise
+    de cenários, no âmbito do programa de testes de estresse de que trata o art. 7º, inciso VII, que considerem
+    hipóteses de mudanças em"'
+- id: Art. 38-E
+  page: 32
+  quote: 'O tratamento das interações entre o risco social, o risco ambiental e o risco climático, no
+    âmbito do gerenciamento integrado de que trata esta Resolução, e entre esses e os demais riscos incorridos
+    pela instituição deve incluir: I - critérios, claramente documentados e passíveis de verificação,
+    para a identificação do risco social'
+  title: Tratamento das interações entre riscos sociais, ambientais e climáticos
+  controls:
+  - development.documentation
+  - development.limitations
+  rationale: 'development.documentation: "critérios, claramente documentados e passíveis de verificação,
+    para a identificação do risco social, do risco ambiental e do risco climático como fonte"; development.limitations:
+    "critérios, claramente documentados e passíveis de verificação, para a identificação do risco social,
+    do risco ambiental e do risco climático como fonte"'
+- id: Art. 38-F
+  page: 34
+  quote: 'Os relatórios gerenciais de que trata o art. 7º, inciso X, devem abordar os seguintes aspectos
+    adicionais relativamente ao risco social, o risco ambiental e o risco climático: I - dados sobre as
+    perdas relevantes incorridas, nos termos do art. 38-D, inciso III; e II - informações sobre concentrações
+    de risco social, de risco ambiental e de risco climático'
+  title: Relatórios gerenciais sobre risco social, ambiental e climático
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "dados sobre as perdas relevantes incorridas"'
+- id: Art. 38-H
+  page: 35
+  quote: 'A estrutura de gerenciamento de que trata o art. 7º deve prever, adicionalmente, para o risco
+    país e para o risco de transferência: I - mecanismos para o gerenciamento do risco país e do risco
+    de transferência por contraparte, por jurisdição e, na existência de fatores relevantes de risco em
+    comum, por conjunto de jurisdições'
+  title: Estrutura de gerenciamento do risco país e do risco de transferência
+  controls:
+  - testing.monitoring
+  - governance.framework
+  rationale: 'testing.monitoring: "monitoramento de concentrações significativas de exposição ao risco
+    país e ao risco de transferência"; governance.framework: "mecanismos para o gerenciamento do risco
+    país e do risco de transferência por contraparte, por jurisdição"'
+- id: Art. 39
+  page: 35
+  quote: 'Para fins desta Resolução, define-se o gerenciamento de capital como o processo contínuo de:
+    I - monitoramento e controle do capital mantido pela instituição'
+  title: Definição de gerenciamento de capital
+  controls: []
+- id: Art. 40
+  page: 36
+  quote: 'A estrutura de gerenciamento de capital deve prever: I - políticas e estratégias para o gerenciamento
+    de capital, claramente documentadas, que estabeleçam procedimentos destinados a manter o PR, o Nível
+    I e o Capital Principal, de que trata a Resolução nº 4.192, de 1º de março de 2013, em níveis compatíveis
+    com os riscos incorridos'
+  title: Estrutura de gerenciamento de capital
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "políticas e estratégias para o gerenciamento de capital, claramente
+    documentadas"; governance.roles: "relatórios gerenciais tempestivos para a diretoria da instituição,
+    o comitê de riscos e o conselho de administração"'
+- id: Art. 41
+  page: 37
+  quote: 'O plano de capital, mencionado no art. 40, inciso IV, deve ser consistente com o planejamento
+    estratégico da instituição, abranger o horizonte mínimo de três anos e prever: I - metas e projeções
+    de capital; II - principais fontes de capital da instituição.'
+  title: Plano de capital
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "plano de capital, mencionado no art. 40, inciso IV, deve ser consistente
+    com o planejamento estratégico da instituição"'
+- id: Art. 42
+  page: 37
+  quote: Caso a avaliação da necessidade de capital pela instituição financeira aponte para um valor acima
+    dos requerimentos mínimos de PR, de Nível I e de Capital Principal, de que trata a Resolução nº 4.193,
+    de 2013, a instituição deve manter capital compatível com os resultados das suas avaliações internas.
+  title: Manutenção de capital compatível com avaliações internas
+  controls: []
+- id: Art. 43
+  page: 38
+  quote: A atividade de gerenciamento de riscos deve ser executada por unidade específica nas instituições
+    de que trata o art. 2º. § 1º A unidade a que se refere o caput deve ser segregada das unidades de
+    negócios e da unidade executora da atividade de auditoria interna
+  title: Unidade específica de gerenciamento de riscos
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "A atividade de gerenciamento de riscos deve ser executada por unidade
+    específica nas instituições"'
+- id: Art. 44
+  page: 38
+  quote: A instituição deve indicar diretor para gerenciamento de riscos (CRO) responsável pela unidade
+    específica de que trata o art. 43.
+  title: Diretor de gerenciamento de riscos (CRO)
+  controls:
+  - governance.roles
+  - governance.ownership
+  - validation.independent_review
+  - validation.approval
+  rationale: 'governance.roles: "A instituição deve indicar diretor para gerenciamento de riscos (CRO)
+    responsável pela unidade específica"; governance.ownership: "A instituição deve indicar diretor para
+    gerenciamento de riscos (CRO) responsável pela unidade específica de que trata o art. 43."; validation.independent_review:
+    "A instituição deve estabelecer condições adequadas para que o CRO exerça suas atribuições de maneira
+    independente"; validation.approval: "participação no processo de aprovação de que trata o inciso II
+    do art. 50"'
+- id: Art. 45
+  page: 39
+  quote: 'A instituição deve constituir comitê de riscos. § 1º As atribuições do comitê de riscos abrangem:
+    I - propor, com periodicidade mínima anual, recomendações ao conselho de administração sobre os assuntos
+    de que trata o art. 48, inciso II;'
+  title: Comitê de riscos
+  controls:
+  - governance.roles
+  - validation.periodic_review
+  - validation.issue_management
+  rationale: 'governance.roles: "A instituição deve constituir comitê de riscos"; validation.periodic_review:
+    "avaliar os níveis de apetite por riscos fixados na RAS e as estratégias para o seu gerenciamento";
+    validation.issue_management: "manter registros de suas deliberações e decisões"'
+- id: Art. 46
+  page: 41
+  quote: A atividade de gerenciamento de capital deve ser executada por unidade específica nas instituições
+    de que trata o art. 2º. § 1º A unidade a que se refere o caput deve ser segregada da unidade executora
+    da atividade de auditoria interna
+  title: Unidade específica de gerenciamento de capital
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "A atividade de gerenciamento de capital deve ser executada por unidade
+    específica nas instituições"'
+- id: Art. 47
+  page: 41
+  quote: A instituição deve indicar diretor responsável pela estrutura de gerenciamento de capital.
+  title: Diretor responsável pela estrutura de gerenciamento de capital
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "A instituição deve indicar diretor responsável pela estrutura de gerenciamento
+    de capital."; governance.ownership: "A instituição deve indicar diretor responsável pela estrutura
+    de gerenciamento de capital."'
+- id: Art. 48
+  page: 41
+  quote: 'Compete ao conselho de administração, para fins do gerenciamento de riscos e do gerenciamento
+    de capital: I - fixar os níveis de apetite por riscos da instituição na RAS e revisá-los, com o auxílio
+    do comitê de riscos, da diretoria e do CRO;'
+  title: Competências do conselho de administração
+  controls:
+  - governance.roles
+  - governance.framework
+  - validation.approval
+  - validation.issue_management
+  rationale: 'governance.roles: "Compete ao conselho de administração, para fins do gerenciamento de riscos
+    e do gerenciamento de capital"; governance.framework: "aprovar e revisar, com periodicidade mínima
+    anual: a) as políticas, as estratégias e os limites de gerenciamento de riscos"; validation.approval:
+    "aprovar e revisar, com periodicidade mínima anual"; validation.issue_management: "assegurar a correção
+    tempestiva das deficiências da estrutura de gerenciamento de riscos e da estrutura de gerenciamento
+    de capital"'
+- id: Art. 50
+  page: 43
+  quote: Compete à diretoria da instituição
+  title: Competências da diretoria
+  controls:
+  - governance.roles
+  - validation.approval
+  - validation.change_control
+  rationale: 'governance.roles: "Compete à diretoria da instituição"; validation.approval: "aprovar as
+    propostas de reclassificação de instrumentos entre as carteiras de negociação e bancária"; validation.change_control:
+    "aprovar as propostas de reclassificação de instrumentos entre as carteiras de negociação e bancária"'
+- id: Art. 51
+  page: 43
+  quote: 'O conselho de administração, o comitê de riscos, o CRO e a diretoria da instituição devem: I
+    - compreender, de forma abrangente e integrada, os riscos que podem impactar o capital e a liquidez
+    da instituição;'
+  title: Atribuições conjuntas do conselho de administração, comitê de riscos, CRO e diretoria
+  controls:
+  - governance.roles
+  - development.limitations
+  - governance.third_party
+  - testing.monitoring
+  rationale: 'governance.roles: "O conselho de administração, o comitê de riscos, o CRO e a diretoria
+    da instituição devem"; development.limitations: "entender as limitações e as incertezas relacionadas
+    à avaliação dos riscos, aos modelos, mesmo quando desenvolvidos por terceiros, e às metodologias utilizadas";
+    governance.third_party: "entender as limitações e as incertezas relacionadas à avaliação dos riscos,
+    aos modelos, mesmo quando desenvolvidos por terceiros"; testing.monitoring: "assegurar o entendimento
+    e o contínuo monitoramento dos riscos pelos diversos níveis da instituição"'
+- id: Art. 52
+  page: 43
+  quote: Os processos relativos ao gerenciamento de riscos e ao gerenciamento de capital devem ser avaliados
+    periodicamente pela auditoria interna da instituição.
+  title: Avaliação periódica pela auditoria interna
+  controls:
+  - validation.independent_review
+  - validation.periodic_review
+  rationale: 'validation.independent_review: "devem ser avaliados periodicamente pela auditoria interna
+    da instituição"; validation.periodic_review: "devem ser avaliados periodicamente pela auditoria interna
+    da instituição"'
+- id: Art. 53
+  page: 44
+  quote: A estrutura unificada para gerenciamento de riscos do conglomerado prudencial, de que trata o
+    art. 2º, § 2º, deve considerar os riscos associados ao conglomerado e a cada instituição individualmente,
+    bem como identificar e acompanhar os riscos associados às demais entidades controladas por seus integrantes
+    ou das quais estes participem.
+  title: Estrutura unificada de gerenciamento de riscos do conglomerado prudencial
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "A estrutura unificada para gerenciamento de riscos do conglomerado
+    prudencial"'
+- id: Art. 54
+  page: 44
+  quote: A estrutura unificada para gerenciamento de capital do conglomerado prudencial, de que trata
+    o art. 2º, § 2º, deve avaliar os possíveis impactos no capital e na liquidez do conglomerado prudencial
+    oriundos dos riscos de que trata o art. 6º.
+  title: Estrutura unificada de gerenciamento de capital do conglomerado prudencial
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "A estrutura unificada para gerenciamento de capital do conglomerado
+    prudencial"'
+- id: Art. 55
+  page: 44
+  quote: 'O Banco Central do Brasil deve ser informado sobre a indicação da instituição integrante do
+    conglomerado prudencial responsável pelo disposto nesta Resolução, à qual compete: I - designar o
+    CRO responsável pelo gerenciamento de riscos do conglomerado, nos termos do art. 44;'
+  title: Responsabilidades no conglomerado prudencial
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "designar o CRO responsável pelo gerenciamento de riscos do conglomerado";
+    governance.ownership: "designar o CRO responsável pelo gerenciamento de riscos do conglomerado, nos
+    termos do art. 44"'
+- id: Art. 56
+  page: 44
+  quote: Deve ser estabelecida política de divulgação de informações que evidenciem o atendimento de requerimentos
+    prudenciais pela instituição, conforme detalhamento a ser estabelecido pelo Banco Central do Brasil.
+  title: Política de divulgação de informações e relatório público
+  controls:
+  - governance.framework
+  - governance.roles
+  - fairness.explainability
+  rationale: 'governance.framework: "política de divulgação de informações que evidenciem o atendimento
+    de requerimentos prudenciais pela instituição"; governance.roles: "a governança do processo de divulgação
+    de informações, incluindo as respectivas atribuições e cadeia de comando"; fairness.explainability:
+    "os critérios de relevância utilizados para divulgação de informações, com base nas necessidades de
+    usuários externos para fins de decisões de natureza econômica"'
+- id: Art. 56-A
+  page: 45
+  quote: A instituição deve indicar diretor responsável pela divulgação de informações nos termos do art.
+    56.
+  title: Diretor responsável pela divulgação de informações
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "A instituição deve indicar diretor responsável pela divulgação de informações";
+    governance.ownership: "A instituição deve indicar diretor responsável pela divulgação de informações
+    nos termos do art. 56."'
+- id: Art. 57
+  page: 45
+  quote: A composição e as atribuições do comitê de riscos devem ser evidenciadas no sítio da instituição
+    na internet.
+  title: Divulgação da composição e atribuições do comitê de riscos
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "A composição e as atribuições do comitê de riscos devem ser evidenciadas
+    no sítio da instituição na internet."'
+- id: Art. 58
+  page: 46
+  quote: As intuições enquadradas no S2 ficam dispensadas de utilizar, no programa de testes de estresse,
+    a metodologia teste de estresse reverso mencionada no art. 12, inciso III, alínea "c".
+  title: Dispensas para instituições S2
+  controls:
+  - governance.risk_rating
+  rationale: 'governance.risk_rating: "As intuições enquadradas no S2 ficam dispensadas de utilizar, no
+    programa de testes de estresse, a metodologia teste de estresse reverso"'
+- id: Art. 59
+  page: 46
+  quote: 'As instituições enquadradas no S3 ficam dispensadas de: I - informar, no relatório gerencial,
+    o grau de disseminação da cultura de gerenciamento de riscos conforme o disposto no art. 7º, inciso
+    X, alínea "e";'
+  title: Dispensas para instituições S3
+  controls:
+  - governance.risk_rating
+  - validation.periodic_review
+  rationale: 'governance.risk_rating: "As instituições enquadradas no S3 ficam dispensadas de"; validation.periodic_review:
+    "observar a restrição de que trata o art. 9º, parágrafo único, na avaliação periódica dos modelos
+    de gerenciamento de riscos"'
+- id: Art. 60
+  page: 47
+  quote: 'As instituições enquadradas no S4 ficam dispensadas de: I - informar, no relatório gerencial,
+    o grau de disseminação da cultura de gerenciamento de riscos conforme disposto no art. 7º, inciso
+    X, alínea "e";'
+  title: Dispensas para instituições S4
+  controls:
+  - governance.risk_rating
+  - validation.periodic_review
+  rationale: 'governance.risk_rating: "As instituições enquadradas no S4 ficam dispensadas de"; validation.periodic_review:
+    "observar a restrição de que trata o art. 9º, parágrafo único, na avaliação periódica dos modelos
+    de gerenciamento de riscos"'
+- id: Art. 61
+  page: 48
+  quote: 'A estrutura simplificada de gerenciamento contínuo de riscos de que trata o art. 3º deve: I
+    - identificar, mensurar, avaliar, monitorar, reportar, controlar e mitigar os riscos a que a instituição
+    está exposta de maneira relevante;'
+  title: Estrutura simplificada de gerenciamento de riscos para S5
+  controls:
+  - governance.framework
+  - testing.monitoring
+  rationale: 'governance.framework: "A estrutura simplificada de gerenciamento contínuo de riscos de que
+    trata o art. 3º deve"; testing.monitoring: "identificar, mensurar, avaliar, monitorar, reportar, controlar
+    e mitigar os riscos a que a instituição está exposta de maneira relevante"'
+- id: II
+  page: 49
+  quote: prever políticas, estratégias, rotinas e procedimentos para o gerenciamento de riscos, periodicamente
+    avaliados pela administração da instituição.
+  title: Políticas e procedimentos de gerenciamento de riscos periodicamente avaliados
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "políticas, estratégias, rotinas e procedimentos para o gerenciamento
+    de riscos, periodicamente avaliados pela administração da instituição"'
+- id: Art. 62
+  page: 49
+  quote: As instituições mencionadas no art. 3º devem designar perante o Banco Central do Brasil diretor
+    responsável pela estrutura simplificada de gerenciamento contínuo de riscos.
+  title: Designação de diretor responsável pela estrutura simplificada de gerenciamento de riscos
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "designar perante o Banco Central do Brasil diretor responsável pela estrutura
+    simplificada de gerenciamento contínuo de riscos"'
+- id: Art. 63
+  page: 49
+  quote: A estrutura unificada para gerenciamento de riscos do conglomerado prudencial, de que trata o
+    art. 3º, § 2º, deve considerar os riscos associados ao conglomerado e a cada instituição individualmente,
+    bem como identificar e acompanhar os riscos associados às demais entidades controladas por seus integrantes
+    ou das quais estes participem.
+  title: Estrutura unificada de gerenciamento de riscos do conglomerado prudencial
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "estrutura unificada para gerenciamento de riscos do conglomerado
+    prudencial"; governance.roles: "identificar e acompanhar os riscos associados às demais entidades
+    controladas por seus integrantes ou das quais estes participem"'
+- id: Art. 65
+  page: 49
+  quote: 'Devem ser mantidos à disposição do Banco Central do Brasil por cinco anos: I - a RAS; II - a
+    documentação relativa à estrutura de gerenciamento de riscos; III - a documentação relativa à estrutura
+    de gerenciamento de capital; IV - os relatórios de que trata esta Resolução.'
+  title: Manutenção de documentação à disposição do Banco Central do Brasil
+  controls:
+  - development.documentation
+  - governance.framework
+  rationale: 'development.documentation: "a documentação relativa à estrutura de gerenciamento de riscos";
+    governance.framework: "documentação relativa à estrutura de gerenciamento de riscos"'
+- id: Art. 67
+  page: 50
+  quote: 'As estruturas de gerenciamento de riscos e de gerenciamento de capital deverão ser implementadas,
+    a partir da data de publicação desta Resolução: I - em até 180 dias, para as instituições enquadradas
+    no S1; II - em até 360 dias, para as instituições enquadradas no S2, S3, S4 ou S5.'
+  title: Implementação das estruturas de gerenciamento de riscos e de capital
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "estruturas de gerenciamento de riscos e de gerenciamento de capital
+    deverão ser implementadas"'

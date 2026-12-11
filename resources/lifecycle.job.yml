@@ -2,7 +2,7 @@ resources:
   jobs:
     mrm_model_lifecycle:
       name: "MRM - single model lifecycle"
-      parameters: ${var.job_parameters}
+      parameters: ${var.lifecycle_job_parameters}
       tasks:
         - task_key: model_lifecycle
           environment_key: core

@@ -13,17 +13,22 @@ from mrm_app.sql import StatementError
 logger = logging.getLogger("mrm_app")
 
 SEVERITY_BY_RANK = {3: "high", 2: "warn", 1: "info"}
-SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "review_due",
+SIGNOFF_STATES = ("pending", "approved", "conditional", "rejected", "stale", "review_due",
                   "decommissioned")
 
 
 class RegistryReader:
-    def __init__(self, executor, catalog: str, schema: str):
+    def __init__(self, executor, catalog: str, schema: str, evidence_packs: str | None = None):
         self._x = executor
-        self._base = {"catalog": catalog, "schema": schema}
+        # evidence_packs is the configured source (contract 0.3, 3.3), possibly outside the
+        # registry schema.
+        self._base = {"catalog": catalog, "schema": schema,
+                      "evidence_packs": evidence_packs or f"{catalog}.{schema}.evidence_packs"}
 
     def _run(self, statement: str, **params) -> list[dict]:
-        return self._x.run(statement, {**self._base, **params})
+        # Bind each base parameter only where the statement names it.
+        base = {k: v for k, v in self._base.items() if f":{k}" in statement}
+        return self._x.run(statement, {**base, **params})
 
     def _optional(self, statement: str, **params) -> tuple[list[dict], bool]:
         """Rows from a table that older installs may not have yet; (rows, available)."""
@@ -58,7 +63,7 @@ class RegistryReader:
             "served": sum(1 for m in models if m.get("endpoint_name")),
             "high_gaps": sum(1 for m in models if m.get("max_severity") == "high"),
             "pending_signoff": sum(
-                1 for m in models if m.get("signoff_state") in ("pending", "review_due")
+                1 for m in models if m.get("signoff_state") in ("pending", "stale", "review_due")
             ) if signoff_available else None,
         }
         coverage, coverage_available = self._optional(queries.COVERAGE_GAPS)
@@ -87,6 +92,11 @@ class RegistryReader:
                                                            model_key=model_key)
         policies, _ = self._optional(queries.TIER_POLICY)
         consumers, _ = self._optional(queries.MODEL_CONSUMERS, model_key=model_key)
+        conditions, _ = self._optional(queries.MODEL_CONDITIONS, model_key=model_key)
+        packs, _ = self._optional(queries.EVIDENCE_PACK, model_key=model_key,
+                                  model_version=inv[0].get("model_version"))
+        submission, _ = self._optional(queries.LATEST_SUBMISSION, model_key=model_key,
+                                       model_version=inv[0].get("model_version"))
         return {
             "inventory": inv[0],
             "evaluations": {"available": evaluations_available, "runs": evaluations},
@@ -102,6 +112,9 @@ class RegistryReader:
             "prevalidation": {"available": pv_available, "runs": runs, "findings": pv_findings},
             "tier_policy": tier_policy_for(policies, details_of(inv[0]).get("risk_tier")),
             "consumers": consumers,
+            "conditions": conditions,
+            "evidence_pack": packs[0] if packs else None,
+            "submission": submission[0] if submission else None,
         }
 
     # --- rules -----------------------------------------------------------------------------

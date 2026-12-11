@@ -1,8 +1,14 @@
 """Every SQL statement the app runs, as constants.
 
 Table references are always ``IDENTIFIER(:catalog || '.' || :schema || '.<table>')`` with named
-parameters; nothing user-supplied is interpolated into SQL text. tests/test_bundle_contract.py
-enforces this.
+parameters, or ``IDENTIFIER(:evidence_packs)`` for the configured evidence_packs source (a
+validated three-part name from the app settings); nothing user-supplied is interpolated into SQL
+text. tests/test_bundle_contract.py enforces this.
+
+Writes (``INSERT_*`` and ``MARK_CONDITION_MET``) run with the app's service principal, so who
+decided is a bound parameter (``:decided_by`` / ``:met_by`` / ``:attested_by``): the caller's proxy identity, checked
+against ``current_user()`` on the caller's own token first (``signoff.verify_caller``). The
+request body never supplies it.
 """
 
 from __future__ import annotations
@@ -36,7 +42,8 @@ LIMIT 500
 SIGNOFF_STATUS = f"""
 SELECT model_key, model_version, signoff_state, decision, decided_by, decided_at,
        next_review_date, conditions, reviewer_decision, reviewer_decided_at, review_trigger,
-       rating_status, confirmed_rating
+       rating_status, confirmed_rating, evidence_hash, current_evidence_hash,
+       open_conditions_overdue
 FROM {_t('signoff_status')}
 LIMIT 5000
 """
@@ -92,16 +99,17 @@ ORDER BY CASE severity WHEN 'high' THEN 0 WHEN 'warn' THEN 1 ELSE 2 END, dimensi
 MODEL_SIGNOFFS = f"""
 SELECT decision_id, model_version, role, decision, decided_by, decided_at, rationale,
        conditions, approved_uses, limitations, risk_rating, residual_risk, justification,
-       evidence_pack_uri, rule_pack_version, next_review_date
+       evidence_pack_uri, rule_pack_version, next_review_date, evidence_hash, evidence_format,
+       submitted_by, identity_source, source_system
 FROM {_t('signoff_decisions')}
 WHERE model_key = :model_key
-ORDER BY decided_at DESC
+ORDER BY decided_at DESC, decision_id DESC
 """
 
 MODEL_SIGNOFF_STATUS = f"""
 SELECT model_version, signoff_state, decision, decided_by, decided_at, next_review_date,
        conditions, reviewer_decision, reviewer_decided_at, review_trigger, rating_status,
-       confirmed_rating
+       confirmed_rating, evidence_hash, current_evidence_hash, open_conditions_overdue
 FROM {_t('signoff_status')}
 WHERE model_key = :model_key
 """
@@ -133,12 +141,12 @@ LIMIT 500
 SIGNOFF_QUEUE = f"""
 SELECT st.model_key, st.model_version, st.signoff_state, st.decision, st.decided_by,
        st.decided_at, st.next_review_date, st.conditions, st.reviewer_decision,
-       st.reviewer_decided_at, st.review_trigger, st.rating_status,
+       st.reviewer_decided_at, st.review_trigger, st.rating_status, st.open_conditions_overdue,
        i.use_case, i.owner, i.model_type, i.endpoint_name,
        i.details:risk_tier::string AS risk_tier
 FROM {_t('signoff_status')} st
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = st.model_key
-ORDER BY CASE st.signoff_state WHEN 'review_due' THEN 0 WHEN 'pending' THEN 1
+ORDER BY CASE st.signoff_state WHEN 'review_due' THEN 0 WHEN 'stale' THEN 0 WHEN 'pending' THEN 1
               WHEN 'rejected' THEN 2 WHEN 'conditional' THEN 3 ELSE 4 END,
          st.model_key
 LIMIT 5000
@@ -238,7 +246,9 @@ WHERE guideline = :guideline AND element_id = CAST(:element_id AS INT)
 LIMIT 1
 """
 
-# --- the one write: append a sign-off decision (see mrm_app.signoff) -----------------------
+# --- sign-off writes (see mrm_app.signoff) --------------------------------------------------
+# current_user() on the caller's own token: the identity every check uses, and what the proxy
+# header must match before the app's service principal writes.
 WHOAMI = "SELECT current_user() AS user"
 
 # Approval authority by risk tier (E-23 2.3), checked natively as the signed-in user.
@@ -315,9 +325,10 @@ WHERE limit_id = :limit_id
 INSERT_REMEDIATION = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
-   next_review_date)
+   next_review_date, identity_source, source_system)
 SELECT :decision_id, concat('appetite:', :limit_id), NULL, 'committee', 'remediate',
-       current_user(), current_timestamp(), :plan, CAST(:due_date AS DATE)
+       :decided_by, current_timestamp(), :plan, CAST(:due_date AS DATE),
+       :identity_source, 'mrm_app'
 """
 
 # --- board reporting (E-23 1.1, 1.2): the approved board pack is a committee decision -------
@@ -337,9 +348,9 @@ LIMIT 40
 INSERT_BOARD_REPORT = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
-   evidence_pack_uri)
+   evidence_pack_uri, identity_source, source_system)
 SELECT :decision_id, concat('board_report:', :period), NULL, 'committee', 'approve',
-       current_user(), current_timestamp(), :summary, :uri
+       :decided_by, current_timestamp(), :summary, :uri, :identity_source, 'mrm_app'
 """
 
 COVERAGE_ITEM = f"""
@@ -352,9 +363,9 @@ WHERE model_name = :model_name
 INSERT_EXEMPTION = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
-   risk_rating, findings_snapshot)
-SELECT :decision_id, :model_name, NULL, 'approver', 'exempt', current_user(),
-       current_timestamp(), :rationale, 'negligible', :reason
+   risk_rating, findings_snapshot, identity_source, source_system)
+SELECT :decision_id, :model_name, NULL, 'approver', 'exempt', :decided_by,
+       current_timestamp(), :rationale, 'negligible', :reason, :identity_source, 'mrm_app'
 """
 
 RULE_PACK_VERSIONS = f"""
@@ -363,18 +374,163 @@ FROM {_t('rule_catalog')}
 ORDER BY pack
 """
 
-# decided_by and decided_at come from the warehouse (the statement runs as the signed-in user).
+# decided_at comes from the warehouse; decided_by is the verified caller (see the module docstring).
 INSERT_SIGNOFF = f"""
 INSERT INTO {_t('signoff_decisions')}
   (decision_id, model_key, model_version, role, decision, decided_by, decided_at, rationale,
    conditions, approved_uses, limitations, risk_rating, evidence_pack_uri, findings_snapshot,
-   rule_pack_version, next_review_date, residual_risk, justification, data_fingerprint)
-SELECT :decision_id, :model_key, :model_version, :role, :decision, current_user(),
+   rule_pack_version, next_review_date, residual_risk, justification, data_fingerprint,
+   evidence_hash, evidence_format, submitted_by, identity_source, source_system)
+SELECT :decision_id, :model_key, :model_version, :role, :decision, :decided_by,
        current_timestamp(), :rationale,
        from_json(:conditions, 'ARRAY<STRING>'), from_json(:approved_uses, 'ARRAY<STRING>'),
        from_json(:limitations, 'ARRAY<STRING>'), :risk_rating, :evidence_pack_uri,
        :findings_snapshot, :rule_pack_version, CAST(:next_review_date AS DATE),
-       :residual_risk, :justification, :data_fingerprint
+       :residual_risk, :justification, :data_fingerprint,
+       :evidence_hash, :evidence_format, :submitted_by, :identity_source, 'mrm_app'
+"""
+
+# --- sign-off data contract 0.3 (docs/signoff.md) ----------------------------------------------
+# Process step 1 (Submit): the latest review request for one exact version. A decision takes its
+# submitted_by from here, never from the request body.
+LATEST_SUBMISSION = f"""
+SELECT submission_id, submitted_by, submitted_at, note
+FROM {_t('signoff_submissions')}
+WHERE model_key = :model_key AND model_version <=> :model_version
+ORDER BY submitted_at DESC, submission_id DESC
+LIMIT 1
+"""
+
+# A review request, written by the app's service principal; submitted_by is the verified caller.
+INSERT_SUBMISSION = f"""
+INSERT INTO {_t('signoff_submissions')}
+  (submission_id, model_key, model_version, submitted_by, submitted_at, note, identity_source,
+   source_system)
+SELECT :submission_id, :model_key, :model_version, :submitted_by, current_timestamp(), :note,
+       :identity_source, 'mrm_app'
+"""
+
+# The version's current evidence pack hash, read at decision time (never cached). One row even
+# when the publisher left duplicates: the latest built_at, then the same tie-break as the view.
+# The source is configurable and may live outside the registry schema (contract 0.3, 3.3), so it
+# is bound as one three-part name; the app only reads it.
+EVIDENCE_PACK = """
+SELECT evidence_hash, evidence_format, evidence_pack_uri, built_at
+FROM IDENTIFIER(:evidence_packs)
+WHERE model_key = :model_key AND model_version <=> :model_version
+ORDER BY built_at DESC NULLS LAST, evidence_hash DESC
+LIMIT 1
+"""
+
+# One row per condition of an approver's 'condition' decision; :rows is a JSON array.
+INSERT_CONDITIONS = f"""
+INSERT INTO {_t('signoff_conditions')}
+  (condition_id, decision_id, description, owner, due_date, met_at, met_by, met_note)
+SELECT inline(from_json(:rows, 'ARRAY<STRUCT<condition_id: STRING, decision_id: STRING,
+  description: STRING, owner: STRING, due_date: DATE, met_at: TIMESTAMP, met_by: STRING,
+  met_note: STRING>>'))
+"""
+
+MODEL_CONDITIONS = f"""
+SELECT c.condition_id, c.decision_id, c.description, c.owner, c.due_date, c.met_at, c.met_by,
+       c.met_note, d.model_version, d.decided_by,
+       c.met_at IS NULL AND c.due_date < current_date() AS overdue
+FROM {_t('signoff_conditions')} c
+JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
+WHERE d.model_key = :model_key
+ORDER BY c.met_at IS NULL DESC, c.due_date
+"""
+
+CONDITION_ITEM = f"""
+SELECT c.condition_id, c.owner, c.met_at, c.met_by, c.met_op_id, d.model_key, d.decided_by,
+       i.owner AS model_owner,
+       i.details:developer::string AS developer
+FROM {_t('signoff_conditions')} c
+JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
+LEFT JOIN {_t('model_inventory')} i ON i.model_key = d.model_key
+WHERE c.condition_id = :condition_id
+"""
+
+# The one change the contract allows on a condition row: marking it met, once. met_by is the
+# verified caller; the met_at IS NULL guard keeps it to a single change; met_op_id is unique per
+# request, so the app can tell whether its own UPDATE is the one that landed.
+MARK_CONDITION_MET = f"""
+UPDATE {_t('signoff_conditions')}
+SET met_at = current_timestamp(), met_by = :met_by, met_note = :met_note, met_op_id = :met_op_id
+WHERE condition_id = :condition_id AND met_at IS NULL
+"""
+
+# --- frameworks (docs/frameworks.md) -----------------------------------------------------------
+# :model_key = '' means every model in the inventory.
+FRAMEWORKS = f"""
+SELECT r.framework_id, any_value(r.framework_title) AS title, any_value(r.issuer) AS issuer,
+       any_value(r.jurisdiction) AS jurisdiction, any_value(r.review) AS review,
+       any_value(r.reviewed_by) AS reviewed_by, any_value(r.reviewed_at) AS reviewed_at,
+       count(*) AS requirements, max(r.loaded_at) AS loaded_at
+FROM {_t('framework_requirements')} r
+GROUP BY r.framework_id
+ORDER BY r.framework_id
+"""
+
+FRAMEWORK_STATUS_COUNTS = f"""
+SELECT framework_id, status, count(*) AS n
+FROM {_t('framework_status')}
+WHERE :model_key = '' OR model_key = :model_key
+GROUP BY framework_id, status
+"""
+
+FRAMEWORK_REQUIREMENTS = f"""
+SELECT r.ordinal, r.requirement_id, r.title, r.quote, r.page, r.controls, r.rationale,
+       r.source_document, f.status, f.max_severity, f.failing_controls, f.pending_controls,
+       f.failing_rules
+FROM {_t('framework_requirements')} r
+LEFT JOIN {_t('framework_status')} f
+  ON f.framework_id = r.framework_id AND f.requirement_id = r.requirement_id
+ AND f.model_key = :model_key
+WHERE r.framework_id = :framework_id
+ORDER BY r.ordinal
+"""
+
+CONTROLS = f"""
+SELECT control_id, domain, stage, title, description
+FROM {_t('controls')}
+WHERE NOT coalesce(deprecated, false)
+ORDER BY control_id
+"""
+
+MODEL_CONTROL_STATUS = f"""
+SELECT control_id, domain, stage, title, state, automated, rules, failing_rules, max_severity,
+       attestation_id, attestation, attested_for_all, evidence_uri, attestation_note,
+       attested_by, attested_at, valid_until
+FROM {_t('control_status')}
+WHERE model_key = :model_key
+ORDER BY CASE state WHEN 'gap' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, control_id
+"""
+
+ATTESTATION_TARGET = f"""
+SELECT i.model_key, i.model_version, i.owner AS model_owner,
+       i.details:developer::string AS developer,
+       (SELECT count(*) FROM {_t('controls')} c
+        WHERE c.control_id = :control_id AND NOT coalesce(c.deprecated, false)) AS control_known
+FROM {_t('model_inventory')} i
+WHERE i.model_key = :model_key
+"""
+
+# For an institution-wide attestation (model_key '*'): only the control must exist.
+CONTROL_KNOWN = f"""
+SELECT count(*) AS control_known FROM {_t('controls')}
+WHERE control_id = :control_id AND NOT coalesce(deprecated, false)
+"""
+
+# Written by the app's service principal, like the sign-off writes: attested_at comes from the
+# warehouse; attested_by is the verified caller (see the module docstring).
+INSERT_ATTESTATION = f"""
+INSERT INTO {_t('control_attestations')}
+  (attestation_id, model_key, model_version, control_id, status, evidence_uri, note,
+   attested_by, attested_at, valid_until, identity_source, source_system)
+SELECT :attestation_id, :model_key, nullif(:model_version, ''), :control_id, :status,
+       nullif(:evidence_uri, ''), :note, :attested_by, current_timestamp(),
+       CAST(nullif(:valid_until, '') AS DATE), :identity_source, 'mrm_app'
 """
 
 ALL = {

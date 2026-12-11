@@ -1,8 +1,20 @@
 # Three model classes, one governance lifecycle
 
-Every class follows **identify → evaluate → review → approve → serve/use → monitor**.
+Every class follows **identify → evaluate → publish evidence → request review → review → approve → serve/use → monitor**.
 The MRM registry links each evaluation and decision to a fixed model version or configuration
 revision. A passing evaluation supplies evidence; independent people still decide suitability.
+The owner or developer must first submit **Request review** for the exact harvested revision;
+the verified requester is stored in `signoff_submissions` and cannot review or approve it.
+Deployment/use also requires a canonical pack published to the configured `evidence_packs`
+source and a matching hash on the latest approver decision. Core refresh only reads packs.
+The explicit sample publisher builds synthetic evaluation-only canonical JSON artifacts in
+MLflow for allowlisted `pd_lifecycle`, `custom_llm` and `service_lifecycle` models in the managed
+samples schema. It requires the unchanged default managed `evidence_packs` placeholder's
+comment/type and normal write permission; it refuses external sources. Institutional models
+need a trusted external publisher and a configured `evidence_packs` source with appropriate
+validation evidence. Publication never grants approval. Passing evaluations, printable pages
+and approval rows without matching hashes leave `is_approved()` false. New pack content stales
+an existing approval and requires renewed review and approval.
 
 | Class | Governed identity | Serving target | Reproducibility record |
 |---|---|---|---|
@@ -51,7 +63,9 @@ databricks bundle run mrm_refresh --profile <profile> --var catalog=<catalog>
 
 Training records discrimination, calibration, stability and illustrative fairness evaluation
 evidence. Inspect the exact numbered candidate version and its evaluations in the app. Complete
-independent review and approval, export Lakebase decisions when enabled, then run the `serve`
+the walkthrough's explicit `lifecycle_step=publish-evidence,model_version=<version>` step,
+refresh/sync, request review and complete independent approval. Export Lakebase decisions when
+enabled, then run the `serve`
 and `monitor` steps with that version. Retraining produces a new candidate and new evidence.
 
 ## Custom LLM on custom Model Serving
@@ -82,7 +96,15 @@ credit-advice capability.
    Synchronize Lakebase when enabled. Inspect evaluation metrics, prediction artifacts,
    limitations and findings in the app. Failed keyword checks remain visible as `fail`.
 
-3. Complete independent review and approval for the candidate. In Lakebase mode, synchronize
+3. Publish the exact candidate's evaluation pack before **Request review**:
+
+   ```bash
+   databricks bundle run mrm_model_classes --params model_class=custom_llm,class_step=publish-evidence,model_owner=<principal>,model_version=<version> --profile <profile> --var catalog=<catalog>
+   databricks bundle run mrm_refresh --profile <profile> --var catalog=<catalog>
+   ```
+
+   Synchronize Lakebase when enabled, request review as the owner/developer, then complete
+   independent review and approval. In Lakebase mode, synchronize
    decisions back to UC so the deployment gate sees them. Serve and monitor:
 
    ```bash
@@ -141,8 +163,16 @@ restricted service access. Inference uses the OpenAI Responses client at
 `/ai-gateway/mlflow/v1/responses`, with the three-part service name in `model`. Databricks handles
 provider credentials. No custom endpoint or local weight artifact participates.
 
-Inspect the service snapshot, benchmark and limitations. Complete review and approval in the
-app for that revision and synchronize Lakebase decisions. Run the same command with
+Inspect the service snapshot, benchmark and limitations. Publish the evaluation pack for that
+same configuration digest before requesting review:
+
+```bash
+databricks bundle run mrm_model_classes --params model_class=model_service,class_step=publish-evidence,model_owner=<principal>,model_service=<service_name>,service_revision=<revision>,service_config_path=/Volumes/<catalog>/<schema>/<volume>/service-config.json --profile <profile> --var catalog=<catalog>
+databricks bundle run mrm_refresh --profile <profile> --var catalog=<catalog>
+```
+
+Synchronize Lakebase when enabled, choose **Request review** as the owner/developer and complete
+independent review and approval for the revision. Export Lakebase decisions. Run the same command with
 `class_step=use` to check exact-revision approval before calling the service, or
 `class_step=monitor` to record a fresh assessment. Production applications must enforce the
 same approval gate and service access policy; registering the anchor does not intercept other

@@ -49,5 +49,5 @@ extend-exclude = [".github"]
 "notebooks/*" = ["F821"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "samples", "apps/mrm"]
-testpaths = ["tests"]
+pythonpath = ["src", "samples", "apps/mrm", "agents/framework-parser"]
+testpaths = ["tests", "agents/framework-parser/tests"]

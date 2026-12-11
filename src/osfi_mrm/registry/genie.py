@@ -34,6 +34,7 @@ TABLES = (
     "prevalidation_runs", "model_documentation", "guideline_catalog", "harvest_scopes",
     "retired_models", "model_facts", "mrm_metrics", "appetite_status", "appetite_history",
     "appetite_scope", "coverage_gaps", "scorecard_history", "model_consumers",
+    "framework_status", "control_status", "framework_requirements",
 )
 # Created by the optional load-guidelines job, not by setup: included only when it exists.
 OPTIONAL_TABLES = frozenset({"guideline_catalog", "coverage_gaps"})
@@ -43,6 +44,7 @@ SAMPLE_QUESTIONS = (
     "How many models are unregistered?",
     "List models missing monitoring.",
     "Show the MRM scorecard by use case.",
+    "How ready is each model for SR 26-2 compared with OSFI E-23?",
 )
 EXAMPLE_MODEL = "pd_classifier"  # a sample model; example SQL needs a concrete key
 
@@ -70,12 +72,20 @@ INSTRUCTIONS = (
     ("Sign-off: signoff_decisions has one row per decision; role is owner, reviewer or approver and "
     "decision is approve, condition (approved with conditions or compensating mitigants) or "
     "reject. signoff_status gives each model version's state from the latest approver decision: "
-    "pending, approved, conditional, rejected or review_due."),
+    "pending, approved, conditional, rejected, stale (the evidence changed after approval) or review_due."),
     ("model_documentation holds what the developer wrote and logged: descriptions, version "
     "history, run parameters and metrics, flavors and signature, data inputs and the training "
     "notebook (JSON columns). model_inventory.details is a VARIANT with risk_tier, materiality, "
     "complexity and review_status (read as details:materiality::string)."),
     "A model is served when model_inventory.endpoint_name is not null.",
+    ("Frameworks: framework_requirements lists each loaded framework's requirements (framework_id "
+    "is the guideline key, requirement_id the framework's own anchor) and the universal control "
+    "ids they map to. control_status gives each model's state per control: gap (an active rule "
+    "naming the control failed, or an attestation says not met), evidenced (rules pass, or a "
+    "person attested met / not applicable) or pending (documentary and not yet attested). "
+    "framework_status rolls that up per model and requirement: gap, pending, evidenced or "
+    "unmapped. Evidence is per control, so one model's evidence answers every framework. A map "
+    "with review = draft was drafted by an agent and not yet reviewed: say so when citing it."),
     ("For counts and rates across the inventory (models by tier or origin, approval rate, "
     "overdue reviews, breached models, high residual risk, vendor models, exposure) prefer the "
     "mrm_metrics metric view: SELECT `Risk tier`, MEASURE(`Approval rate`) FROM mrm_metrics GROUP "
@@ -143,6 +153,15 @@ def _examples(t: dict, model: str) -> list[tuple[str, str, set[str]]]:
          f"FROM {t['model_inventory']} i JOIN {t['mrm_scorecard']} s "
          "ON s.model_key = i.model_key ORDER BY materiality, risk_tier, s.gap_count DESC"),
          {"model_inventory", "mrm_scorecard"}),
+        ("How ready is a model against each framework?",
+         (f"SELECT f.framework_id, f.status, count(*) AS requirements "
+         f"FROM {t['framework_status']} f WHERE f.model_key = '{model}' "
+         "GROUP BY f.framework_id, f.status ORDER BY f.framework_id, f.status"),
+         {"framework_status"}),
+        ("Which controls still need an attestation for a model?",
+         (f"SELECT c.control_id, c.title FROM {t['control_status']} c "
+         f"WHERE c.model_key = '{model}' AND c.state = 'pending' ORDER BY c.control_id"),
+         {"control_status"}),
         ("Which guidelines are loaded and which are current?",
          (f"SELECT c.guideline, c.title, c.regulator, c.jurisdiction, c.status, c.effective "
          f"FROM {t['guideline_catalog']} c WHERE c.loaded ORDER BY c.jurisdiction, c.guideline"),
@@ -162,6 +181,8 @@ JOINS = (
     ("model_inventory", "prevalidation_runs", "model_key", "ONE_TO_MANY"),
     ("model_inventory", "model_documentation", "model_key", "ONE_TO_ONE"),
     ("gap_findings", "rule_catalog", "rule_id", "MANY_TO_ONE"),
+    ("model_inventory", "framework_status", "model_key", "ONE_TO_MANY"),
+    ("model_inventory", "control_status", "model_key", "ONE_TO_MANY"),
     ("prevalidation_latest", "guideline_catalog", "guideline", "MANY_TO_ONE"),
 )
 
@@ -171,7 +192,7 @@ SNIPPETS = (
      ("high severity", "critical gaps"), "gap_findings"),
     ("filters", "Served models", "model_inventory.endpoint_name IS NOT NULL",
      ("deployed", "in production", "served"), "model_inventory"),
-    ("filters", "Pending sign-off", "signoff_status.signoff_state IN ('pending', 'review_due')",
+    ("filters", "Pending sign-off", "signoff_status.signoff_state IN ('pending', 'stale', 'review_due')",
      ("awaiting approval", "not signed off"), "signoff_status"),
     ("filters", "Missing in pre-validation", "prevalidation_latest.verdict = 'missing'",
      ("missing evidence", "documentation gaps"), "prevalidation_latest"),

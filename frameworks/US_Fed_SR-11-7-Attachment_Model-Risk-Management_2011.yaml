@@ -1,0 +1,365 @@
+contract: osfi-mrm/framework@1
+framework_id: US_Fed_SR-11-7-Attachment_Model-Risk-Management_2011
+title: SR 11-7 Attachment — Supervisory Guidance on Model Risk Management
+issuer: Federal Reserve / OCC
+jurisdiction: United States
+source:
+  document: US_Fed_SR-11-7-Attachment_Model-Risk-Management_2011.pdf
+  url: https://www.federalreserve.gov/supervisionreg/srletters/sr1107a1.pdf
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: II. PURPOSE AND SCOPE
+  page: 2
+  quote: model risk management encompasses governance and control mechanisms such as board and senior
+    management oversight, policies and procedures, controls and compliance, and an appropriate incentive
+    and organizational structure.
+  title: Purpose and Scope
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "model risk management encompasses governance and control mechanisms
+    such as board and senior management oversight, policies and procedures, controls and"; governance.roles:
+    "board and senior management oversight, policies and procedures, controls and compliance, and an appropriate
+    incentive and organizational structure"'
+- id: III. OVERVIEW OF MODEL RISK MANAGEMENT
+  page: 4
+  quote: Model risk should be managed like other types of risk. Banks should identify the sources of risk
+    and assess the magnitude. Model risk increases with greater model complexity, higher uncertainty about
+    inputs and assumptions, broader use, and larger potential impact.
+  title: Overview of Model Risk Management
+  controls:
+  - governance.risk_rating
+  - development.limitations
+  - development.dependencies
+  rationale: 'governance.risk_rating: "Banks should identify the sources of risk and assess the magnitude.
+    Model risk increases with greater model complexity, higher uncertainty about inputs and"; development.limitations:
+    "Model risk increases with greater model complexity, higher uncertainty about inputs and assumptions,
+    broader use, and larger potential impact."; development.dependencies: "Aggregate model risk is affected
+    by interaction and dependencies among models; reliance on common assumptions, data, or methodologies"'
+- id: Model Development and Implementation
+  page: 5
+  quote: An effective development process begins with a clear statement of purpose to ensure that model
+    development is aligned with the intended use.
+  title: Model Development and Implementation
+  controls:
+  - development.purpose
+  - development.methodology
+  - development.documentation
+  - data.quality
+  - data.lineage
+  - development.limitations
+  - testing.developmental
+  - governance.third_party
+  rationale: 'development.purpose: "An effective development process begins with a clear statement of
+    purpose to ensure that model development is aligned with the intended use."; development.methodology:
+    "The design, theory"; development.documentation: "The design, theory"; data.quality: "there should
+    be rigorous assessment of data quality and relevance, and appropriate documentation."; data.lineage:
+    "Developers should be able to demonstrate that such data and information are suitable for the model
+    and that they are consistent with the theory behind the"; development.limitations: "The model methodologies
+    and processing components that implement the theory, including the mathematical specification and
+    the numerical techniques and"; testing.developmental: "An integral part of model development is testing,
+    in which the various components of a model and its overall functioning are evaluated to determine
+    whether the"; governance.third_party: "This is particularly important for external data and information
+    (from a vendor or outside party), especially as they relate to new products, instruments, or"'
+- id: Model Use
+  page: 8
+  quote: An understanding of model uncertainty and inaccuracy and a demonstration that the bank is accounting
+    for them appropriately are important outcomes of effective model development, implementation, and
+    use.
+  title: Model Use
+  controls:
+  - development.limitations
+  - fairness.explainability
+  - development.purpose
+  rationale: 'development.limitations: "Reports that provide a range of estimates for different input-value
+    scenarios and assumption values can give decision makers important indications of the"; fairness.explainability:
+    "Reports used for business decision making play a critical role in model risk management. Such reports
+    should be clear and comprehensible"; development.purpose: "Even a fundamentally sound model producing
+    accurate outputs consistent with the design objective of the model may exhibit high model risk if
+    it is misapplied or"'
+- id: V. MODEL VALIDATION
+  page: 9
+  quote: Model validation is the set of processes and activities intended to verify that models are performing
+    as expected, in line with their design objectives and business uses. Effective validation helps ensure
+    that models are sound.
+  title: Model Validation
+  controls:
+  - validation.independent_review
+  - validation.approval
+  - validation.periodic_review
+  - validation.issue_management
+  - validation.change_control
+  - governance.roles
+  - governance.third_party
+  - testing.monitoring
+  rationale: 'validation.independent_review: "Validation involves a degree of independence from model
+    development and use. Generally, validation should be done by people who are not responsible for";
+    validation.approval: "If significant deficiencies are noted as a result of the validation process,
+    use of the model should not be allowed or should be permitted only under very tight"; validation.periodic_review:
+    "Banks should conduct a periodic review—at least annually but more frequently if warranted—of each
+    model to determine whether it is working as intended"; validation.issue_management: "Staff conducting
+    validation work should have explicit authority to challenge developers and users and to elevate their
+    findings, including issues and"; validation.change_control: "Material changes to models should also
+    be subject to validation."; governance.roles: "Staff doing validation should have the requisite knowledge,
+    skills, and expertise..."; governance.third_party: "this applies equally to models developed in-house
+    and to those purchased from or developed by vendors or consultants."; testing.monitoring: "Validation
+    activities should continue on an ongoing basis after a model goes into use, to track known model limitations
+    and to identify any new ones."'
+- id: 1. Evaluation of Conceptual Soundness
+  page: 11
+  quote: This element involves assessing the quality of the model design and construction. It entails
+    review of documentation and empirical evidence supporting the methods used and variables selected
+    for the model.
+  title: Evaluation of Conceptual Soundness
+  controls:
+  - development.methodology
+  - development.limitations
+  - development.documentation
+  - data.quality
+  - testing.developmental
+  - validation.independent_review
+  - fairness.explainability
+  rationale: 'development.methodology: "assessing the quality of the model design and construction. It
+    entails review of documentation and empirical evidence supporting the methods used and variables";
+    development.limitations: "Key assumptions and the choice of variables should be assessed, with analysis
+    of their impact on model outputs and particular focus on any potential"; development.documentation:
+    "Documentation and testing should convey an understanding of model limitations and assumptions.";
+    data.quality: "The relevance of the data used to build the model should be evaluated to ensure that
+    it is reasonably representative of the bank''s portfolio or market"; testing.developmental: "Comparison
+    to alternative theories and approaches should be included..."; validation.independent_review: "those
+    model aspects should be subjected to critical analysis by both evaluating the quality and extent of
+    developmental evidence and conducting additional"; fairness.explainability: "Qualitative information
+    and judgment used in model development should be evaluated, including the logic, judgment, and types
+    of information used, to establish"'
+- id: 2. Ongoing Monitoring
+  page: 12
+  quote: Ongoing monitoring is essential to evaluate whether changes in products, exposures, activities,
+    clients, or market conditions necessitate adjustment, redevelopment, or replacement of the model and
+    to verify that any extension of the model beyond its original scope is valid.
+  title: Ongoing Monitoring
+  controls:
+  - testing.monitoring
+  - data.quality
+  - data.lineage
+  - validation.change_control
+  - development.limitations
+  - validation.periodic_review
+  - development.documentation
+  rationale: 'testing.monitoring: "Banks should design a program of ongoing testing and evaluation of
+    model performance along with procedures for responding to any problems that appear."; data.quality:
+    "verifying that internal and external data inputs continue to be accurate, complete, consistent with
+    model purpose and design, and of the highest quality"; data.lineage: "verifying that internal and
+    external data inputs continue to be accurate, complete, consistent with model purpose and design,
+    and of the highest quality"; validation.change_control: "Computer code implementing the model should
+    be subject to rigorous quality and change control procedures to ensure that the code is correct, that
+    it cannot be"; development.limitations: "Any model limitations identified in the development stage
+    should be regularly assessed over time, as part of ongoing monitoring."; validation.periodic_review:
+    "This monitoring should continue periodically over time, with a frequency appropriate to the nature
+    of the model, the availability of new data or modeling"; development.documentation: "Reports derived
+    from model outputs should be reviewed as part of validation to verify that they are accurate, complete,
+    and informative, and that they contain"'
+- id: 3. Outcomes Analysis
+  page: 13
+  quote: The third core element of the validation process is outcomes analysis, a comparison of model
+    outputs to corresponding actual outcomes. The precise nature of the comparison depends on the objectives
+    of a model, and might include an assessment of the accuracy of estimates or forecasts, an evaluation
+    of rank-ordering ability, or other appropriate tests.
+  title: Outcomes Analysis
+  controls:
+  - testing.developmental
+  - testing.monitoring
+  - validation.independent_review
+  - validation.change_control
+  - development.limitations
+  rationale: 'testing.developmental: "outcomes analysis, a comparison of model outputs to corresponding
+    actual outcomes"; testing.monitoring: "Outcomes analysis should be conducted on an ongoing basis to
+    test whether the model continues to perform in line with design objectives and business uses."; validation.independent_review:
+    "Adjustments and recalibration should be governed by the principle of conservatism and should undergo
+    independent review."; validation.change_control: "Material changes in model structure or technique,
+    and all model redevelopment, should be subject to validation activities of appropriate range and rigor
+    before"; development.limitations: "even more attention should be paid to the model''s limitations
+    when considering the appropriateness of model usage"'
+- id: Validation of Vendor and Other Third-Party Products
+  page: 15
+  quote: Vendor products should nevertheless be incorporated into a bank's broader model risk management
+    framework following the same principles as applied to in-house models, although the process may be
+    somewhat modified.
+  title: Validation of Vendor and Other Third-Party Products
+  controls:
+  - governance.third_party
+  - development.purpose
+  - development.limitations
+  - data.lineage
+  - data.quality
+  - testing.monitoring
+  - validation.independent_review
+  - development.documentation
+  rationale: 'governance.third_party: "Vendor products should nevertheless be incorporated into a bank''s
+    broader model risk management framework following the same principles as applied to in-house"; development.purpose:
+    "Banks should require the vendor to provide developmental evidence explaining the product components,
+    design, and intended use, to determine whether the model is"; development.limitations: "They should
+    also clearly indicate the model''s limitations and assumptions and where the product''s use may be
+    problematic."; data.lineage: "Banks should obtain information regarding the data used to develop the
+    model"; data.quality: "assess the extent to which that data is representative of the bank''s situation";
+    testing.monitoring: "The bank also should conduct ongoing monitoring and outcomes analysis of vendor
+    model performance using the bank''s own outcomes."; validation.independent_review: "Banks are expected
+    to validate their own use of vendor products."; development.documentation: "A bank''s customization
+    choices should be documented and justified as part of validation."'
+- id: VI. GOVERNANCE, POLICIES, AND CONTROLS
+  page: 16
+  quote: A strong governance framework provides explicit support and structure to risk management functions
+    through policies defining relevant risk management activities, procedures that implement those policies,
+    allocation of resources, and mechanisms for evaluating whether policies and procedures are being carried
+    out as specified.
+  title: Governance, Policies, and Controls
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "Developing and maintaining strong governance, policies, and controls
+    over the model risk management framework is fundamentally important to its effectiveness."'
+- id: Board of Directors and Senior Management
+  page: 17
+  quote: The framework should include standards for model development, implementation, use, and validation.
+    While the board is ultimately responsible, it generally delegates to senior management the responsibility
+    for executing and maintaining an effective model risk management framework.
+  title: Board of Directors and Senior Management
+  controls:
+  - governance.roles
+  - governance.framework
+  - validation.issue_management
+  rationale: 'governance.roles: "Duties of senior management include establishing adequate policies and
+    procedures and ensuring compliance, assigning competent staff, overseeing model"; governance.framework:
+    "a bank''s board and senior management should establish a strong model risk management framework that
+    fits into the broader risk management of the organization"; validation.issue_management: "taking prompt
+    remedial action when necessary"'
+- id: Policies and Procedures
+  page: 17
+  quote: The board or its delegates should approve model risk management policies and review them annually
+    to ensure consistent and rigorous practices across the organization. Those policies should be updated
+    as necessary to ensure that model risk management practices remain appropriate and keep current with
+    changes in market conditions, bank products and strategies, bank exposures and activities, and
+  title: Policies and Procedures
+  controls:
+  - governance.framework
+  - governance.third_party
+  - validation.periodic_review
+  - validation.approval
+  - governance.inventory
+  - validation.issue_management
+  - governance.roles
+  rationale: 'governance.framework: "banks should formalize model risk management activities with policies
+    and the procedures to implement them"; governance.third_party: "They should include a description
+    of the processes used to select and retain vendor models, including the people who should be involved
+    in such decisions."; validation.periodic_review: "The prioritization, scope, and frequency of validation
+    activities should be addressed in these policies."; validation.approval: "They should establish standards
+    for the extent of validation that should be performed before models are put into production"; governance.inventory:
+    "they should require maintenance of detailed documentation of all aspects of the model risk management
+    framework, including an inventory of models in use"; validation.issue_management: "results of the
+    modeling and validation processes, and model issues and their resolution"; governance.roles: "Policies
+    should identify the roles and assign responsibilities within the model risk management framework with
+    clear detail on staff expertise, authority,"'
+- id: Roles and Responsibilities
+  page: 18
+  quote: The role of model owner involves ultimate accountability for model use and performance within
+    the framework set by bank policies and procedures. Model owners should be responsible for ensuring
+    that models are properly developed, implemented, and used.
+  title: Roles and Responsibilities
+  controls:
+  - governance.roles
+  - governance.ownership
+  - validation.independent_review
+  - validation.issue_management
+  - validation.approval
+  - development.documentation
+  rationale: 'governance.roles: "Conceptually, the roles in model risk management can be divided among
+    ownership, controls, and compliance. While there are several ways in which banks can"; governance.ownership:
+    "The role of model owner involves ultimate accountability for model use and performance within the
+    framework set by bank policies and procedures."; validation.independent_review: "managing the independent
+    validation and review process to ensure that effective challenge takes place"; validation.issue_management:
+    "Issues and problems identified through validation and other forms of oversight should be communicated
+    by risk-control staff to relevant individuals and business"; validation.approval: "The model owner
+    should also ensure that models in use have undergone appropriate validation and approval processes";
+    development.documentation: "Documentation and tracking of activities surrounding model development,
+    implementation, use, and validation are needed to provide a record that makes compliance"'
+- id: Internal Audit
+  page: 19
+  quote: A bank's internal audit function should assess the overall effectiveness of the model risk management
+    framework, including the framework's ability to address both types of model risk described in Section
+    III, for individual models and in the aggregate. Findings from internal audit related to models should
+    be documented and reported to the board or its appropriately delegated agent.
+  title: Internal Audit
+  controls:
+  - governance.framework
+  - governance.inventory
+  - validation.independent_review
+  - development.documentation
+  - data.quality
+  - validation.periodic_review
+  rationale: 'governance.framework: "its role is to evaluate whether model risk management is comprehensive,
+    rigorous, and effective"; governance.inventory: "Accuracy and completeness of the model inventory
+    should be assessed."; validation.independent_review: "Internal audit also has an important role in
+    ensuring that validation work is conducted properly and that appropriate effective challenge is being
+    carried out."; development.documentation: "Internal audit should check that model owners and control
+    groups are meeting documentation standards, including risk reporting."; data.quality: "internal audit
+    should perform assessments of supporting operational systems and evaluate the reliability of data
+    used by models"; validation.periodic_review: "verify records of model use and validation to test whether
+    validations are performed in a timely manner"'
+- id: External Resources
+  page: 20
+  quote: Whenever external resources are used, the bank should specify the activities to be conducted
+    in a clearly written and agreed-upon scope of work. A designated internal party from the bank should
+    be able to understand and evaluate the results of validation and risk-control activities conducted
+    by external resources.
+  title: External Resources
+  controls:
+  - governance.roles
+  - validation.issue_management
+  - validation.independent_review
+  rationale: 'governance.roles: "A designated internal party from the bank should be able to understand
+    and evaluate the results of validation and risk-control activities conducted by external"; validation.issue_management:
+    "evaluating and tracking identified issues and ensuring they are addressed"; validation.independent_review:
+    "These activities could include model validation and review, compliance functions, or other activities
+    in support of internal audit."'
+- id: Model Inventory
+  page: 20
+  quote: Banks should maintain a comprehensive set of information for models implemented for use, under
+    development for implementation, or recently retired. While each line of business may maintain its
+    own inventory, a specific party should also be charged with maintaining a firm-wide inventory of all
+    models, which should assist a bank in evaluating its model risk in the aggregate.
+  title: Model Inventory
+  controls:
+  - governance.inventory
+  - governance.ownership
+  - development.purpose
+  - data.lineage
+  - development.dependencies
+  - validation.periodic_review
+  rationale: 'governance.inventory: "Banks should maintain a comprehensive set of information for models
+    implemented for use, under development for implementation, or recently retired."; governance.ownership:
+    "the names of individuals responsible for various aspects of the model development and validation";
+    development.purpose: "The inventory should describe the purpose and products for which the model is
+    designed, actual or expected usage, and any restrictions on use."; data.lineage: "It is useful for
+    the inventory to list the type and source of inputs used by a given model and underlying components";
+    development.dependencies: "the type and source of inputs used by a given model and underlying components
+    (which may include other models)"; validation.periodic_review: "the dates of completed and planned
+    validation activities; and the time frame during which the model is expected to remain valid"'
+- id: Documentation
+  page: 21
+  quote: Documentation of model development and validation should be sufficiently detailed so that parties
+    unfamiliar with a model can understand how the model operates, its limitations, and its key assumptions.
+  title: Documentation
+  controls:
+  - development.documentation
+  - development.limitations
+  - governance.third_party
+  - testing.monitoring
+  - validation.issue_management
+  rationale: 'development.documentation: "Documentation of model development and validation should be
+    sufficiently detailed so that parties unfamiliar with a model can understand how the model operates,";
+    development.limitations: "Validation reports should articulate model aspects that were reviewed, highlighting
+    potential deficiencies over a range of financial and economic conditions,"; governance.third_party:
+    "For cases in which a bank uses models from a vendor or other third party, it should ensure that appropriate
+    documentation of the third-party approach is"; testing.monitoring: "the bank should ensure that other
+    participants in model risk management activities document their work, including ongoing monitoring,
+    process verification,"; validation.issue_management: "Documentation provides for continuity of operations,
+    makes compliance with policy transparent, and helps track recommendations, responses, and exceptions."'

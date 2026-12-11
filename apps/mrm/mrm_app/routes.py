@@ -1,5 +1,11 @@
-"""REST resources. Reads only, except one append-only write: a sign-off decision
-(``POST /api/signoff/decisions``, see ``mrm_app.signoff``). The app never writes to source assets."""
+"""REST resources. Reads run as the signed-in user. Every write is append-only and goes through
+``_signoff_write``: sign-off writes (``mrm_app.signoff``: decisions, conditions met, exemptions,
+remediation plans, board-pack approvals) and control attestations (``POST
+/api/frameworks/attestations``, ``mrm_app.frameworks``) are checked as the signed-in user, then
+written with the app's service principal and attributed to the verified proxy identity (sign-off
+data contract 0.3, rule 6: one point of modification).
+
+The app never writes to source assets."""
 
 from __future__ import annotations
 
@@ -11,10 +17,13 @@ from mrm_app import (
     current_client,
     current_executor,
     current_settings,
+    current_writer_executor,
+    frameworks,
     prevalidate,
     signoff,
+    signoff_workflow,
 )
-from mrm_app.auth import auth_mode, caller
+from mrm_app.auth import ambient_local_dev, auth_mode, caller
 from mrm_app.genie import ask
 from mrm_app.services import SIGNOFF_STATES, RegistryReader
 
@@ -25,13 +34,48 @@ signoff_ns = Namespace("signoff", description="Sign-off status, and recording a 
 ask_ns = Namespace("ask", description="Ask MRM: Genie over the registry, as the signed-in user")
 guidelines_ns = Namespace("guidelines", description="Guideline catalog and citation highlighting")
 prevalidate_ns = Namespace("prevalidate", description="On-demand agentic pre-validation (SSE)")
+frameworks_ns = Namespace("frameworks", description="Framework readiness from universal controls, "
+                          "and control attestations")
 
 MAX_QUESTION = 2000
 
 
 def _reader() -> RegistryReader:
     s = current_settings()
-    return RegistryReader(current_executor(), s.catalog, s.schema)
+    return RegistryReader(current_executor(), s.catalog, s.schema, s.evidence_packs)
+
+
+class _LazyWriter:
+    """The app's service-principal writer, built on its first statement, so it exists only once
+    every check that runs before the write has passed."""
+
+    def run(self, statement: str, **params) -> list[dict]:
+        s = current_settings()
+        return RegistryReader(current_writer_executor(), s.catalog, s.schema,
+                              s.evidence_packs).run(statement, **params)
+
+
+def _signoff_write(fn):
+    """Run a sign-off write: verify the caller (proxy header vs the token's current_user()), run
+    *fn*'s checks as the caller, and write with the app's service principal. The body's own
+    attribution fields, if any, are never read."""
+    try:
+        with signoff_workflow() as executors:
+            if executors is None:
+                reader, writer = _reader(), _LazyWriter()
+            else:
+                settings = current_settings()
+                reader, writer = (
+                    RegistryReader(x, settings.catalog, settings.schema, settings.evidence_packs)
+                    for x in executors
+                )
+            who = signoff.verify_caller(
+                reader, caller(), ambient_local_dev(current_settings().local_dev)
+            )
+            result = fn(reader, writer, who, request.get_json(silent=True))
+        return result, 201
+    except signoff.SignoffError as e:
+        abort(e.status, str(e))
 
 
 @health_ns.route("/whoami")
@@ -92,12 +136,19 @@ decision_model = signoff_ns.model("SignoffDecision", {
     "role": fields.String(required=True, enum=list(signoff.ROLES)),
     "decision": fields.String(required=True, enum=list(signoff.DECISIONS)),
     "rationale": fields.String(required=True),
-    "conditions": fields.List(fields.String, description="Required for 'condition'"),
+    "conditions": fields.List(fields.Raw, description=(
+        "Strings, or {description, owner, due_date}. For an approver 'condition', each needs an "
+        "owner and a due date (or condition_owner / condition_due_date); or give a justification")),
+    "condition_owner": fields.String(description="Default owner for each condition"),
+    "condition_due_date": fields.String(description="Default due date (YYYY-MM-DD)"),
     "approved_uses": fields.List(fields.String, description="Required for an approval"),
     "limitations": fields.List(fields.String),
     "risk_rating": fields.String(description="Affirmed rating; defaults to the risk tier"),
     "evidence_pack_uri": fields.String(description="/Volumes/ path or https:// URL"),
     "next_review_date": fields.String(description="YYYY-MM-DD; required for an approval"),
+    "residual_risk": fields.String(enum=list(signoff.RESIDUAL), description="Required for an approval"),
+    "justification": fields.String(),
+    "evidence_hash": fields.String(description="The pack hash you were shown; refused if changed"),
 })
 
 
@@ -105,11 +156,40 @@ decision_model = signoff_ns.model("SignoffDecision", {
 class SignoffDecisions(Resource):
     @signoff_ns.expect(decision_model)
     def post(self):
-        """Append one decision, as the signed-in user (separation of duties enforced)."""
-        try:
-            return signoff.record(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Append one decision: checked as the signed-in user (separation of duties enforced),
+        written by the app's service principal with decided_by from the proxy identity."""
+        return _signoff_write(signoff.record)
+
+
+submission_model = signoff_ns.model("Submission", {
+    "model_key": fields.String(required=True),
+    "model_version": fields.String(description="The harvested version to review"),
+    "note": fields.String(description="What changed, or what the reviewer should look at"),
+})
+
+
+@signoff_ns.route("/submissions")
+class Submissions(Resource):
+    @signoff_ns.expect(submission_model)
+    def post(self):
+        """Request review of the harvested version (model owner or developer); submitted_by is
+        the signed-in user, and decisions on the version take it from here."""
+        return _signoff_write(signoff.record_submission)
+
+
+condition_met_model = signoff_ns.model("ConditionMet", {
+    "condition_id": fields.String(required=True),
+    "met_note": fields.String(required=True, description="Evidence or explanation"),
+})
+
+
+@signoff_ns.route("/conditions/met")
+class ConditionMet(Resource):
+    @signoff_ns.expect(condition_met_model)
+    def post(self):
+        """Mark a condition met, once (not by its owner, the model owner or developer); met_by is
+        the signed-in user."""
+        return _signoff_write(signoff.mark_condition_met)
 
 
 exemption_model = signoff_ns.model("Exemption", {
@@ -122,11 +202,8 @@ exemption_model = signoff_ns.model("Exemption", {
 class Exemptions(Resource):
     @signoff_ns.expect(exemption_model)
     def post(self):
-        """Approve a negligible-risk exemption (E-23 2.2), as the signed-in user."""
-        try:
-            return signoff.record_exemption(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Approve a negligible-risk exemption (E-23 2.2), attributed to the signed-in user."""
+        return _signoff_write(signoff.record_exemption)
 
 
 appetite_ns = Namespace("appetite", description="Risk appetite limits vs the inventory (E-23 1.2)")
@@ -147,11 +224,8 @@ class Appetite(Resource):
 class Remediations(Resource):
     @appetite_ns.expect(remediation_model)
     def post(self):
-        """Record a remediation plan for an exceeded limit, as the signed-in user."""
-        try:
-            return signoff.record_remediation(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Record a remediation plan for an exceeded limit, attributed to the signed-in user."""
+        return _signoff_write(signoff.record_remediation)
 
 
 board_model = appetite_ns.model("BoardReport", {
@@ -165,11 +239,8 @@ board_model = appetite_ns.model("BoardReport", {
 class BoardReports(Resource):
     @appetite_ns.expect(board_model)
     def post(self):
-        """Record the committee's approval of a board pack, as the signed-in user."""
-        try:
-            return signoff.record_board_report(_reader(), request.get_json(silent=True)), 201
-        except signoff.SignoffError as e:
-            abort(e.status, str(e))
+        """Record the committee's approval of a board pack, attributed to the signed-in user."""
+        return _signoff_write(signoff.record_board_report)
 
 
 ask_model = ask_ns.model("AskRequest", {
@@ -292,3 +363,54 @@ class PrevalidateStream(Resource):
             stream_with_context(prevalidate.stream(inputs, complete, guideline)),
             mimetype="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+def _model_arg() -> str:
+    value = (request.args.get("model") or "").strip()
+    if len(value) > 512:
+        abort(400, "model is too long")
+    return value
+
+
+@frameworks_ns.route("")
+class Frameworks(Resource):
+    def get(self):
+        """Every loaded framework with status counts (one model with ?model=, else all)."""
+        return frameworks.summary(_reader(), _model_arg())
+
+
+@frameworks_ns.route("/<string:framework_id>")
+class Framework(Resource):
+    def get(self, framework_id):
+        """A framework's requirements, with one model's status per requirement (?model=)."""
+        out = frameworks.framework(_reader(), framework_id, _model_arg())
+        if out is None:
+            abort(404, "Unknown framework")
+        return out
+
+
+@frameworks_ns.route("/controls/<path:model_key>")
+class ModelControls(Resource):
+    def get(self, model_key):
+        """A model's state per universal control: rules, failures and attestations."""
+        return frameworks.model_controls(_reader(), model_key)
+
+
+attestation_model = frameworks_ns.model("Attestation", {
+    "model_key": fields.String(required=True),
+    "control_id": fields.String(required=True),
+    "status": fields.String(required=True, enum=list(frameworks.STATUSES)),
+    "note": fields.String(required=True, description="What was reviewed, and the conclusion"),
+    "evidence_uri": fields.String(description="/Volumes/ path or https:// URL (required for met)"),
+    "valid_until": fields.String(description="YYYY-MM-DD; blank = no expiry"),
+    "this_version_only": fields.Boolean(description="Attest the current version only"),
+})
+
+
+@frameworks_ns.route("/attestations")
+class Attestations(Resource):
+    @frameworks_ns.expect(attestation_model)
+    def post(self):
+        """Append one control attestation for a model: checked as the signed-in user, written by
+        the app's service principal with attested_by from the proxy identity."""
+        return _signoff_write(frameworks.record_attestation)

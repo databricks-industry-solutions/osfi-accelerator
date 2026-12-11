@@ -1,7 +1,8 @@
 """MRM Registry: a Flask app over the accelerator's registry tables.
 
-``/`` serves the single-page UI, ``/api`` the REST API, ``/swagger`` its docs. Every read runs on
-behalf of the signed-in user (see ``mrm_app.auth``).
+``/`` serves the single-page UI, ``/api`` the REST API, ``/swagger`` its docs. Every read and
+check runs on behalf of the signed-in user; sign-off writes run with the app's service principal
+after the checks pass (see ``mrm_app.auth``).
 """
 
 from __future__ import annotations
@@ -9,13 +10,14 @@ from __future__ import annotations
 import logging
 import os
 import threading
+from contextlib import contextmanager
 
 _lakebase_lock = threading.Lock()
 
 from flask import Flask, g, send_from_directory
 from flask_restx import Api
 
-from mrm_app.auth import AuthError, default_client_factory, user_client
+from mrm_app.auth import AuthError, app_client, default_client_factory, user_client
 from mrm_app.genie import SpaceResolver
 from mrm_app.settings import Settings, SettingsError
 from mrm_app.sql import SqlExecutor, StatementError
@@ -33,17 +35,26 @@ def _configure_logging() -> None:
     logger.propagate = False
 
 
-def create_app(
-    settings: Settings | None = None,
-    client_factory=None,
-    executor_factory=None,
-    complete_factory=None,
-):
-    """Application factory. The factories are injectable so tests run without a workspace."""
+def create_app(settings: Settings | None = None, client_factory=None, executor_factory=None,
+               complete_factory=None, app_client_factory=None):
+    """Application factory. The factories are injectable so tests run without a workspace.
+
+    *client_factory(token)* builds the caller's client; *app_client_factory()* builds the app's
+    own client (default: the SDK's default credentials, the app's service principal); and
+    *executor_factory(client, settings)* runs SQL for either on the configured warehouse.
+    """
     _configure_logging()
+    from mrm_app.settings import check_local_dev, local_dev_flag
+
+    # Refuse to start with local-dev mode in the Databricks Apps runtime, for both paths: explicit
+    # settings, or settings read lazily from the environment (gunicorn's mrm_app.wsgi). The
+    # per-request guard in mrm_app.auth stays as a second line.
+    check_local_dev(settings.local_dev if settings is not None else local_dev_flag())
     app = Flask(__name__, static_folder="static", static_url_path="/static")
     app.config["MRM_SETTINGS"] = settings
     app.config["MRM_CLIENT_FACTORY"] = client_factory or default_client_factory
+    app.config["MRM_APP_CLIENT_FACTORY"] = app_client_factory or (
+        lambda: default_client_factory(None))
     app.config["MRM_EXECUTOR_FACTORY"] = executor_factory or (
         lambda client, s: SqlExecutor(client, s.warehouse_id)
     )
@@ -67,6 +78,7 @@ def create_app(
     from mrm_app.routes import (
         appetite_ns,
         ask_ns,
+        frameworks_ns,
         guidelines_ns,
         health_ns,
         prevalidate_ns,
@@ -83,6 +95,7 @@ def create_app(
     api.add_namespace(ask_ns, path="/api/ask")
     api.add_namespace(guidelines_ns, path="/api/guidelines")
     api.add_namespace(prevalidate_ns, path="/api/prevalidate")
+    api.add_namespace(frameworks_ns, path="/api/frameworks")
 
     # Error bodies are generic on purpose: SDK and warehouse messages can carry hosts, ids or
     # object names, so the detail is logged server side only.
@@ -98,6 +111,8 @@ def create_app(
     @api.errorhandler(StatementError)
     def _statement(e):
         logger.warning("Statement failed [%s]: %s", e.code, e)
+        if e.code in ("40001", "40P01"):
+            return {"message": "Registry changed during this workflow. Reload and retry."}, 409
         if e.missing_object:
             return {"message": "Registry table not found. Run the setup and refresh jobs."}, 404
         if "PERMISSION" in f"{e.code} {e}".upper() or "INSUFFICIENT" in f"{e.code} {e}".upper():
@@ -156,16 +171,66 @@ def current_executor():
             from flask import request
 
             from mrm_app.auth import TOKEN_HEADER
-            from mrm_app.lakebase import LakebasePools, executor
+            from mrm_app.lakebase import executor
 
-            # Lazy process-level pools; no connection or token generation at import time.
-            with _lakebase_lock:
-                if current_app.config["MRM_LAKEBASE_POOLS"] is None:
-                    current_app.config["MRM_LAKEBASE_POOLS"] = LakebasePools(s)
             token = request.headers.get(TOKEN_HEADER)
             if not token:
                 raise AuthError("Lakebase requires a forwarded user credential", 401)
-            g.mrm_executor = executor(client, s, current_app.config["MRM_LAKEBASE_POOLS"], token)
+            g.mrm_executor = executor(client, s, current_lakebase_pools(), token)
         else:
             g.mrm_executor = current_app.config["MRM_EXECUTOR_FACTORY"](client, s)
     return g.mrm_executor
+
+
+def current_writer_executor():
+    """The executor for sign-off writes: the app's service principal on the same warehouse.
+
+    Call it only after the caller's checks pass. It never carries the caller's token.
+    """
+    from flask import current_app
+
+    if "mrm_writer" not in g:
+        g.mrm_writer = current_app.config["MRM_EXECUTOR_FACTORY"](
+            app_client(current_app.config["MRM_APP_CLIENT_FACTORY"]), current_settings()
+        )
+    return g.mrm_writer
+
+
+def current_lakebase_pools():
+    """Lazily create process-local connection pools after loading validated settings."""
+    from flask import current_app
+
+    from mrm_app.lakebase import LakebasePools
+
+    with _lakebase_lock:
+        if current_app.config["MRM_LAKEBASE_POOLS"] is None:
+            current_app.config["MRM_LAKEBASE_POOLS"] = LakebasePools(current_settings())
+    return current_app.config["MRM_LAKEBASE_POOLS"]
+
+
+@contextmanager
+def signoff_workflow():
+    """Keep caller checks and app writes inside one synchronized Lakebase workflow."""
+    from flask import current_app, request
+
+    from mrm_app.auth import TOKEN_HEADER
+
+    settings = current_settings()
+    if settings.backend != "lakebase":
+        yield None
+        return
+    from mrm_app.lakebase import workflow
+
+    token = request.headers.get(TOKEN_HEADER)
+    client = current_client()
+    if not token:
+        raise AuthError("Lakebase requires a forwarded user credential", 401)
+    # Reuse the SDK client so its OAuth auth provider and writer pool survive requests.
+    with _lakebase_lock:
+        if "MRM_LAKEBASE_APP_CLIENT" not in current_app.config:
+            current_app.config["MRM_LAKEBASE_APP_CLIENT"] = app_client(
+                current_app.config["MRM_APP_CLIENT_FACTORY"]
+            )
+        writer_client = current_app.config["MRM_LAKEBASE_APP_CLIENT"]
+    with workflow(client, writer_client, settings, current_lakebase_pools(), token) as executors:
+        yield executors

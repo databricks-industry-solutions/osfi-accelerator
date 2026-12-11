@@ -7,6 +7,7 @@ tables, lists, fenced code, inline code and emphasis. It does not evaluate sourc
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
 import html
 import os
@@ -151,12 +152,12 @@ def main():
     parser.add_argument("--html-only", action="store_true")
     args = parser.parse_args()
     source = SOURCE.read_text()
-    digest = hashlib.sha256(source.encode()).hexdigest()
+    digest = base64.b64encode(hashlib.sha256(source.encode()).digest()).decode("ascii")
     document = (
         '<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         "<title>Framework documents to governed controls — Operator manual</title>"
-        f'<meta name="source-sha256" content="{digest}">'
+        f'<meta name="source-sha256-base64" content="{digest}">'
         f"<style>{STYLE}</style></head><body><main>{render_markdown(source)}</main></body></html>\n"
     )
     HTML.write_text(document)

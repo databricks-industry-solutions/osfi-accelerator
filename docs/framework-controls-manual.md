@@ -3,14 +3,16 @@
 ## Operator manual
 
 Turn a framework PDF or Excel workbook into traceable model-risk controls. This manual follows
-one requirement from source to a draft rule, human review, a versioned rule pack and a finding
-in the MRM registry. The same process works with institution policies and regulatory frameworks.
+one requirement from source to an agent-drafted framework map, human review, universal-control
+evidence and framework status in the MRM registry. A separate path proposes new rules when
+existing evidence checks do not suffice. The same process works with institution policies and regulatory frameworks.
 OSFI E-23 supplies an example pack; it does not define this process.
 
 The document owner confirms the source, the control owner interprets the requirement, an
 independent reviewer checks the proposed test, and the pack maintainer publishes approved
-changes through Git. The agent drafts suggestions. It cannot publish a control, approve a
-model or certify compliance.
+changes through Git. The agent extracts draft requirements and control mappings, or proposes draft rules. It can
+write and load draft maps; human review is required before marking a map approved. It cannot
+approve a model or certify compliance.
 
 Read this manual alongside the app's **Walkthrough**. Model performance evaluations test a
 model version or service revision. Framework pre-validation assesses documentation against
@@ -54,10 +56,107 @@ representative without further evidence and judgment.
 | Publish | Accepted draft in a reviewed, versioned Git pack; explicit active status | Pack maintainer and Git reviewer |
 | Operate | Findings, remediation and source-change review | Model owners and control owners |
 
-The storage path is **source document → guideline_elements → guideline_sections →
-rule_candidates → Git rule pack → gap_findings**. The app's **Guidelines** page shows the loaded
+The separate rule-candidate path is **source document → guideline_elements → guideline_sections →
+rule_candidates → Git rule pack → gap_findings**. Framework extraction instead produces a map
+to the existing universal controls, as described next. The app's **Guidelines** page shows the loaded
 corpus. **Coverage** shows the rules, candidates, validation results and affected-model counts.
 Those pages do not provide a candidate approval form; use the review procedure below.
+
+## 2a. Extract a framework map with the agent
+
+The universal catalog is `osfi-mrm/controls@1`, defined in
+`src/osfi_mrm/frameworks/controls.yaml`. Its stable control IDs describe regulation-neutral
+evidence expectations across governance, data, development, testing, validation and fairness.
+A new framework normally maps to these existing controls; it does not create a new control
+catalog or require a new rule for every requirement.
+
+```text
+PDF / Excel -> parsed corpus (guideline_elements, guideline_sections)
+            -> agent extracts requirements and maps them to universal control IDs
+            -> frameworks/maps/<framework_id>.yaml (review: draft)
+            -> human source/mapping review -> review: approved
+            -> loader -> controls + framework_requirements
+
+active rules (controls: IDs) -> rule_catalog + gap_findings -> control_status
+independent human attestations -> control_attestations     -> control_status
+framework_requirements + control_status                   -> framework_status
+```
+
+A framework map follows `osfi-mrm/framework@1`. Its `framework_id` is the guideline key,
+for example `ACME_Model_Policy_2026`; requirements retain source anchors, verbatim quotes,
+control IDs and mapping rationales. The agent makes two judgments: what the requirement units
+are and which catalog controls they support. Grounding checks reject quotes absent from the
+cited corpus page, drop unknown control IDs and deduplicate requirement IDs. These checks
+constrain output; the framework/control owner still reviews meaning, coverage and exceptions.
+Excel input retains worksheet/cell provenance in the corpus. Each workbook requirement row's
+`section_header` starts a numbered logical excerpt for framework extraction; its source text
+retains the worksheet/row heading. A map's `page` refers to that excerpt number for Excel,
+not a physical page. PDF `page` values retain physical page numbering. The framework map
+contract adds no worksheet/row fields: reopen the cited excerpt's text for that context.
+
+After setup and source ingestion in sections 3–5, run these commands with the same profile,
+catalog and registry schema (add `--var warehouse_id=<warehouse_id>` when required):
+
+```bash
+databricks bundle run mrm_load_guidelines --profile <profile> --var catalog=<catalog> --var registry_schema=mrm_registry
+databricks bundle run mrm_frameworks_parse --params guidelines=ACME_Model_Policy_2026 --profile <profile> --var catalog=<catalog> --var registry_schema=mrm_registry
+```
+
+`mrm_frameworks_parse` runs `notebooks/14_parse_frameworks.py` with job parameter `guidelines`
+(comma-separated corpus keys; blank means only guidelines without an existing map). Naming a
+key explicitly can overwrite its existing map with a draft: retain the reviewed copy first.
+The `llm_endpoint` bundle variable selects the extraction model; `framework_ledger` selects
+the shared idempotency ledger. The job reuses parsed corpus text, rather than reparsing the
+source document. It writes `maps/<framework_id>.yaml` and `notes/<framework_id>.txt` under
+`/Volumes/<catalog>/mrm_registry/frameworks/`. Inspect the notes for rejected or changed output.
+The job's `load_frameworks` task then runs `notebooks/13_load_frameworks.py`, even if another
+source failed parsing, to load maps that were successfully written.
+
+The document owner confirms the authoritative source edition. The framework/control owner
+and an independent reviewer check each extracted unit, quote, mapping rationale and unmapped
+requirement against that source. Record their approval in the reviewed YAML:
+
+```yaml
+review: approved
+reviewed_by: Model risk committee
+reviewed_at: "2026-12-11"
+```
+
+These fields record a human approval; the schema validates their presence and date format,
+not the reviewer's authority. Keep the approval evidence and reviewed map in your fork's
+`frameworks/<framework_id>.yaml`, and upload the reviewed file to the existing volume:
+
+```bash
+databricks fs cp frameworks/ACME_Model_Policy_2026.yaml dbfs:/Volumes/<catalog>/mrm_registry/frameworks/maps/ACME_Model_Policy_2026.yaml --overwrite --profile <profile>
+databricks bundle run mrm_refresh --profile <profile> --var catalog=<catalog> --var registry_schema=mrm_registry
+```
+
+Refresh runs `13_load_frameworks.py` as task `load_frameworks` after rule assessment. There is
+no separate `mrm_load_frameworks` bundle job. The loader validates every map before replacing
+`controls` and `framework_requirements` and snapshots `control_status_history`. It loads both
+`draft` and `approved` maps and warns about drafts; `framework_status.review` preserves that
+label. A draft can therefore display status without constituting an approved interpretation.
+Setup re-seeds maps from Git and overwrites matching filenames, so preserve reviewed edits
+in the fork. Synchronize Lakebase after loading for the app to see the new map and evidence.
+
+An active rule's `controls:` list connects its findings to universal controls. Independent
+reviewers use **Controls and attestations → Attest** on the model page for documentary
+controls: `met` requires an evidence link, `not_met` records a gap, and `not_applicable`
+records the applicability judgment. The owner/developer cannot attest their own model;
+expiry and version scope limit which attestations count. One attestation can support every
+framework mapped to the same control.
+
+`control_status` is per model/control: `gap`, `pending` or `evidenced`. `framework_status`
+rolls the mapped controls up per model/requirement: `gap` if a control fails, `pending` if one
+is unassessed, `evidenced` if all are evidenced, and `unmapped` if no controls are mapped.
+An evidenced result reports available evidence, not control effectiveness or compliance.
+Inspect **Frameworks** for requirement readiness and **Coverage** for rule results.
+
+If a requirement needs a new automated evidence check, follow sections 6–8 instead:
+`mrm_propose_rules` writes `rule_candidates`; acceptance/export leaves rules proposed until a
+reviewed Git pack explicitly activates them. Framework extraction does not generate or
+activate executable rules, and rule acceptance does not approve a framework map. Preserve
+`controls:` IDs on reviewed active rules to connect them to framework reporting.
 
 ## 3. Prepare the workspace and source
 
@@ -262,6 +361,30 @@ When the app uses Lakebase, run the documented synchronization after guideline l
 after refresh. Otherwise the app continues to show its last published corpus and findings.
 Retain the pack commit, reviewer evidence, source digest and test results with the control
 release. A pack release does not approve individual models.
+
+Framework maps connect requirements to the universal control vocabulary in
+`osfi_mrm.frameworks.contract`; they are distinct from imported Excel requirement rows.
+The Excel framework import helpers live in `osfi_mrm.framework_import`. The
+`osfi_mrm.frameworks` package contains the framework mapping/parser workflow.
+Use **Frameworks** to inspect requirement readiness and **Attest** on a model's control to
+record documentary evidence. The app checks the signed-in user and writes attestations with
+its service principal to `control_attestations`; an attestation is neither a performance
+evaluation nor a model approval.
+
+Model sign-off follows contract 0.3: the owner or developer first submits **Request review**
+for the harvested version; separate reviewers and approvers then record decisions against that
+trusted submission. Core refresh reads canonical `evidence_packs` from a configured publisher.
+The sample walkthroughs offer a separate explicit `publish-evidence` step before **Request
+review**: `lifecycle_step=publish-evidence,model_version=<version>` for the MLflow ML sample,
+or `class_step=publish-evidence` with the same model class and revision parameters for the
+other samples. This restricted publisher stores synthetic evaluation-only canonical JSON and
+its hash/artifact reference for allowlisted managed samples in the unchanged default placeholder.
+Institutional models use a trusted external publisher's configured source instead. Publication
+never grants approval; changed pack content stales an existing approval and needs renewed
+review and approval. Passing evaluations, complete control maps and the printable app
+page do not satisfy the deployment gate without a published pack and a matching hash on the
+latest approver decision. Missing or changed hashes block serving/use. Synchronize Lakebase
+workflow records back to UC before relying on its deployment functions.
 
 ## 9. Operate and revise controls
 

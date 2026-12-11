@@ -28,7 +28,7 @@ The accelerator measures a published appetite against the approved inventory on 
 
 5. **Remediation.** **Record remediation** on the app's Risk appetite page, or
    `POST /api/appetite/remediations` with the plan and a due date. It is a decision
-   (`role = committee`, `decision = remediate`) recorded as the signed-in user, append-only, in
+   (`role = committee`, `decision = remediate`) attributed to the signed-in user, append-only, in
    `signoff_decisions`. A blocking limit stops blocking once a plan is recorded after the breach
    started.
 

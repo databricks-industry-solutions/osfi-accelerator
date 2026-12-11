@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from osfi_mrm.config import Settings, declare_widgets
-from osfi_mrm.frameworks import MAX_BYTES, excel_elements, source_hash
+from osfi_mrm.framework_import import MAX_BYTES, excel_elements, source_hash
 from osfi_mrm.guidelines import (
     derived_statements,
     guideline_key,

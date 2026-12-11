@@ -38,24 +38,17 @@ _EXAMPLE_RULE = {
     "dimension": "data_lineage",
     "requirement": "3.2",
     "requirement_title": "Data used to develop the model is suitable for the intended use",
-    "when": {
-        "count": "edges",
-        "where": {"field": "edge_type", "op": "eq", "value": "data"},
-        "op": "eq",
-        "value": 0,
-    },
-    "outcomes": [
-        {
-            "severity": "warn",
-            "message": "No data lineage edge recorded for this model.",
-            "detail": "No edge with edge_type='data' found in lineage_edges.",
-        }
-    ],
+    "controls": ["data.lineage"],
+    "when": {"count": "edges", "where": {"field": "edge_type", "op": "eq", "value": "data"},
+             "op": "eq", "value": 0},
+    "outcomes": [{"severity": "warn", "message": "No data lineage edge recorded for this model.",
+                  "detail": "No edge with edge_type='data' found in lineage_edges."}],
 }
 
 LANGUAGE = """Rule format (JSON):
 {"id": "<prefix>.<area>.<name>", "title": str, "dimension": snake_case gap dimension,
  "requirement": the guideline's own anchor (e.g. "3.6" or "Appendix 1"), "requirement_title": str,
+ "controls": [ids from the universal control catalog that this check evidences],
  "when": CONDITION, "outcomes": [{"when": CONDITION (optional, omit on the last),
  "severity": "info"|"warn"|"high", "message": str, "detail": str}]}
 
@@ -69,6 +62,13 @@ lte (one value). message/detail may use {field} or {field!r} for top-level model
 The rule's "when" describes the GAP (the condition under which evidence is missing)."""
 
 
+def _control_catalog() -> str:
+    from osfi_mrm.frameworks.contract import load_controls
+
+    return "\n".join(f"- {c['id']}: {c['title']}" for c in load_controls()
+                     if not c.get("deprecated"))
+
+
 def system_prompt(rule_prefix: str) -> str:
     return f"""You convert supervisory guidance into deterministic evidence checks for a model
 risk registry. You only write rules that can be decided from the evidence fields listed below; a
@@ -78,6 +78,9 @@ rule flags a model when the evidence a supervisor would expect is ABSENT or cont
 
 Evidence vocabulary (use only these fields):
 {evidence.describe()}
+
+Universal control catalog (name in "controls" the ones the rule evidences):
+{_control_catalog()}
 
 Example rule:
 {json.dumps(_EXAMPLE_RULE, indent=1)}

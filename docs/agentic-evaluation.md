@@ -75,7 +75,7 @@ Leave `model_keys` blank to assess every registered model in the registry. For e
      trained by a job.
 
    Long fields are truncated so that the submission fits the model's context window.
-2. **Plan** (`osfi_mrm.prevalidation.engine.plan`). One model call maps the guideline's real table
+2. **Plan** (`plan` in `apps/mrm/mrm_agent/engine.py`). One model call maps the guideline's real table
    of contents onto six MRM domains: governance; data; development; testing; review, deployment
    and documentation; and fairness. Sections with no assessable requirement are dropped. Section
    ids that are not in the table of contents are ignored. The planner also judges from the model's

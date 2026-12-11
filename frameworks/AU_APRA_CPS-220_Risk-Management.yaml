@@ -1,0 +1,210 @@
+contract: osfi-mrm/framework@1
+framework_id: AU_APRA_CPS-220_Risk-Management
+title: Prudential Standard CPS 220 — Risk Management
+issuer: APRA
+jurisdiction: Australia
+source:
+  document: AU_APRA_CPS-220_Risk-Management.pdf
+  url: https://www.apra.gov.au
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: Objectives and key requirements of this Prudential Standard
+  page: 4
+  quote: This Prudential Standard requires an APRA-regulated institution and a Head of a group to have
+    systems for identifying, measuring, evaluating, monitoring, reporting, and controlling or mitigating
+    material risks that may affect its ability, or the ability of the group it heads, to meet its obligations
+    to depositors and/or policyholders.
+  title: Objectives and key requirements of this Prudential Standard
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "maintain a risk management framework that is appropriate to the size,
+    business mix and complexity of the institution or group"; governance.roles: "The Board of an APRA-regulated
+    institution and the Board of a Head of a group, respectively, are ultimately responsible for having
+    a risk management framework"'
+- id: Use of group risk management by an APRA-regulated institution
+  page: 7
+  quote: An APRA-regulated institution that is part of a group or other corporate group may meet requirements
+    of this Prudential Standard using group risk management frameworks, policies, procedures or functions,
+    provided that the Board of the institution is satisfied that the requirements are met in respect of
+    that institution.
+  title: Use of group risk management by an APRA-regulated institution
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "the institution''s risk management framework must specifically take
+    into account risks arising from the group framework"'
+- id: Additional requirements of the Head of a group
+  page: 8
+  quote: the Head of a group must maintain processes to coordinate the identification, measurement, evaluation,
+    monitoring, reporting, and controlling or mitigation of all material risks across the group, in normal
+    times and periods of stress. The Head of a group must ensure its Board has a comprehensive group-wide
+    view of all material risks
+  title: Additional requirements of the Head of a group
+  controls:
+  - governance.roles
+  - governance.framework
+  rationale: 'governance.roles: "The group chief risk officer (CRO) cannot be the roles specified in paragraph
+    39 for any institution within the group"; governance.framework: "maintain processes to coordinate
+    the identification, measurement, evaluation, monitoring, reporting, and controlling or mitigation
+    of all material risks across"'
+- id: Risk management framework
+  page: 9
+  quote: An APRA-regulated institution must maintain a risk management framework for the institution that
+    enables it to appropriately develop and implement strategies, policies, procedures and controls to
+    manage different types of material risks, and provides the Board with a comprehensive institution-wide
+    view of material risks.
+  title: Risk management framework
+  controls:
+  - governance.framework
+  - data.quality
+  - testing.monitoring
+  - governance.roles
+  rationale: 'governance.framework: "maintain a risk management framework for the institution that enables
+    it to appropriately develop and implement strategies, policies, procedures and controls to"; data.quality:
+    "Data quality must be adequate for timely and accurate measurement, assessment and reporting on all
+    material risks across the institution"; testing.monitoring: "a review process to ensure that the risk
+    management framework is effective in identifying, measuring, evaluating, monitoring, reporting, and
+    controlling or"; governance.roles: "policies and procedures supporting clearly defined and documented
+    roles, responsibilities and formal reporting structures for the management of material risks"'
+- id: Risk appetite
+  page: 10
+  quote: An APRA-regulated institution must maintain an appropriate, clear and concise risk appetite statement
+    for the institution that addresses the institution's material risks. The Board is responsible for
+    setting the risk appetite of the institution and must approve the institution's risk appetite statement.
+  title: Risk appetite
+  controls:
+  - governance.risk_rating
+  - governance.framework
+  rationale: 'governance.risk_rating: "for each material risk, the maximum level of risk that the institution
+    is willing to operate within, expressed as a risk limit and based on its risk appetite,"; governance.framework:
+    "the process for monitoring compliance with each risk tolerance and for taking appropriate action
+    in the event that it is breached"'
+- id: Risk management strategy
+  page: 11
+  quote: An APRA-regulated institution must maintain an RMS for the institution that addresses each material
+    risk listed under paragraph 26. The RMS must be approved by the Board.
+  title: Risk management strategy
+  controls:
+  - governance.framework
+  - governance.roles
+  rationale: 'governance.framework: "describe the risk governance relationship between the Board of the
+    APRA-regulated institution, board committees of the APRA-regulated institution and senior"; governance.roles:
+    "summarise the role and responsibilities of the risk management function"'
+- id: Business plan
+  page: 11
+  quote: An APRA-regulated institution must maintain a written plan for the institution that sets out
+    its approach for the implementation of its strategic objectives (business plan).
+  title: Business plan
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "An APRA-regulated institution must identify and consider the material
+    risks associated with the institution''s strategic objectives and business plan, and must"'
+- id: Policies and procedures
+  page: 12
+  quote: 'The policies and procedures required under subparagraph 30(b) must include: the process for
+    identifying and assessing material risks and controls; the process for the validation, approval and
+    use of any models to measure components of risk;'
+  title: Policies and procedures
+  controls:
+  - governance.framework
+  - validation.approval
+  - validation.independent_review
+  - testing.monitoring
+  - validation.periodic_review
+  - development.limitations
+  rationale: 'governance.framework: "the process for ensuring consistency across the risk management framework,
+    including the components identified under paragraph 23"; validation.approval: "the process for the
+    validation, approval and use of any models to measure components of risk"; validation.independent_review:
+    "the process for the validation, approval and use of any models to measure components of risk"; testing.monitoring:
+    "the process for monitoring, communicating and reporting risk issues, including escalation procedures
+    for the reporting of material events and incidents"; validation.periodic_review: "the process for
+    review of the risk management framework"; development.limitations: "the process for establishing,
+    implementing and testing mitigation strategies and control mechanisms for material risks"'
+- id: Risk management function
+  page: 13
+  quote: 'An APRA-regulated institution must have a designated risk management function for the institution
+    that, at a minimum: is responsible for assisting the Board of the APRA-regulated institution, board
+    committees of the APRA-regulated institution and senior management of the institution to maintain
+    the risk management framework;'
+  title: Risk management function
+  controls:
+  - governance.roles
+  - governance.framework
+  - validation.independent_review
+  rationale: 'governance.roles: "An APRA-regulated institution must designate a person to be responsible
+    for that function, referred to in this standard as a CRO."; governance.framework: "is required to
+    notify the Board of any significant breach of, or material deviation from, the risk management framework";
+    validation.independent_review: "is operationally independent"'
+- id: Compliance function
+  page: 14
+  quote: An APRA-regulated institution must have a designated compliance function that assists senior
+    management of the institution in effectively managing compliance risks. The compliance function must
+    be adequately staffed by appropriately trained and competent persons who have sufficient authority
+    to perform their role effectively, and have a reporting line independent from business lines.
+  title: Compliance function
+  controls:
+  - governance.roles
+  rationale: 'governance.roles: "adequately staffed by appropriately trained and competent persons who
+    have sufficient authority to perform their role effectively, and have a reporting line"'
+- id: Review of the risk management framework
+  page: 14
+  quote: An APRA-regulated institution must ensure that compliance with, and the effectiveness of, the
+    risk management framework of the institution is subject to review by internal and/or external audit
+    at least annually.
+  title: Review of the risk management framework
+  controls:
+  - validation.independent_review
+  - validation.periodic_review
+  - governance.framework
+  - validation.issue_management
+  rationale: 'validation.independent_review: "subject to a comprehensive review by operationally independent,
+    appropriately trained and competent persons"; validation.periodic_review: "subject to review by internal
+    and/or external audit at least annually"; governance.framework: "the RMS accurately documents the
+    key elements of the risk management framework that give effect to the strategy for managing risk";
+    validation.issue_management: "Where a material change to the size, business mix and complexity of
+    the operations is identified outside the review required in paragraph 45, the APRA-regulated"'
+- id: Risk management declaration
+  page: 15
+  quote: The Board of an APRA-regulated institution must make an annual declaration to APRA on risk management
+    of the institution (risk management declaration) that must satisfy the requirements set out in Attachment
+    A to this Prudential Standard.
+  title: Risk management declaration
+  controls:
+  - governance.roles
+  - governance.framework
+  rationale: 'governance.roles: "The declaration must be signed by the chairperson of the Board and the
+    chairperson of the Board Risk Committee."; governance.framework: "The Board of an APRA-regulated institution
+    must qualify the risk management declaration of the institution if there has been any significant
+    breach of, or"'
+- id: Notification requirements
+  page: 16
+  quote: 'An APRA-regulated institution must notify APRA as soon as practicable, and no more than 10 business
+    days, after it becomes aware: of a significant breach of, or material deviation from, the risk management
+    framework of the institution; or that the risk management framework of the institution did not adequately
+    address a material risk.'
+  title: Notification requirements
+  controls:
+  - governance.framework
+  - validation.issue_management
+  rationale: 'governance.framework: "notify APRA as soon as practicable, and no more than 10 business
+    days, after it becomes aware of a significant breach of, or material deviation from, the risk"; validation.issue_management:
+    "notify APRA as soon as practicable, and no more than 10 business days, after it becomes aware of
+    any material or prospective material changes to the size,"'
+- id: Attachment A – Risk Management Declaration
+  page: 17
+  quote: the institution has in place systems for ensuring compliance with all prudential requirements;
+    the systems and resources that are in place for identifying, measuring, evaluating, monitoring, reporting,
+    and controlling or mitigating material risks, and the risk management framework, are appropriate to
+    the institution
+  title: Attachment A – Risk Management Declaration
+  controls:
+  - governance.framework
+  - governance.roles
+  - validation.independent_review
+  rationale: 'governance.framework: "the risk management and internal control systems in place are operating
+    effectively and are adequate having regard to the risks of the institution they are"; governance.roles:
+    "the systems and resources that are in place for identifying, measuring, evaluating, monitoring, reporting,
+    and controlling or mitigating material risks, and the"; validation.independent_review: "the institution
+    has a RMS that complies with this Prudential Standard, and the institution has complied with each
+    measure and control described in the RMS"'

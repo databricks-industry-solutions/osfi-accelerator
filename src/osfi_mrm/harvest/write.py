@@ -319,9 +319,11 @@ def write_rule_catalog(spark, catalog: str, registry_schema: str, rows: list[dic
     from pyspark.sql.types import ArrayType, StringType, StructField, StructType, TimestampType
 
     names = ("pack", "pack_version", "guideline", "rule_id", "dimension", "requirement",
-             "requirement_title", "title", "status", "severities", "citation", "source")
+             "requirement_title", "title", "status", "severities", "citation", "source",
+             "controls")
+    arrays = ("severities", "controls")
     schema = StructType(
-        [StructField(n, ArrayType(StringType()) if n == "severities" else StringType(), True)
+        [StructField(n, ArrayType(StringType()) if n in arrays else StringType(), True)
          for n in names]
         + [StructField("loaded_at", TimestampType(), True)]
     )

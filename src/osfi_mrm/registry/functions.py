@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from osfi_mrm.registry.ops import approved_predicate
+
 
 def assistant_function_ddl(catalog: str, registry_schema: str) -> list[str]:
     get_model_gaps_ddl = f"""
@@ -35,12 +37,16 @@ RETURN (
     r = f"{catalog}.{registry_schema}"
     # Native read paths for sign-off: callable from SQL, Genie, notebooks, a deployment job's
     # approval gate, and the Databricks managed MCP server for UC functions.
+    # Sign-off data contract 0.3, section 6 (deployment rule), plus the E-23 3.4 review triggers:
+    # the latest approver decision is approve or condition, its evidence_hash is known and equals
+    # the version's current hash in evidence_packs, and the state is approved or conditional (not
+    # stale, not review_due, not decommissioned). A missing hash on either side is false.
     is_approved_ddl = f"""
 CREATE OR REPLACE FUNCTION {r}.is_approved(model_key STRING, model_version STRING)
 RETURNS BOOLEAN
-COMMENT 'True when the given model version has a current approver decision of approve or condition (signoff_status approved or conditional). Use it to gate deployment: an unapproved, rejected, breached or overdue version returns false (E-23 3.4).'
+COMMENT 'Deployment gate (sign-off data contract 0.3, section 6, plus E-23 3.4 review triggers). True only when the latest approver decision for the version is approve or condition, that decision carries an evidence_hash equal to the version current hash in evidence_packs, and signoff_status is approved or conditional. False when either hash is missing, and for a pending, rejected (including any decision value other than approve or condition), stale, breached, overdue, changed or decommissioned version.'
 RETURN coalesce((
-    SELECT max(signoff_state IN ('approved', 'conditional'))
+    SELECT max({approved_predicate()})
     FROM {r}.signoff_status
     WHERE model_key = is_approved.model_key AND model_version = is_approved.model_version
 ), false)
@@ -60,10 +66,10 @@ RETURN (
     due_ddl = f"""
 CREATE OR REPLACE FUNCTION {r}.list_models_due_for_review()
 RETURNS STRING
-COMMENT 'Newline-joined model_key: state for every model waiting for a decision or due for review (pending or review_due), for the review queue (E-23 3.4).'
+COMMENT 'Newline-joined model_key: state for every model waiting for a decision or due for review (pending, stale or review_due), for the review queue (E-23 3.4).'
 RETURN (
     SELECT coalesce(array_join(collect_list(concat(model_key, ': ', signoff_state)), '\n'), '')
-    FROM {r}.signoff_status WHERE signoff_state IN ('pending', 'review_due')
+    FROM {r}.signoff_status WHERE signoff_state IN ('pending', 'stale', 'review_due')
 )
 """
     appetite_ddl = f"""
@@ -82,7 +88,7 @@ RETURN (
     board_ddl = f"""
 CREATE OR REPLACE FUNCTION {r}.board_summary()
 RETURNS STRING
-COMMENT 'Board / senior-management summary of model risk now: models by risk tier with approved, due for review, breached and high-severity findings; models by origin; open exemptions. One line per fact. Pair with appetite_summary() and material_changes(since).'
+COMMENT 'Board / senior-management summary of model risk now: models by risk tier with approved (signoff_state approved or conditional), due for review, breached and high-severity findings; models by origin; open exemptions. One line per fact. Pair with appetite_summary() and material_changes(since).'
 RETURN (
     SELECT concat_ws('\n',
       (SELECT concat('models: ', count(*), '; approved: ', count_if(approved), '; due for review: ',

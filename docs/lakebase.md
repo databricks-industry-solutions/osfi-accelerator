@@ -8,8 +8,8 @@ Autoscaling projects and `databricks postgres`, never the retired provisioned da
 ## Data ownership and freshness
 
 Unity Catalog owns harvested inventory, evaluations, findings, guidelines and monitoring evidence.
-Lakebase owns interactive decisions. `mrm_app.lakebase_sync` exports local decisions to UC using an
-idempotent decision-ID MERGE, imports evidence, merges historical UC decisions without replacing
+Lakebase owns interactive review requests, decisions, conditions and control attestations. `mrm_app.lakebase_sync` exports local workflow records to UC using
+idempotent key-based MERGEs, imports evidence, merges historical UC decisions without replacing
 local decisions, and publishes one atomic PostgreSQL transaction. Live PostgreSQL views recompute
 sign-off state and remediation blocking immediately after a decision; no warehouse refresh or
 app restart intervenes. A failed publication rolls back PostgreSQL; retrying the UC export does
@@ -30,26 +30,33 @@ monitor failures there. Never attach a read-only synced-table destination as the
    subcommand help for the installed CLI. Provisioning does not occur on app startup.
 2. Use the selected endpoint's host, endpoint resource path and PostgreSQL database name.
    Select an administrator/sync identity to own the dedicated schema. Grant it UC read access and
-   `MODIFY` on UC `signoff_decisions`. Keep the sync identity outside ordinary app access.
+   `MODIFY` on the UC operational tables exported by sync. Keep the sync identity outside ordinary app access.
 3. Enable app user authorization for `postgres` (database credential generation) and
-   `iam.current-user:read` (verified identity), as well as existing SQL/Genie/files/serving scopes.
-   The bundle requests these scopes. Workspace policy may require administrator approval.
-4. Create a Lakebase OAuth login role for **each caller** using the Lakebase Roles UI or the
-   supported role-management API. Match the verified Databricks username exactly. Grant each
-   caller connection access to the selected endpoint/database and PostgreSQL schema usage and
-   SELECT on registry tables/views. Grant authorized reviewers/approvers **INSERT only** on
-   `signoff_decisions`. No ordinary caller needs CREATE, UPDATE, DELETE or TRUNCATE.
-   Restrict table access or apply PostgreSQL row security where institution policy requires it.
-   Unity Catalog grants do not transfer automatically to PostgreSQL. The app fails closed when
-   a role, endpoint permission or table grant is missing.
+   `iam.current-user:read` (verified identity), as well as SQL/Genie/files/serving scopes.
+   Workspace policy may require administrator approval.
+4. Create a Lakebase OAuth login role for each caller, matching the verified Databricks username.
+   Grant connection access, schema usage and SELECT on the required registry tables/views.
+   People and groups receive no INSERT, UPDATE, DELETE, TRUNCATE or schema CREATE privilege.
+5. Create the app service principal's PostgreSQL role separately. Grant schema usage and the
+   writes required by the app on `signoff_submissions`, `signoff_decisions`,
+   `signoff_conditions` and `control_attestations`, including the guarded condition mark-met
+   UPDATE. Keep schema ownership and sync privileges with the administrator/sync identity.
+   Revoke inherited write privileges from people. UC grants do not transfer to PostgreSQL.
 
-The application resolves `current_user.me()` with the forwarded credential, generates a database
-credential with that caller's SDK client, and logs into PostgreSQL as that caller. PostgreSQL
-`current_user` supplies `decided_by`; the app never trusts forwarded email for an audit identity.
-It does not use the auto-injected service-principal `PGUSER`. Account-group checks on decision
-submission still use the caller's native warehouse `is_account_group_member` function. Genie and
-volume/model APIs also remain Databricks-native. Lakebase mode requires a forwarded user token;
-`MRM_LOCAL_DEV=1` alone cannot bypass this requirement.
+Contract 0.3 integration replaces the earlier caller-write implementation. Reads use the caller's
+PostgreSQL connection; account-group checks remain native warehouse checks with that user's token.
+The app verifies the proxy identity header against the authenticated caller before writing and
+records that user as `submitted_by`, `decided_by`, `met_by` or `attested_by`, with
+`identity_source = 'app_proxy_header'` and `source_system = 'mrm_app'`. The service principal is the
+storage writer, not the human audit actor. Decision and condition writes use the integrated
+transactional workflow; an incomplete condition set must never become an effective approval.
+Genie and volume/model APIs remain Databricks-native. Lakebase requires a forwarded user token;
+`MRM_LOCAL_DEV=1` alone cannot bypass it.
+
+Before enabling Lakebase on an existing installation, deploy the SP writer and workflow
+transaction integration together with the additive sync migration described below. Verify the
+four operational tables, trusted review submissions, condition verification and control
+attestations end to end. Do not grant caller writes to work around an incomplete upgrade.
 
 ## Migrate and deploy
 
@@ -79,20 +86,25 @@ PYTHONPATH=src:apps/mrm python -m mrm_app.lakebase_sync --profile <profile>
 ```
 
 The command creates the dedicated schema, tables, live views and indexes, then prints published
-row counts. It does not drop existing objects or erase local decisions. A schema type change
-requires an explicit migration before re-running sync; mismatched columns abort publication.
-Grant caller privileges after this initial run. Keep a database backup before any upgrade.
+row counts. It does not drop existing objects or erase local decisions. The additive migration adds missing contract columns and operational tables while retaining
+local workflow history. It must preserve existing decisions, conditions, submissions and
+attestations; UC imports must not overwrite newer local workflow updates. Incompatible type
+changes require an explicit migration and must abort publication rather than dropping data.
+Grant caller read privileges and the separate SP writer privileges after initial sync. Keep a
+database backup before any upgrade and verify the migration on a representative copy.
 
 Deploy the existing bundle with `--profile <profile>` and these explicit variables:
 `app_backend=lakebase`, `lakebase_host`, `lakebase_endpoint`, `lakebase_database`, `lakebase_schema`,
 plus the existing catalog/warehouse variables. These values identify an existing selected
 endpoint; the bundle does not create or silently select a database. Preserve the selected
-endpoint's access grants separately. No app resource attachment can substitute for the caller
-roles required by this authorization model.
+endpoint's access grants separately. No app resource attachment substitutes for the caller read roles and SP writer privileges.
 
-Validate `/api/health/whoami` reports `backend: lakebase`. Open a model, record an independent
+Validate `/api/health/whoami` reports `backend: lakebase`. Open a model, submit a review request as the owner/developer, record an independent
 review and approval with separate authorized users, and confirm the sign-off queue updates
-immediately. Run sync and confirm the same decision IDs appear in UC. Check ordinary registry
+immediately. Run sync and confirm the same submission, decision, condition and attestation IDs appear in UC.
+Verify caller-role direct writes fail, missing review requests are refused, condition mark-met
+is guarded, and missing or changed canonical pack hashes block UC `is_approved()`.
+Passing lifecycle evaluations alone must not open that gate. Check ordinary registry
 page reads generate no warehouse statement executions. Measure cold/warm page latency in the
 target workspace; local PostgreSQL tests do not establish a cloud latency SLA.
 

@@ -9,7 +9,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from osfi_mrm import frameworks, guidelines
+from osfi_mrm import framework_import as frameworks
+from osfi_mrm import guidelines
 from osfi_mrm.rules.candidates import _EXAMPLE_RULE, candidate_rows
 from osfi_mrm.rules.review import checked_rule, export_candidates, review_candidate
 
@@ -173,3 +174,22 @@ def test_review_detects_concurrent_change():
     store.interfere = True
     with pytest.raises(RuntimeError, match="Concurrent candidate review"):
         review_candidate(store, {}, row["candidate_id"], "accepted", "Source and cases reviewed.")
+
+
+def test_workbook_requirements_form_separate_framework_excerpts():
+    from osfi_mrm.frameworks.extract import group_elements
+
+    pages, headings = group_elements([
+        (None, "section_header", "Controls row 2: R-1"),
+        (None, "paragraph", "Record lineage before review."),
+        (None, "section_header", "Controls row 3: R-2"),
+        (None, "paragraph", "Monitor performance after deployment."),
+    ])
+    assert pages == [
+        (1, "Controls row 2: R-1\nRecord lineage before review."),
+        (2, "Controls row 3: R-2\nMonitor performance after deployment."),
+    ]
+    assert headings == {1: ["Controls row 2: R-1"], 2: ["Controls row 3: R-2"]}
+    assert group_elements([(0, "paragraph", "PDF first page"), (1, "paragraph", "PDF second page")])[0] == [
+        (1, "PDF first page"), (2, "PDF second page")
+    ]

@@ -1,8 +1,8 @@
 """Explicit, transactional UC <-> Lakebase synchronization.
 
 Run after the registry refresh, using an explicitly selected workspace profile. Lakebase owns
-interactive decisions; UC owns harvested evidence. Never overwrite local decisions with a
-snapshot. A Postgres advisory lock serializes sync workers, and publication commits atomically.
+interactive signoff records and attestations; UC owns harvested evidence. Never replace local
+operational records with a snapshot. A Postgres advisory lock serializes sync workers, and publication commits atomically.
 """
 
 from __future__ import annotations
@@ -16,7 +16,22 @@ from mrm_app.lakebase import postgres_sql
 from mrm_app.settings import Settings, identifier
 from mrm_app.sql import SqlExecutor, StatementError
 
-LIVE_VIEWS = ("mrm_scorecard", "signoff_status", "prevalidation_latest")
+# Export prerequisites before decisions so remote approvals never precede their conditions.
+OWNED = {
+    "signoff_submissions": "submission_id",
+    "signoff_conditions": "condition_id",
+    "control_attestations": "attestation_id",
+    "signoff_decisions": "decision_id",
+}
+MET_FIELDS = ("met_at", "met_by", "met_note", "met_op_id")
+
+LIVE_VIEWS = (
+    "mrm_scorecard",
+    "signoff_status",
+    "prevalidation_latest",
+    "control_status",
+    "framework_status",
+)
 TABLES = (
     "model_inventory",
     "evaluation_runs",
@@ -26,6 +41,9 @@ TABLES = (
     "model_documentation",
     "rule_catalog",
     "rule_candidates",
+    "signoff_submissions",
+    "signoff_conditions",
+    "control_attestations",
     "signoff_decisions",
     "prevalidation_runs",
     "prevalidation_findings",
@@ -39,6 +57,10 @@ TABLES = (
     "guideline_catalog",
     "guideline_elements",
     "guideline_sections",
+    "controls",
+    "framework_requirements",
+    "control_status_history",
+    "evidence_packs",
 )
 
 
@@ -90,14 +112,103 @@ def _adapt(value, dtype):
     return value
 
 
-def synchronize(source, conn, catalog, schema, pg_schema):
-    """Publish evidence and return local decisions to UC; retry safely after any failure.
+def _migrate(conn, pg_schema, table, columns):
+    """Add nullable columns before export; never coerce existing operational data."""
+    from psycopg import sql
+
+    target = sql.SQL("{}.{}").format(sql.Identifier(pg_schema), sql.Identifier(table))
+    conn.execute(
+        sql.SQL("CREATE TABLE IF NOT EXISTS {} ({})").format(
+            target,
+            sql.SQL(", ").join(
+                sql.SQL("{} {}").format(sql.Identifier(n), sql.SQL(pg_type(t))) for n, t in columns
+            ),
+        )
+    )
+    existing = {
+        r["name"]: r["dtype"]
+        for r in conn.execute(
+            "SELECT a.attname AS name, format_type(a.atttypid, a.atttypmod) AS dtype "
+            "FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid "
+            "JOIN pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = %s AND c.relname = %s AND a.attnum > 0 AND NOT a.attisdropped",
+            (pg_schema, table),
+        ).fetchall()
+    }
+    for name, dtype in columns:
+        expected = pg_type(dtype)
+        actual = existing.get(name)
+        canonical = expected.replace("timestamp", "timestamp without time zone")
+        if actual is not None and actual != canonical:
+            raise ValueError(
+                f"Incompatible Lakebase type for {table}.{name}: {actual}; expected {canonical}"
+            )
+        if actual is None:
+            conn.execute(
+                sql.SQL("ALTER TABLE {} ADD COLUMN {} {}").format(
+                    target, sql.Identifier(name), sql.SQL(expected)
+                )
+            )
+    if table in OWNED:
+        key = OWNED[table]
+        if key not in dict(columns):
+            raise ValueError(f"Missing primary identifier: {table}.{key}")
+        # Building the index also fails closed on legacy duplicate identifiers.
+        conn.execute(
+            sql.SQL("CREATE UNIQUE INDEX IF NOT EXISTS {} ON {} ({})").format(
+                sql.Identifier(f"mrm_{table}_{key}_uidx"), target, sql.Identifier(key)
+            )
+        )
+
+
+def _export(source, conn, params, pg_schema, table, columns):
+    from psycopg import sql
+
+    key = OWNED[table]
+    local = conn.execute(
+        sql.SQL("SELECT * FROM {}.{}").format(sql.Identifier(pg_schema), sql.Identifier(table))
+    ).fetchall()
+    names = [n for n, _ in columns]
+    for row in local:
+        if row[key] is None:
+            raise ValueError(f"Missing primary identifier: {table}.{key}")
+        payload = dict(params)
+        values = []
+        for name, dtype in columns:
+            value = row[name]
+            payload[name] = json.dumps(value) if isinstance(value, (list, dict)) else value
+            expr = f":{name}"
+            if pg_type(dtype) == "json" or dtype.lower().startswith("array<"):
+                expr = f"from_json(:{name}, '{dtype}')"
+            elif dtype.lower() in ("timestamp", "timestamp_ntz", "date"):
+                expr = f"CAST(:{name} AS {dtype})"
+            values.append(f"{expr} AS `{name}`")
+        update = ""
+        if table == "signoff_conditions":
+            update = (
+                "WHEN MATCHED AND t.met_at IS NULL AND s.met_at IS NOT NULL THEN UPDATE SET "
+                + ", ".join(f"t.{n} = s.{n}" for n in MET_FIELDS)
+                + " "
+            )
+        source.run(
+            f"MERGE INTO IDENTIFIER(:catalog || '.' || :schema || '.{table}') t "
+            f"USING (SELECT {', '.join(values)}) s ON t.{key} = s.{key} "
+            + update
+            + f"WHEN NOT MATCHED THEN INSERT ({', '.join('`' + n + '`' for n in names)}) "
+            f"VALUES ({', '.join('s.`' + n + '`' for n in names)})",
+            payload,
+        )
+
+
+def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_source=None):
+    """Publish evidence and export local signoff/attestation records; retry after failures.
 
     Caller owns the Postgres transaction. Missing optional UC tables remain unavailable; a
     failure reading a present table aborts the entire publication. No table/view drops occur.
     """
     from psycopg import sql
 
+    from osfi_mrm.frameworks.store import control_status_view_ddl, framework_status_view_ddl
     from osfi_mrm.registry.ops import (
         prevalidation_latest_view_ddl,
         scorecard_view_ddl,
@@ -109,13 +220,34 @@ def synchronize(source, conn, catalog, schema, pg_schema):
     params = {"catalog": catalog, "schema": schema}
     conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"mrm-sync:{pg_schema}",))
     conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(pg_schema)))
+    packs = evidence_packs_source or f"{catalog}.{schema}.evidence_packs"
+    if len(packs.split(".")) != 3:
+        raise ValueError("Evidence packs source must be catalog.schema.table")
+    for part in packs.split("."):
+        identifier(part, "evidence packs source")
     metadata = {}
     for table in TABLES:
         try:
-            metadata[table] = _columns(source, table, params)
+            metadata[table] = _columns(
+                source,
+                packs.split(".")[2] if table == "evidence_packs" else table,
+                dict(zip(("catalog", "schema"), packs.split(".")[:2]))
+                if table == "evidence_packs"
+                else params,
+            )
         except StatementError as e:
             if not e.missing_object:
                 raise
+            if table == "evidence_packs":
+                raise ValueError(
+                    f"Required read-only evidence packs source {packs} is unavailable; "
+                    "configure MRM_EVIDENCE_PACKS to an existing contract 0.3 source"
+                ) from e
+            if table in OWNED:
+                raise ValueError(
+                    f"Required contract 0.3 table {catalog}.{schema}.{table} is unavailable; "
+                    "run the registry/framework schema setup before synchronization"
+                ) from e
             if table in (
                 "model_inventory",
                 "signoff_decisions",
@@ -124,68 +256,62 @@ def synchronize(source, conn, catalog, schema, pg_schema):
                 "prevalidation_findings",
             ):
                 raise
-    # Create empty tables before exporting decisions, so the first run follows the same path.
+    # Validate every table before the first remote write.
     for table, columns in metadata.items():
-        definitions = [
-            sql.SQL("{} {}").format(sql.Identifier(name), sql.SQL(pg_type(dtype)))
-            for name, dtype in columns
-        ]
-        if table == "signoff_decisions":
-            definitions.append(sql.SQL("UNIQUE (decision_id)"))
-        conn.execute(
-            sql.SQL("CREATE TABLE IF NOT EXISTS {}.{} ({})").format(
-                sql.Identifier(pg_schema), sql.Identifier(table), sql.SQL(", ").join(definitions)
-            )
-        )
-    # UC MERGE is idempotent even when a prior attempt exported before a Postgres rollback.
-    decisions = metadata["signoff_decisions"]
-    local = conn.execute(
-        sql.SQL("SELECT * FROM {}.signoff_decisions").format(sql.Identifier(pg_schema))
-    ).fetchall()
-    for row in local:
-        names = [name for name, _ in decisions]
-        values = []
-        payload = dict(params)
-        for name, dtype in decisions:
-            value = row[name]
-            payload[name] = json.dumps(value) if isinstance(value, (list, dict)) else value
-            expr = f":{name}"
-            if dtype.lower().startswith("array<"):
-                expr = f"from_json(:{name}, '{dtype}')"
-            elif dtype.lower() in ("timestamp", "timestamp_ntz", "date"):
-                expr = f"CAST(:{name} AS {dtype})"
-            values.append(f"{expr} AS `{name}`")
-        source.run(
-            "MERGE INTO IDENTIFIER(:catalog || '.' || :schema || '.signoff_decisions') t "
-            f"USING (SELECT {', '.join(values)}) s ON t.decision_id = s.decision_id "
-            f"WHEN NOT MATCHED THEN INSERT ({', '.join('`' + n + '`' for n in names)}) "
-            f"VALUES ({', '.join('s.`' + n + '`' for n in names)})",
-            payload,
-        )
+        _migrate(conn, pg_schema, table, columns)
+    for table in OWNED:
+        if table in metadata:
+            _export(source, conn, params, pg_schema, table, metadata[table])
     counts = {}
     for table, columns in metadata.items():
+        source_table = packs.split(".")[2] if table == "evidence_packs" else table
+        read_params = (
+            dict(zip(("catalog", "schema"), packs.split(".")[:2]))
+            if table == "evidence_packs"
+            else params
+        )
         rows = source.run(
-            f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{table}')", params
+            f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{source_table}')",
+            read_params,
         )
         target = sql.SQL("{}.{}").format(sql.Identifier(pg_schema), sql.Identifier(table))
-        if table != "signoff_decisions":
+        if table not in OWNED:
             # DELETE takes row locks; readers keep seeing the old committed snapshot.
             conn.execute(sql.SQL("DELETE FROM {}").format(target))
         insert = sql.SQL("INSERT INTO {} ({}) VALUES ({}){}").format(
             target,
             sql.SQL(",").join(sql.Identifier(n) for n, _ in columns),
             sql.SQL(",").join(sql.Placeholder() for _ in columns),
-            sql.SQL(
-                " ON CONFLICT (decision_id) DO NOTHING" if table == "signoff_decisions" else ""
-            ),
+            sql.SQL((f" ON CONFLICT ({OWNED[table]}) DO NOTHING") if table in OWNED else ""),
         )
         with conn.cursor() as cur:
             cur.executemany(
                 insert, [tuple(_adapt(row.get(n), t) for n, t in columns) for row in rows]
             )
+        if table == "signoff_conditions":
+            # Import remote mark-met operations only into still-unmet local rows. Never
+            # overwrite the winning actor/op-id tuple with a stale snapshot or retry.
+            with conn.cursor() as cur:
+                cur.executemany(
+                    sql.SQL(
+                        "UPDATE {} SET met_at=%s, met_by=%s, met_note=%s, met_op_id=%s "
+                        "WHERE condition_id=%s AND met_at IS NULL AND CAST(%s AS timestamp) IS NOT NULL"
+                    ).format(target),
+                    [
+                        tuple(row.get(n) for n in MET_FIELDS)
+                        + (row["condition_id"], row.get("met_at"))
+                        for row in rows
+                    ],
+                )
         counts[table] = len(rows)
-    # Views stay live: decisions and remediation changes appear on the next app read.
-    for factory in (scorecard_view_ddl, signoff_status_view_ddl, prevalidation_latest_view_ddl):
+    # Views stay live: decisions, conditions and attestations affect the next app read.
+    for factory in (
+        scorecard_view_ddl,
+        signoff_status_view_ddl,
+        prevalidation_latest_view_ddl,
+        control_status_view_ddl,
+        framework_status_view_ddl,
+    ):
         ddl = factory(catalog, schema).replace(f"{catalog}.{schema}.", f"{pg_schema}.")
         conn.execute(postgres_sql(ddl, pg_schema).replace("%%", "%"))
     conn.execute(
@@ -248,7 +374,12 @@ def main():
     source = SqlExecutor(client, settings.warehouse_id)
     with connection(client, settings) as conn:
         counts = synchronize(
-            source, conn, settings.catalog, settings.schema, settings.lakebase_schema
+            source,
+            conn,
+            settings.catalog,
+            settings.schema,
+            settings.lakebase_schema,
+            evidence_packs_source=settings.evidence_packs,
         )
     print(json.dumps({"published_rows": counts}))
 

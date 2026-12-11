@@ -3,13 +3,18 @@
 A small Flask app over the accelerator's registry tables. The bundle deploys it as
 `mrm-registry-<target>` (see `resources/app.yml`).
 
+The navigation (`mrm_app/static/index.html`):
+
 | Page | What it shows |
 |---|---|
 | Walkthrough | One model from training and registration through evaluation, independent approval, serving and monitoring; starts without loading registry tables |
-| Overview | Key figures and the model inventory, with risk tier, worst gap severity and sign-off state; retired models |
-| Model | One model's evidence pack: identity, historical evaluations, sign-off, findings, lineage and monitoring. Print it to PDF. Reviewers and approvers record decisions here |
+| Overview | Key figures and the model inventory, with risk tier, worst gap severity and sign-off state; models not in the inventory (with **Approve exemption**); retired models |
+| Model (from the Overview) | One model's evidence pack: documentation, historical evaluations, notebook, lineage, inventory and E-23 Appendix 1 record, model users, findings, monitoring, controls (with **Attest**), sign-off and conditions (with **Record a decision** and **Mark met**), and pre-validation. **Evidence pack (print / PDF)** prints it |
+| Frameworks | Readiness per framework map, across models or for one model, requirement by requirement |
 | Coverage | Rule packs by guideline and requirement, models failing each rule, agent-proposed rule candidates |
 | Sign-off | The sign-off queue by state |
+| Guidelines | The guideline catalog and which guidelines are loaded |
+| Risk appetite | Limits against actuals, mode and trend (with **Record remediation**); board reports (with **Record approved board pack**) |
 | Ask MRM | Genie over the registry tables |
 
 The REST API is under `/api`. Swagger UI is at `/swagger`.
@@ -20,19 +25,52 @@ as separate runs. The E-23 reference remains a standalone document under `docs/`
 
 ## Authentication
 
-Databricks Apps forwards the signed-in user's token in `X-Forwarded-Access-Token` with the
-scopes declared in `resources/app.yml`. Warehouse mode uses each caller's Unity Catalog grants
-for registry access. Lakebase mode connects as each caller's PostgreSQL role and uses PostgreSQL
-grants. Both modes retain native warehouse account-group checks when a person submits a
-decision. Ask MRM needs `CAN_RUN` on the Genie space and access to its UC tables. A deployed app
-rejects requests without a forwarded token.
+Every read and every check runs **on behalf of the signed-in user**; sign-off writes then run with
+the app's service principal (see [Writes](#writes)). Databricks Apps forwards the user's token
+(`X-Forwarded-Access-Token`) with the scopes in `user_api_scopes` (`resources/app.yml`): `sql`,
+`dashboards.genie`, `serving.serving-endpoints` (on-demand pre-validation) and `files.files`
+(guideline page images for citations). Each viewer needs `CAN_USE` on the app and the SQL
+warehouse, `USE CATALOG` / `USE SCHEMA` / `SELECT` on the registry schema, and `CAN_RUN` on the
+Genie space. A request without a forwarded token is rejected. Per-role grants are in
+[docs/L300-security-and-data-flows.md](../../docs/L300-security-and-data-flows.md#grants-per-role).
 
-Reviewers and approvers append decisions to `signoff_decisions`. The app also records exemptions,
-appetite remediation plans and board-report decisions there. Warehouse mode requires `MODIFY`
-on the table; Lakebase mode requires `INSERT` on its operational copy. The app enforces
-separation of duties. See [sign-off](../../docs/signoff.md) and
-[Lakebase permissions and synchronization](../../docs/lakebase.md). The app leaves source
-models, experiments and endpoints to the separate lifecycle jobs.
+## Writes
+
+The app writes only to its own registry tables:
+
+| Action | API | Table |
+|---|---|---|
+| **Request review** (model owner or developer) | `POST /api/signoff/submissions` | `signoff_submissions` |
+| **Record a decision** (reviewer, approver, security; needs a review request for the version) | `POST /api/signoff/decisions` | `signoff_decisions`; an approver's conditions also go to `signoff_conditions` |
+| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `signoff_conditions` (one `UPDATE`, once) |
+| **Approve exemption** | `POST /api/signoff/exemptions` | `signoff_decisions` |
+| **Record remediation** | `POST /api/appetite/remediations` | `signoff_decisions` |
+| **Record approved board pack** | `POST /api/appetite/board-reports` | `signoff_decisions` |
+| **Attest** a control | `POST /api/frameworks/attestations` | `control_attestations` |
+
+**Every write above** follows the sign-off data contract 0.3, rule 6 (one point of
+modification):
+
+1. The app reads the user from the proxy header `X-Forwarded-Email` (else `X-Forwarded-User`) and
+   checks it against `current_user()` on the user's forwarded token. A missing header is `401`; a
+   different identity is `403`. Nothing is written.
+2. Every check (inventory, history, owner / developer / submitter / reviewer independence,
+   tier-policy and committee group membership, security attestation, appetite block, evidence
+   hash) runs with the user's token.
+3. Only then does the parameterized `INSERT` (or the one guarded `UPDATE` for **Mark met**) run with
+   the app's service principal (the SDK's default credentials) on the configured backend (warehouse or the integrated Lakebase writer).
+   `submitted_by` / `decided_by` / `met_by` / `attested_by` is the verified user (a decision's
+   `submitted_by` is the requester of the latest review request for its version), `identity_source` is
+   `app_proxy_header` and `source_system` is `mrm_app`. The request body cannot set any of them.
+   A decision's condition rows are written before the decision row, so a failure never leaves a
+   `condition` approval without its conditions. **Mark met** answers `409` if the guarded
+   `UPDATE` changed no row (another request marked it first).
+
+The setup job grants the service principal `SELECT, MODIFY` on `signoff_decisions`,
+`signoff_conditions`, `signoff_submissions` and `control_attestations`. People hold `SELECT` only: revoke direct and
+inherited `MODIFY` from people and groups, so the app is the one point of modification. See
+[docs/signoff.md](../../docs/signoff.md#who-can-write-the-decision-tables). The app never writes to
+source models, experiments or endpoints.
 
 ## Configuration
 
@@ -45,9 +83,14 @@ Set by the bundle as environment variables:
 | `MRM_REGISTRY_SCHEMA` | Registry schema (default `mrm_registry`) |
 | `MRM_BACKEND` | `warehouse` during migration, or `lakebase` after endpoint and role setup |
 | `PGHOST`, `PGDATABASE`, `LAKEBASE_ENDPOINT`, `MRM_LAKEBASE_SCHEMA` | Explicitly selected Lakebase connection and schema; see the migration guide |
+| `MRM_LLM_ENDPOINT` | Foundation model endpoint for on-demand pre-validation (bundle `llm_endpoint`) |
+| `MRM_EVIDENCE_PACKS` | The `evidence_packs` source, `catalog.schema.name`, read only (bundle `evidence_packs`; blank means `<catalog>.<schema>.evidence_packs`) |
+
+Read by the app but not set by the bundle: `MRM_LOCAL_DEV` (see below) and `MRM_LOG_LEVEL`
+(default `INFO`).
 
 The Genie space id is read from the registry schema property `osfi_mrm.genie_space_id`, which the
-setup job writes.
+setup job writes. The app resolves it on the first Ask request that finds it and caches it.
 
 ## Run locally
 
@@ -57,16 +100,21 @@ export DATABRICKS_WAREHOUSE_ID=<warehouse-id> MRM_CATALOG=<catalog> MRM_LOCAL_DE
 gunicorn mrm_app.wsgi:app -b 127.0.0.1:8080 --worker-class gthread --threads 8
 ```
 
-In warehouse mode, `MRM_LOCAL_DEV=1` uses the explicitly selected SDK profile or local credentials
-because no forwarded user token exists off-platform. Set `DATABRICKS_CONFIG_PROFILE` explicitly
-for local development. Lakebase mode still requires a forwarded caller token. Never enable
-local development mode on a deployed app.
+`MRM_LOCAL_DEV=1` uses your ambient SDK auth (a CLI profile or `DATABRICKS_HOST` /
+`DATABRICKS_TOKEN`) because there is no forwarded user token off-platform. Reads and sign-off writes
+then use the same ambient identity, recorded with `identity_source = 'current_user'`. The app
+refuses local-dev mode in the Databricks Apps runtime (`DATABRICKS_APP_NAME` or
+`DATABRICKS_APP_PORT` set): startup fails with a settings error, and each request without a
+forwarded token is refused with `401` even if `MRM_LOCAL_DEV=1`.
+
+Lakebase still requires a forwarded caller token; local-dev mode alone does not enable it.
+Select `DATABRICKS_CONFIG_PROFILE` explicitly for off-platform development.
 
 Tests: `uv run pytest tests/unit/app` from the repository root.
 
 ## Lakebase operational backend
 
 Use the [Lakebase migration guide](../../docs/lakebase.md) to select an Autoscaling endpoint,
-create caller roles, publish registry evidence and enable `app_backend=lakebase`. The app then
-reads and writes through caller-specific PostgreSQL pools; the guide describes two-way decision
+create caller read roles and the service-principal writer role, publish registry evidence and
+enable `app_backend=lakebase` after the contract 0.3 integration checks pass; the guide describes two-way decision
 synchronization, access grants, freshness and rollback.

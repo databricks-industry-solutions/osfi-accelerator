@@ -41,6 +41,13 @@ variables:
   llm_endpoint:
     description: Foundation-model serving endpoint used by the agents.
     default: databricks-claude-sonnet-4-6
+  evidence_packs:
+    description: >
+      Full three-part name (catalog.schema.name) of the evidence_packs table or view that the
+      system building evidence packs publishes (sign-off data contract 0.3, section 3.3). The
+      accelerator only reads it. The default is an empty placeholder in the registry schema that
+      setup creates when nothing of that name exists; point this at the publisher's object instead.
+    default: ${var.catalog}.${var.registry_schema}.evidence_packs
   appetite_emails:
     description: >
       Comma-separated email addresses the risk appetite breach alert notifies (E-23 1.2). Empty
@@ -63,15 +70,68 @@ variables:
         default: ${var.discovery_scopes}
       - name: llm_endpoint
         default: ${var.llm_endpoint}
+      - name: evidence_packs
+        default: ${var.evidence_packs}
       - name: warehouse_id
         default: ${var.warehouse_id}
       - name: appetite_emails
         default: ${var.appetite_emails}
       - name: workspace_dir
         default: ${workspace.root_path}
+  lifecycle_job_parameters:
+    description: Parameters for the single-model walkthrough.
+    type: complex
+    default:
+      - name: catalog
+        default: ${var.catalog}
+      - name: registry_schema
+        default: ${var.registry_schema}
+      - name: samples_schema
+        default: ${var.samples_schema}
+      - name: discovery_scopes
+        default: ${var.discovery_scopes}
+      - name: llm_endpoint
+        default: ${var.llm_endpoint}
+      - name: evidence_packs
+        default: ${var.evidence_packs}
+      - name: warehouse_id
+        default: ${var.warehouse_id}
+      - name: workspace_dir
+        default: ${workspace.root_path}
       - name: lifecycle_step
         default: train
       - name: model_version
+        default: ""
+  framework_ledger:
+    description: >
+      Lakebase Autoscaling project holding the parse idempotency ledger (resources/ledger.yml).
+      Shared by the parse frameworks job and the deployed parse agent. Blank disables the ledger.
+    default: osfi-mrm-ledger-${bundle.target}
+  frameworks_job_parameters:
+    description: Parameters of the parse frameworks job (the shared ones plus its own).
+    type: complex
+    default:
+      - name: catalog
+        default: ${var.catalog}
+      - name: registry_schema
+        default: ${var.registry_schema}
+      - name: samples_schema
+        default: ${var.samples_schema}
+      - name: discovery_scopes
+        default: ${var.discovery_scopes}
+      - name: llm_endpoint
+        default: ${var.llm_endpoint}
+      - name: evidence_packs
+        default: ${var.evidence_packs}
+      - name: warehouse_id
+        default: ${var.warehouse_id}
+      - name: appetite_emails
+        default: ${var.appetite_emails}
+      - name: workspace_dir
+        default: ${workspace.root_path}
+      - name: framework_ledger
+        default: ${var.framework_ledger}
+      - name: guidelines
         default: ""
 
 targets:

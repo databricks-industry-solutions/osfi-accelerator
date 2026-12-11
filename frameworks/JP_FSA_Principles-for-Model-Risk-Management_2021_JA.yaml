@@ -1,0 +1,216 @@
+contract: osfi-mrm/framework@1
+framework_id: JP_FSA_Principles-for-Model-Risk-Management_2021_JA
+title: モデル・リスク管理に関する原則 (Japanese original)
+issuer: JFSA
+jurisdiction: Japan
+source:
+  document: JP_FSA_Principles-for-Model-Risk-Management_2021_JA.pdf
+  url: https://www.fsa.go.jp/news/r3/ginkou/20211112/pdf_02.pdf
+review: draft
+generated_by: agent:databricks-claude-sonnet-4-6
+requirements:
+- id: 1.1.
+  page: 9
+  quote: 取締役会等及び上級管理職は、リスク管理態勢の一部として、モデル・リスクを包括的に管理するための強固なモデル・リスク管理態勢を構築すべきである。
+  title: 取締役会等及び上級管理職の責任
+  controls:
+  - governance.roles
+  - governance.framework
+  rationale: 'governance.roles: "取締役会等は、モデル・リスク管理の実施及び管理態勢の維持に関する責任を、上級管理職又は関連する委員会に委譲することができる。"; governance.framework:
+    "モデル・リスクを包括的に管理するための強固なモデル・リスク管理態勢を構築すべきである。"'
+- id: 1.2.
+  page: 9
+  quote: モデル・リスク管理態勢は、金融機関の特性、リスク・プロファイル、モデル・リスクの性質、モデル・リスクに対する許容度等と整合的でなければならない。
+  title: モデル・リスク管理態勢
+  controls:
+  - governance.framework
+  rationale: 'governance.framework: "モデル・リスク管理態勢は、業界の健全な実務慣行や、自社内外におけるモデル・リスク管理の失敗事例から得られた教訓も十分に考慮して構築されるべきである。"'
+- id: 1.3.
+  page: 9
+  quote: 金融機関は、モデル・リスク管理態勢とその業務を定めた方針・規程を整備すべきである。方針・規程には、モデルの定義、役割と責任、モデル・インベントリー、モデル開発、実装、検証等、モデル・リスク管理のすべての項目を網羅すべきである。
+  title: 方針・規程及び文書化
+  controls:
+  - governance.framework
+  - development.documentation
+  rationale: 'governance.framework: "金融機関は、モデル・リスク管理態勢とその業務を定めた方針・規程を整備すべきである。"; development.documentation:
+    "金融機関は、モデル・リスク管理における各プロセスの結果を適切に文書に残しておくべきである。"'
+- id: 1.4.
+  page: 9
+  quote: 金融機関は、モデル・リスク管理に係る各部門・部署等の役割・責任を明確に規定すべきである。
+  title: 役割・責任
+  controls:
+  - governance.roles
+  - governance.ownership
+  rationale: 'governance.roles: "金融機関は、モデル・リスク管理に係る各部門・部署等の役割・責任を明確に規定すべきである。"; governance.ownership:
+    "金融機関は、モデル毎にモデル・オーナー（第１線としてモデル使用及びその性能に責任を担う者（部署）をいう。）を設定すべきである。"'
+- id: 2.1.
+  page: 10
+  quote: 金融機関は、自社のモデル・リスク管理態勢におけるモデルの定義に基づき、管理対象とする「モデル」を特定すべきである。
+  title: モデルの特定
+  controls:
+  - governance.inventory
+  - governance.classification
+  rationale: 'governance.inventory: "管理対象とする「モデル」を特定すべきである。"; governance.classification: "自社のモデル・リスク管理態勢におけるモデルの定義に基づき、管理対象とする「モデル」を特定すべきである。"'
+- id: 2.2.
+  page: 10
+  quote: 金融機関は、使用中のモデル、開発中のモデル及び最近使用を停止したモデルに関する一連の情報を、モデル・インベントリーに記録すべきである。
+  title: モデル・インベントリー管理
+  controls:
+  - governance.inventory
+  - governance.ownership
+  rationale: 'governance.inventory: "使用中のモデル、開発中のモデル及び最近使用を停止したモデルに関する一連の情報を、モデル・インベントリーに記録すべきである。"; governance.ownership:
+    "グループ・ベースでのモデル・インベントリーの管理は必要であり、第２線がその責任を担うべきである。"'
+- id: 2.3.
+  page: 10
+  quote: 金融機関は、モデル・インベントリーに記録した各モデルに対して、リスク評価を行い、リスク格付を付与するべきである。
+  title: モデルのリスク格付
+  controls:
+  - governance.risk_rating
+  - governance.classification
+  rationale: 'governance.risk_rating: "リスク格付は、モデル・リスク管理におけるリスクベース・アプローチの基礎として、各モデルに対する統制のレベル（検証の深度や頻度等）を決定する重要な要素となる。";
+    governance.classification: "リスク評価に当たっては、モデルの重要性、複雑性、用途等の要素を考慮することが考えられる。"'
+- id: 3.1.
+  page: 11
+  quote: モデル開発においては、モデルの理論的な適切性、データの質・モデルとの適合性など、モデルの目的に照らした適切性を確保するための開発プロセスを整備するべきである。
+  title: モデル開発
+  controls:
+  - development.methodology
+  - data.quality
+  rationale: 'development.methodology: "モデルの理論的な適切性、データの質・モデルとの適合性など、モデルの目的に照らした適切性を確保するための開発プロセスを整備するべきである。";
+    data.quality: "データの質・モデルとの適合性など、モデルの目的に照らした適切性を確保するための開発プロセスを整備するべきである。"'
+- id: 3.2.
+  page: 11
+  quote: モデル記述書は、各モデルの機能や特性をステークホルダーに適切に共有できるように、モデルで用いられる手法や仮定、モデルの限界・弱点等を包括的かつ詳細に記載すべきである。
+  title: モデル記述書
+  controls:
+  - development.documentation
+  - development.methodology
+  - development.limitations
+  rationale: 'development.documentation: "モデル記述書は、関連分野の専門性を持つ第三者（モデルの検証者等）がモデルの機能等を理解できる程度に十分な情報を備えている必要がある。";
+    development.methodology: "モデルで用いられる手法や仮定、モデルの限界・弱点等を包括的かつ詳細に記載すべきである。"; development.limitations: "モデルの限界・弱点等を包括的かつ詳細に記載すべきである。"'
+- id: 3.3.
+  page: 11
+  quote: モデル開発プロセスにおいて、第１線は、モデルの正式使用開始前にモデル・テストを実施すべきである。モデル・テストでは、当該モデルの各構成要素及び全体の動作の点検を行い、モデルの潜在的な限界・弱点を分析し、当該モデルが意図されたとおりに機能しているかの評価を行う。
+  title: モデル・テスト
+  controls:
+  - testing.developmental
+  - development.limitations
+  - development.documentation
+  rationale: 'testing.developmental: "モデルの正式使用開始前にモデル・テストを実施すべきである。"; development.limitations: "モデルの潜在的な限界・弱点を分析し、当該モデルが意図されたとおりに機能しているかの評価を行う。";
+    development.documentation: "モデル・テストの結果は適切に文書化すべきである。"'
+- id: 4.1.
+  page: 11
+  quote: モデルが正式に使用開始される際や、モデルに重要な変更が加えられる際には、事前に第２線によるモデル検証と内部承認を受ける必要がある。
+  title: モデル承認
+  controls:
+  - validation.approval
+  - validation.change_control
+  - validation.periodic_review
+  rationale: 'validation.approval: "モデルが正式に使用開始される際や、モデルに重要な変更が加えられる際には、事前に第２線によるモデル検証と内部承認を受ける必要がある。";
+    validation.change_control: "モデルに重要な変更が加えられる際には、事前に第２線によるモデル検証と内部承認を受ける必要がある。"; validation.periodic_review:
+    "モデルの再検証が行われる際には、当該モデルの継続使用に関する内部承認を受ける必要がある。"'
+- id: 4.2.
+  page: 12
+  quote: 正式なモデル承認を経ずにモデルの使用を例外的に認めることは、あくまでも第２線による厳格な統制のもとで行われる一時的な措置であるべきである。
+  title: モデル承認に係る例外規定
+  controls:
+  - validation.approval
+  - validation.issue_management
+  rationale: 'validation.approval: "正式なモデル承認を経ずにモデルの使用を例外的に認めることは、あくまでも第２線による厳格な統制のもとで行われる一時的な措置であるべきである。";
+    validation.issue_management: "こうした例外措置は、モデルが有するリスクと整合している必要がある。"'
+- id: 5.1.
+  page: 12
+  quote: 金融機関は、使用が開始されたモデルに対して継続モニタリングを実施すべきである。継続モニタリングは通常、第１線によって実施され、モデルが意図したとおりに機能しているかについて定期的な確認を行う。
+  title: 継続モニタリング
+  controls:
+  - testing.monitoring
+  - governance.decommission
+  rationale: 'testing.monitoring: "継続モニタリングは通常、第１線によって実施され、モデルが意図したとおりに機能しているかについて定期的な確認を行う。"; governance.decommission:
+    "継続モニタリングは、そのようなモデルの陳腐化を捕捉し、モデルの変更又は使用停止が必要となっていないかを確認する役割も担っている。"'
+- id: 5.2.
+  page: 12
+  quote: 金融機関は、継続モニタリングの実効性を確保するために適切なアプローチを選択する必要がある。継続モニタリングにおいても文書化は重要なプロセスであり、金融機関は、継続モニタリングの頻度・手法といった実施方法や、実施した結果を適切に文書化するべきである。
+  title: 継続モニタリングの実施方法
+  controls:
+  - testing.monitoring
+  rationale: 'testing.monitoring: "継続モニタリングの頻度・手法といった実施方法や、実施した結果を適切に文書化するべきである。"'
+- id: 6.1.
+  page: 12
+  quote: 金融機関はモデルの独立検証を実施すべきである。モデル検証では、モデルの仕様及び理論の適切性、モデル使用の適切性、モデルの使用に関する制限の要否等を確認する。
+  title: モデル検証
+  controls:
+  - validation.independent_review
+  - validation.approval
+  rationale: 'validation.independent_review: "金融機関はモデルの独立検証を実施すべきである。"; validation.approval: "検証結果は適切に文書化され、モデル承認の判断基準として考慮されるべきである。"'
+- id: 6.2.
+  page: 13
+  quote: すべてのモデルは、原則 4.2.の例外規定により使用を認められる場合を除いて、正式な使用開始前に検証を受けるべきである。また、モデルに重要な変更が加えられる場合には、第２線が検証の必要性を検討すべきである。
+  title: モデル検証の類型
+  controls:
+  - validation.independent_review
+  - validation.change_control
+  - validation.periodic_review
+  rationale: 'validation.independent_review: "すべてのモデルは、原則 4.2.の例外規定により使用を認められる場合を除いて、正式な使用開始前に検証を受けるべきである。";
+    validation.change_control: "モデルに重要な変更が加えられる場合には、第２線が検証の必要性を検討すべきである。"; validation.periodic_review:
+    "モデルの使用開始後は、実際の運用において意図したとおりに機能しているかどうかを評価するために、再検証が行われるべきである。"'
+- id: 6.3.
+  page: 13
+  quote: 検証項目には、例えば、モデル記述書、手法、仮定、データ、開発上の証跡、実装、使用、継続モニタリング等の評価が含まれる。
+  title: モデル検証の手法及び検証項目
+  controls:
+  - validation.independent_review
+  - testing.developmental
+  - data.lineage
+  rationale: 'validation.independent_review: "モデル検証における検証項目は、モデル自体の評価と第１線の管理に対する評価の両方をカバーする必要がある。"; testing.developmental:
+    "実際の過去データとモデルのアウトプットの比較分析（バック・テスト等）もモデル検証の手法に含まれる。"; data.lineage: "検証項目には、例えば、モデル記述書、手法、仮定、データ、開発上の証跡、実装、使用、継続モニタリング等の評価が含まれる。"'
+- id: 6.4.
+  page: 13
+  quote: 金融機関は、モデル検証者が第１線から十分に独立してけん制機能を発揮できる態勢を構築すべきである。モデル検証の独立性は、レポーティングラインの分離やインセンティブ構造等によって確保されることが考えられる。
+  title: モデル検証の独立性
+  controls:
+  - validation.independent_review
+  rationale: 'validation.independent_review: "金融機関は、モデル検証者が第１線から十分に独立してけん制機能を発揮できる態勢を構築すべきである。"'
+- id: 6.5.
+  page: 13
+  quote: モデル検証の実施頻度や深度・範囲等は、当該モデルのリスクの高低と整合的でなければならない。特に、再検証の実施頻度及び優先順位付けは、モデルのリスク格付と整合的であることのほか、環境の変化やそれに伴うモデルの性能低下の兆候、モデルの使用に関する制限等の状況も考慮することが必要である。
+  title: モデル検証におけるリスクベース・アプローチ
+  controls:
+  - validation.periodic_review
+  - governance.risk_rating
+  rationale: 'validation.periodic_review: "再検証の実施頻度及び優先順位付けは、モデルのリスク格付と整合的であることのほか、環境の変化やそれに伴うモデルの性能低下の兆候、モデルの使用に関する制限等の状況も考慮することが必要である。";
+    governance.risk_rating: "モデル検証の実施頻度や深度・範囲等は、当該モデルのリスクの高低と整合的でなければならない。"'
+- id: 7.1.
+  page: 14
+  quote: 金融機関は、これらの制約がある場合であっても、ベンダー・モデル等を自社のモデル・リスク管理態勢の下で位置づけ、そのリスクを管理し、許容可能な水準まで低減する必要がある。
+  title: ベンダー・モデルその他のサードパーティー製品
+  controls:
+  - governance.third_party
+  rationale: 'governance.third_party: "ベンダー・モデル等を自社のモデル・リスク管理態勢の下で位置づけ、そのリスクを管理し、許容可能な水準まで低減する必要がある。"'
+- id: 7.2.
+  page: 14
+  quote: ベンダー・モデル等のリスク管理には、社内開発のモデル等とは異なるアプローチが必要になる。
+  title: ベンダー・モデル等のリスク管理
+  controls:
+  - governance.third_party
+  - development.limitations
+  - validation.independent_review
+  rationale: 'governance.third_party: "ベンダー・モデル等のリスク管理には、社内開発のモデル等とは異なるアプローチが必要になる。"; development.limitations:
+    "可能な限り詳細な情報の提供をベンダーに求め、モデルの仮定・特性や限界・弱点の把握に努めること"; validation.independent_review: "入手可能な情報に基づき可能な範囲でモデル検証を実施すること"'
+- id: 7.3.
+  page: 14
+  quote: モデル検証やモデルの評価等、モデル・リスク管理の実施において外部リソースを活用する場合、金融機関は外部リソースの提供者が実施した活動の結果を理解し、適切に評価できる必要がある。
+  title: 外部リソースの活用
+  controls:
+  - governance.third_party
+  - validation.independent_review
+  rationale: 'governance.third_party: "外部リソースの提供者に係るデュー・ディリジェンスその他の外部委託に当たっての統制は、金融機関における外部委託に係る既存の管理と整合的であるべきである。";
+    validation.independent_review: "金融機関は外部リソースの提供者が実施した活動の結果を理解し、適切に評価できる必要がある。"'
+- id: 8.1.
+  page: 15
+  quote: 内部監査部門は、モデル・リスク管理態勢とその実務が包括的で厳格かつ実効的であるかどうかを、独立した立場から評価・検証すべきである。
+  title: 内部監査の役割
+  controls:
+  - governance.roles
+  - validation.issue_management
+  rationale: 'governance.roles: "内部監査部門は、モデル・リスク管理態勢とその実務が包括的で厳格かつ実効的であるかどうかを、独立した立場から評価・検証すべきである。"; validation.issue_management:
+    "金融機関は、自社が行う他の内部監査と同様に、モデル・リスク管理に係る内部監査の所見を文書化し、取締役会等又は関連する委員会に報告すべきである。"'
