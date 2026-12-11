@@ -78,7 +78,7 @@ Design rules that apply to everything:
 | # | Requirement | Met by |
 |---|---|---|
 | R6.1 | Show any model's evidence, findings and decisions to its reviewers | The MRM app (Overview, Model, Coverage, Sign-off, Risk appetite, Guidelines, Ask) |
-| R6.2 | Walk E-23 requirement by requirement, with the passage boxed beside how it is met | [e23-guide.html](e23-guide.html), and the app's E-23 guide on the loaded guideline |
+| R6.2 | Walk one model through training, evaluation, review, approval, serving and monitoring | [model-lifecycle.md](model-lifecycle.md) and the app's Walkthrough; [e23-guide.html](e23-guide.html) remains a standalone framework reference |
 | R6.3 | A two-page customer brief whose claims match the code | [solution-brief.pdf](solution-brief.pdf) |
 
 ## Out of scope (the institution's process)

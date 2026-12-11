@@ -31,9 +31,10 @@ def log_and_register(
     dataset,
     metrics: dict | None = None,
     params: dict | None = None,
+    promote: bool = True,
 ) -> str:
     """Log the model with signature, input example, lineage, metrics and documentation; register
-    it to UC; alias it @champion; set the descriptions and governed tags.
+    it to UC; optionally alias it @champion; set descriptions and governed tags.
 
     Args:
         model: Trained XGBClassifier.
@@ -46,6 +47,8 @@ def log_and_register(
         metrics: Holdout evaluation (``credit_pd.evaluation.evaluate``). When given, every metric
                  is logged and the run and version descriptions are written from it.
         params: Training parameters to log (default: the classifier's defaults).
+        promote: Move the champion alias for the legacy showcase. The governed lifecycle
+                 passes False and moves the alias only after independent approval.
     Returns:
         Registered model version string.
     """
@@ -70,6 +73,7 @@ def log_and_register(
         signature = infer_signature(X_sample[FEATURE_COLUMNS], preds)
         if metrics:
             mlflow.log_metrics(metrics)
+            mlflow.log_dict(metrics, "evaluation/metrics.json")
             # The run description the evidence pack and the pre-validation agent read.
             mlflow.set_tag("mlflow.note.content", documentation.run_description(params, metrics))
         else:
@@ -88,7 +92,8 @@ def log_and_register(
 
     client = MlflowClient(registry_uri="databricks-uc")
     version = info.registered_model_version
-    client.set_registered_model_alias(uc_model_name, "champion", version)
+    if promote:
+        client.set_registered_model_alias(uc_model_name, "champion", version)
     client.update_registered_model(uc_model_name, description=documentation.MODEL_DESCRIPTION)
     if metrics:
         client.update_model_version(uc_model_name, version,

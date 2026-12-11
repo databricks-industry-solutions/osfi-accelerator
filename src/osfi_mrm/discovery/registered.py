@@ -27,10 +27,15 @@ def _filter_name(name: str) -> str:
     return name
 
 
-def _champion(client, name: str, aliases: dict) -> tuple[str | None, str | None]:
-    """Return (version, run_id) for @champion, else the highest version, else (None, None)."""
-    if aliases and "champion" in aliases:
-        mv = client.get_model_version(name, aliases["champion"])
+def selected_version(client, name: str, aliases: dict) -> tuple[str | None, str | None]:
+    """Review @candidate when present, otherwise @champion, otherwise the latest version.
+
+    Candidate selection does not promote or serve a model. Keep champion_version separate
+    in the inventory so a new candidate can enter review while an older version serves.
+    """
+    selected = aliases.get("candidate") or aliases.get("champion")
+    if selected is not None:
+        mv = client.get_model_version(name, selected)
         return mv.version, mv.run_id
     versions = list(client.search_model_versions(f"name='{_filter_name(name)}'"))
     if not versions:
@@ -45,7 +50,7 @@ def _target(client, scope: Scope, schema: str, name: str) -> dict | None:
     rm_tags = dict(rm.tags or {})
     if tags.is_excluded(rm_tags):
         return None
-    _, run_id = _champion(client, name, dict(rm.aliases or {}))
+    _, run_id = selected_version(client, name, dict(rm.aliases or {}))
     experiment_id = client.get_run(run_id).info.experiment_id if run_id else None
     return {
         "kind": "registered",

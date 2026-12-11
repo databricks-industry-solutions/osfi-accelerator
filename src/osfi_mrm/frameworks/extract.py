@@ -18,13 +18,22 @@ WHERE guideline = :guideline ORDER BY element_id"""
 
 def group_elements(rows) -> tuple[Pages, Headings]:
     """Group ai_parse_document elements ``(page_id, type, content)`` (0-based pages, in element
-    order) into 1-based pages and per-page headings."""
+    order) into 1-based pages and per-page headings. Workbook requirement rows
+    (page_id=None) become logical excerpts, each beginning at its section header."""
     pages: dict[int, list[str]] = {}
+    workbook_excerpt = 0
     headings: Headings = {}
     for page_id, kind, content in rows:
         if content is None or kind in _SKIP:
             continue
-        n = (page_id or 0) + 1
+        if page_id is None:
+            # Workbook sources have no physical pages. Keep each requirement row as a
+            # separate excerpt so page-aligned chunking still bounds agent input.
+            if kind in _HEADINGS:
+                workbook_excerpt += 1
+            n = max(workbook_excerpt, 1)
+        else:
+            n = page_id + 1
         pages.setdefault(n, []).append(content)
         if kind in _HEADINGS:
             headings.setdefault(n, []).append(" ".join(content.split()))

@@ -39,7 +39,7 @@ def fake_pyspark_types(monkeypatch):
     """write.py imports pyspark lazily; the unit-test env has no pyspark."""
     mod = types.ModuleType("pyspark.sql.types")
     for name in ("ArrayType", "DoubleType", "StringType", "StructField", "StructType",
-                 "TimestampType"):
+                 "TimestampType", "IntegerType", "LongType"):
         setattr(mod, name, lambda *a, **k: None)
     monkeypatch.setitem(sys.modules, "pyspark", types.ModuleType("pyspark"))
     monkeypatch.setitem(sys.modules, "pyspark.sql", types.ModuleType("pyspark.sql"))
@@ -98,3 +98,49 @@ def test_documentation_is_skipped_when_the_table_is_missing(fake_pyspark_types, 
     spark.catalog = type("C", (), {"tableExists": staticmethod(lambda t: False)})()
     write.write_records(spark, "c", "reg", [{**_record(KEY), "documentation": {"model_key": KEY}}])
     assert "re-run setup" in capsys.readouterr().out
+
+
+def test_candidate_refresh_merges_only_unreviewed_rows_and_cleans_up(fake_pyspark_types):
+    spark = _Spark()
+    dropped = []
+    frames = []
+    spark.catalog = types.SimpleNamespace(dropTempView=dropped.append)
+
+    def dataframe(rows, schema):
+        frames.append(rows)
+        return _DF(spark, rows)
+
+    spark.createDataFrame = dataframe
+    draft = {"candidate_id": "cand-one", "status": "proposed"}
+    write.write_rule_candidates(spark, "c", "reg", [draft, draft])
+    assert frames == [[draft]]  # duplicate source keys must not invalidate a MERGE
+    assert len(dropped) == 1
+    statements = [stmt for stmt, _ in spark.calls if not stmt.startswith("<view")]
+    assert len(statements) == 1
+    assert statements[0].startswith("MERGE INTO c.reg.rule_candidates")
+    assert "WHEN MATCHED AND target.status = 'proposed' THEN UPDATE" in statements[0]
+    assert "WHEN NOT MATCHED THEN INSERT" in statements[0]
+    assert dropped[0] in statements[0]
+
+
+def test_candidate_merge_failure_still_removes_temporary_view(fake_pyspark_types):
+    spark = _Spark()
+    dropped = []
+    spark.catalog = types.SimpleNamespace(dropTempView=dropped.append)
+
+    def fail(statement):
+        raise RuntimeError("concurrent change; retry required")
+
+    spark.sql = fail
+    with pytest.raises(RuntimeError, match="retry"):
+        write.write_rule_candidates(spark, "c", "reg", [
+            {"candidate_id": "cand-one", "status": "proposed"},
+        ])
+    assert len(dropped) == 1
+
+
+def test_proposal_writer_rejects_reviewed_records(fake_pyspark_types):
+    with pytest.raises(ValueError, match="unreviewed drafts"):
+        write.write_rule_candidates(_Spark(), "c", "reg", [
+            {"candidate_id": "cand-one", "status": "accepted"},
+        ])

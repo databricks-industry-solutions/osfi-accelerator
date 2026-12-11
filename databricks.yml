@@ -23,6 +23,21 @@ variables:
     description: Serverless or Pro SQL warehouse for the app and Genie.
     lookup:
       warehouse: "Shared Unity Catalog Serverless"
+  app_backend:
+    description: Registry data backend; choose lakebase after completing docs/lakebase.md.
+    default: warehouse
+  lakebase_host:
+    description: Selected Lakebase Autoscaling endpoint hostname.
+    default: ""
+  lakebase_endpoint:
+    description: Selected projects/.../branches/.../endpoints/... resource path.
+    default: ""
+  lakebase_database:
+    description: Selected PostgreSQL database name.
+    default: ""
+  lakebase_schema:
+    description: Dedicated operational registry schema.
+    default: mrm_registry
   llm_endpoint:
     description: Foundation-model serving endpoint used by the agents.
     default: databricks-claude-sonnet-4-6
@@ -63,6 +78,30 @@ variables:
         default: ${var.appetite_emails}
       - name: workspace_dir
         default: ${workspace.root_path}
+  lifecycle_job_parameters:
+    description: Parameters for the single-model walkthrough.
+    type: complex
+    default:
+      - name: catalog
+        default: ${var.catalog}
+      - name: registry_schema
+        default: ${var.registry_schema}
+      - name: samples_schema
+        default: ${var.samples_schema}
+      - name: discovery_scopes
+        default: ${var.discovery_scopes}
+      - name: llm_endpoint
+        default: ${var.llm_endpoint}
+      - name: evidence_packs
+        default: ${var.evidence_packs}
+      - name: warehouse_id
+        default: ${var.warehouse_id}
+      - name: workspace_dir
+        default: ${workspace.root_path}
+      - name: lifecycle_step
+        default: train
+      - name: model_version
+        default: ""
   framework_ledger:
     description: >
       Lakebase Autoscaling project holding the parse idempotency ledger (resources/ledger.yml).

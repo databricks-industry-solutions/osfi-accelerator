@@ -9,6 +9,10 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
+from contextlib import contextmanager
+
+_lakebase_lock = threading.Lock()
 
 from flask import Flask, g, send_from_directory
 from flask_restx import Api
@@ -54,6 +58,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     app.config["MRM_EXECUTOR_FACTORY"] = executor_factory or (
         lambda client, s: SqlExecutor(client, s.warehouse_id)
     )
+    app.config["MRM_LAKEBASE_POOLS"] = None
     app.config["MRM_SPACE_RESOLVER"] = SpaceResolver()
     if complete_factory is None:
         from mrm_app.prevalidate import serving_complete as complete_factory
@@ -106,6 +111,8 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     @api.errorhandler(StatementError)
     def _statement(e):
         logger.warning("Statement failed [%s]: %s", e.code, e)
+        if e.code in ("40001", "40P01"):
+            return {"message": "Registry changed during this workflow. Reload and retry."}, 409
         if e.missing_object:
             return {"message": "Registry table not found. Run the setup and refresh jobs."}, 404
         if "PERMISSION" in f"{e.code} {e}".upper() or "INSUFFICIENT" in f"{e.code} {e}".upper():
@@ -158,9 +165,20 @@ def current_executor():
     from flask import current_app
 
     if "mrm_executor" not in g:
-        g.mrm_executor = current_app.config["MRM_EXECUTOR_FACTORY"](
-            current_client(), current_settings()
-        )
+        s = current_settings()
+        client = current_client()
+        if s.backend == "lakebase":
+            from flask import request
+
+            from mrm_app.auth import TOKEN_HEADER
+            from mrm_app.lakebase import executor
+
+            token = request.headers.get(TOKEN_HEADER)
+            if not token:
+                raise AuthError("Lakebase requires a forwarded user credential", 401)
+            g.mrm_executor = executor(client, s, current_lakebase_pools(), token)
+        else:
+            g.mrm_executor = current_app.config["MRM_EXECUTOR_FACTORY"](client, s)
     return g.mrm_executor
 
 
@@ -176,3 +194,43 @@ def current_writer_executor():
             app_client(current_app.config["MRM_APP_CLIENT_FACTORY"]), current_settings()
         )
     return g.mrm_writer
+
+
+def current_lakebase_pools():
+    """Lazily create process-local connection pools after loading validated settings."""
+    from flask import current_app
+
+    from mrm_app.lakebase import LakebasePools
+
+    with _lakebase_lock:
+        if current_app.config["MRM_LAKEBASE_POOLS"] is None:
+            current_app.config["MRM_LAKEBASE_POOLS"] = LakebasePools(current_settings())
+    return current_app.config["MRM_LAKEBASE_POOLS"]
+
+
+@contextmanager
+def signoff_workflow():
+    """Keep caller checks and app writes inside one synchronized Lakebase workflow."""
+    from flask import current_app, request
+
+    from mrm_app.auth import TOKEN_HEADER
+
+    settings = current_settings()
+    if settings.backend != "lakebase":
+        yield None
+        return
+    from mrm_app.lakebase import workflow
+
+    token = request.headers.get(TOKEN_HEADER)
+    client = current_client()
+    if not token:
+        raise AuthError("Lakebase requires a forwarded user credential", 401)
+    # Reuse the SDK client so its OAuth auth provider and writer pool survive requests.
+    with _lakebase_lock:
+        if "MRM_LAKEBASE_APP_CLIENT" not in current_app.config:
+            current_app.config["MRM_LAKEBASE_APP_CLIENT"] = app_client(
+                current_app.config["MRM_APP_CLIENT_FACTORY"]
+            )
+        writer_client = current_app.config["MRM_LAKEBASE_APP_CLIENT"]
+    with workflow(client, writer_client, settings, current_lakebase_pools(), token) as executors:
+        yield executors

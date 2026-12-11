@@ -58,6 +58,64 @@
   }
   const modelHref = (key) => `#/model/${encodeURIComponent(key)}`;
 
+  // ---------- single-model walkthrough (available without registry queries) ----------
+  function walkthrough() {
+    app.innerHTML = `
+      <div class="hero"><h1>One model, from development to monitoring.</h1>
+        <p>Follow one version through training, evaluation, independent review, approval and serving.
+        The registry carries the evidence and decisions across every stage.</p></div>
+      <section class="block"><h2>Start with a candidate</h2>
+        <p>Use the <strong>single model lifecycle</strong> job in your deployed bundle. Run
+        <strong>train</strong> first to create the synthetic credit-risk model <code>pd_lifecycle</code>.
+        Keep its version number. This step registers a candidate and does not start an endpoint.</p>
+        <p>Run <strong>publish-evidence</strong> with that version to publish its demonstration evaluation pack,
+        then run the registry refresh and choose the model in <a href="#/">Overview</a>.
+        With Lakebase enabled, synchronize after refresh to publish its evidence to the app.</p>
+        <form id="walkthroughModel" class="ask-box"><input id="walkthroughKey" aria-label="Model key"
+          placeholder="catalog.schema.pd_lifecycle" required>
+          <button class="btn" type="submit">Open model evidence</button></form>
+      </section>
+      <div class="lifecycle-grid">
+        <section class="block"><h2>1. Train and register</h2><p>The developer records purpose, intended use,
+          limitations and ownership, trains the model and registers a numbered Unity Catalog version.</p>
+          <p><strong>Evidence:</strong> MLflow run, parameters, dataset lineage, model artifact,
+          signature and version description.</p></section>
+        <section class="block"><h2>2. Evaluate</h2><p>Inspect holdout performance, calibration, stability
+          and fairness against documented acceptance standards. Review the scores alongside the model's limitations.</p>
+          <p><strong>Evidence:</strong> Metrics and evaluation artifacts in the model evidence pack.
+          Framework pre-validation checks documentation; it does not replace performance testing.</p></section>
+        <section class="block"><h2>3. Review independently</h2><p>A reviewer who did not develop or own
+          the model assesses conceptual soundness, test results and findings. The owner or developer first selects
+          <strong>Request review</strong>. Then the reviewer opens <strong>Record a decision</strong>
+          on the model page and select <strong>Reviewer</strong>.</p><p><strong>Evidence:</strong>
+          Recommendation, rationale, conditions, actor identity and evidence snapshot.</p></section>
+        <section class="block"><h2>4. Approve the version</h2><p>A separate approver records approved uses,
+          risk rating, residual risk and the next review date. Tier policy can require security attestation.
+          A new version or changed evidence pack needs fresh review and approval.</p><p><strong>Evidence:</strong>
+          Sign-off history and current state in the model page and <a href="#/signoff">Sign-off queue</a>.</p></section>
+        <section class="block"><h2>5. Serve after approval</h2><p>Synchronize Lakebase decisions back to
+          Unity Catalog before deployment. Run the lifecycle job's <strong>serve</strong> step with the
+          exact approved version. Its gate blocks missing, rejected or overdue approval before endpoint changes.</p>
+          <p><strong>Evidence:</strong> Serving configuration, selected version and inference logging.
+          Refresh and synchronize again to show deployment evidence.</p></section>
+        <section class="block"><h2>6. Monitor and repeat</h2><p>Run <strong>monitor</strong> with that version
+          to score a synthetic portfolio and create label-aware monitoring. Refresh evidence after monitor outputs
+          arrive. Compare ongoing quality, drift and performance with the development baseline.</p>
+          <p><strong>Evidence:</strong> Monitoring metrics and review triggers. Breaches and material changes
+          lead back to independent review; retraining creates a new candidate.</p></section>
+      </div>
+      <section class="block"><h2>Keep the roles clear</h2><p>The example job trains, serves and scores.
+        Registry refresh collects evidence and evaluates active controls. People record review and approval
+        decisions. OSFI E-23 supplies an example framework; the lifecycle applies across frameworks.</p>
+        <p>The optional four-model showcase auto-serves synthetic models to demonstrate evidence collection.
+        Use the single-model lifecycle path to practice approval before serving.</p></section>`;
+    document.getElementById('walkthroughModel').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const key = document.getElementById('walkthroughKey').value.trim();
+      if (key) location.hash = modelHref(key);
+    });
+  }
+
   // ---------- overview ----------
   async function overview() {
     loading('Loading the registry');
@@ -77,7 +135,8 @@
     ];
     app.innerHTML = `
       <div class="hero"><h1>Model risk, <span class="accent">evidenced</span>.</h1>
-        <p>Every model in scope, the evidence harvested from Unity Catalog and MLflow, the rule-pack findings, and where each model stands in sign-off.</p></div>
+        <p>Every model in scope, the evidence harvested from Unity Catalog and MLflow, the rule-pack findings, and where each model stands in sign-off.</p>
+        <p><a href="#/walkthrough">Start the single-model walkthrough &rarr;</a></p></div>
       <div class="kpis">${kpi('Models', k.models)}${kpi('Served', k.served)}${kpi('High-severity gaps', k.high_gaps, k.high_gaps > 0)}${kpi('Pending sign-off', k.pending_signoff, k.pending_signoff > 0)}${kpi('Not in inventory', k.not_inventoried, k.not_inventoried > 0)}</div>
       ${d.signoff_available ? '' : '<div class="note warn">Sign-off status is not available yet (the <code>signoff_status</code> view is missing). Re-run the setup job.</div>'}
       <section class="block"><h2>Model inventory</h2><p class="info">Sorted by worst gap severity. Select a model to open its evidence pack.</p>
@@ -185,13 +244,14 @@
     try {
       const el = await api(`/api/guidelines/element?${q}`);
       text.classList.remove('muted');
-      text.innerHTML = `<div class="muted">Page ${esc((el.page_id ?? 0) + 1)} &middot; ${esc(el.element_type || 'text')}</div><blockquote>${esc(el.content)}</blockquote>`;
+      const locator = el.source_locator || (el.page_id == null ? 'Source text' : `Page ${el.page_id + 1}`);
+      text.innerHTML = `<div class="muted">${esc(locator)} &middot; ${esc(el.element_type || 'text')}</div><blockquote>${esc(el.content)}</blockquote>${el.source_sha256 ? `<p class="muted mono">Source SHA256: ${esc(el.source_sha256)}</p>` : ''}`;
       if (el.has_image) {
         img.onload = () => { img.hidden = false; };
         img.onerror = () => { text.insertAdjacentHTML('beforeend', '<div class="note warn">The page image could not be loaded.</div>'); };
         img.src = `/api/guidelines/citation?${q}`;
       } else {
-        text.insertAdjacentHTML('beforeend', '<div class="note warn">No page image for this element. Re-run the load guidelines job.</div>');
+        text.insertAdjacentHTML('beforeend', '<div class="note">This source provides text citations. Excel references use worksheet and cell locations without a PDF page image.</div>');
       }
     } catch (e) {
       text.innerHTML = `<div class="note error">${esc(e.message)}</div>`;
@@ -410,8 +470,18 @@
       <div class="crumbs no-print"><a href="#/">Overview</a> / ${esc(i.use_case || key)}</div>
       <div class="print-only"><strong>Model risk evidence pack</strong> &middot; generated ${esc(new Date().toISOString().slice(0, 16).replace('T', ' '))} UTC</div>
       <div class="hero"><h1>${esc(i.use_case || key)}</h1><p class="mono">${esc(key)}</p></div>
+      <p class="info">Reviewing version <strong>${val(i.model_version)}</strong>.
+        Champion version: ${val(i.champion_version)}. Review and approval apply to the version shown here.</p>
+      <nav class="toolbar no-print" aria-label="Model lifecycle stages">
+        <a class="btn" href="#/walkthrough">Walkthrough</a>
+        <button class="btn" type="button" data-section="development">Development</button>
+        <button class="btn" type="button" data-section="evaluations">Evaluation</button>
+        <button class="btn" type="button" data-section="signoff">Review and approval</button>
+        <button class="btn" type="button" data-section="inventory">Serving</button>
+        <button class="btn" type="button" data-section="monitoring">Monitoring</button>
+      </nav>
       <div class="toolbar no-print"><button class="btn btn-primary" id="printBtn" type="button">Evidence pack (print / PDF)</button>
-        <a class="btn" href="#sec-prevalidation">Pre-validate</a></div>
+        <button class="btn" type="button" data-section="prevalidation">Pre-validate</button></div>
       ${docNote}
       ${section('summary', (doc.model_description ? `<div class="nb-box md">${md(doc.model_description)}</div>` : '') + (doc.model_description ? tagPills(doc.model_tags) : ''), gd)}
       ${section('history', (doc.versions || []).length ? versions : '', gd)}
@@ -421,12 +491,22 @@
       ${section('artifacts', artifacts, gd)}
       ${section('parameters', kvTable(doc.params, 'Parameter', 'Value'), gd)}
       ${section('metrics', kvTable(doc.metrics, 'Metric', 'Value', num), gd)}
+      ${section('evaluations', `<p class="info">Performance evaluations assess a specific model version or service revision. Passing tests support review; they do not grant approval. Showing up to 200 recent assessments across revisions.</p>${table([
+          { label: 'Recorded', render: (r) => when(r.recorded_at) },
+          { label: 'Class / revision', render: (r) => `${esc(r.model_class)}<div class="mono">${esc(r.model_version)}</div>` },
+          { label: 'Outcome', render: (r) => pill(r.outcome, r.outcome === 'pass' ? 'ok' : 'warn') },
+          { label: 'MLflow run', render: (r) => `<span class="mono">${esc(r.run_uri)}</span>` },
+          { label: 'Dataset', render: (r) => `${esc(r.dataset_uri)}<div class="muted mono">${esc(r.dataset_digest || '')}</div>` },
+          { label: 'Results', render: (r) => `${kvTable(parseJson(r.metrics), 'Metric', 'Value', num)}<details><summary>Thresholds and artifacts</summary><pre>${esc(JSON.stringify(parseJson(r.thresholds), null, 2))}</pre>${list(parseJson(r.artifacts))}</details>` },
+          { label: 'Method / actor', render: (r) => `${esc(r.evaluator)}<div class="muted">${esc(r.recorded_by)}</div>${esc(r.notes || '')}` },
+        ], (d.evaluations || {}).runs || [], { empty: (d.evaluations || {}).available === false ? 'Evaluation registry unavailable. Run registry setup and synchronize Lakebase.' : 'No documented performance evaluation runs yet.' })}`, gd)}
       ${section('signature', signature, gd)}
       ${section('data', (doc.data_dependencies || []).length ? data : '', gd)}
       ${section('lineage', d.lineage.length ? lineageSvg(key, d.lineage) : '', gd)}
       ${section('inventory', `<div class="facts">
           ${fact('Registered model', val(i.registered_model_name))}${fact('Registration', pill(i.registration_status, i.registration_status === 'registered' ? 'ok' : 'warn'))}
           ${fact('Version', val(i.model_version))}${fact('Champion version', val(i.champion_version))}
+          ${fact('Model class', val(details.model_class || 'mlflow_ml'))}${fact('Serving target', val(details.serving_target || i.endpoint_name))}
           ${fact('Model type', val(i.model_type))}${fact('Risk tier', val(details.risk_tier))}
           ${fact('Materiality', val(details.materiality))}${fact('Complexity', val(details.complexity))}
           ${fact('Review status', val(details.review_status))}${fact('Owner', val(i.owner))}
@@ -488,6 +568,11 @@
         ${d.signoff_available && details.status !== 'decommissioned' ? submissionBox(i, d.submission) + decisionForm(i, details, d.tier_policy, d.evidence_pack) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
+    app.querySelectorAll('button[data-section]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.getElementById(`sec-${button.dataset.section}`).scrollIntoView({ behavior: 'smooth' });
+      });
+    });
     bindSubmission(key);
     bindDecisionForm(key);
     bindConditionMet();
@@ -507,7 +592,11 @@
     const safeLink = (u) => (/^https?:\/\//i.test(u || '') ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">source &#8599;</a>` : val(u));
     app.innerHTML = `
       <div class="hero"><h1>Guideline <span class="accent">catalog</span></h1>
-        <p>The supervisory guidance a model can be pre-validated against, from <code>guidelines/MANIFEST.md</code>. Superseded editions stay in the catalog so a model can be compared across editions and regimes.</p></div>
+        <p>The framework documents behind your controls and advisory documentation assessments. Keep each source edition so reviewers can trace a control to the requirement it addresses.</p>
+        <a class="btn" href="/static/framework-controls-manual.pdf" target="_blank" rel="noopener">Framework controls manual (PDF)</a></div>
+      <section class="block"><h2>From document to control</h2>
+        <p>Import a PDF or Excel workbook, check its cited passages, and draft evidence checks. A person reviews each draft against the source and expected results. A separate reviewed pack release activates the rules that can raise findings.</p>
+        <p class="info">A requirement states an obligation. A control describes how your institution meets it. A rule checks a defined piece of evidence. Requirements that need judgment remain human controls, even when an agent helps draft them.</p></section>
       ${g.available ? '' : '<div class="note warn">The guideline catalog is not loaded yet. Run the <strong>load guidelines</strong> job.</div>'}
       ${Object.keys(groups).sort().map((j) => `<section class="block"><h2>${esc(j)}</h2>${table([
         { label: 'Guideline', render: (r) => `<strong>${esc(r.title || r.guideline)}</strong><div class="muted mono">${esc(r.guideline)}</div>` },
@@ -526,7 +615,8 @@
     loading('Loading rule packs');
     const [cat, cand] = await Promise.all([api('/api/rules/catalog'), api('/api/rules/candidates')]);
     let html = `<div class="hero"><h1>Rule <span class="accent">coverage</span></h1>
-      <p>Each guideline's deterministic rules, grouped by requirement, with how many models fail each one today. Proposed rules are not evaluated until a person accepts them.</p></div>`;
+      <p>Each framework's deterministic evidence checks, grouped by requirement, with affected-model counts. Findings come from active rules in a published pack. Accepting a candidate does not activate it.</p>
+      <a class="btn" href="/static/framework-controls-manual.pdf" target="_blank" rel="noopener">Framework controls manual (PDF)</a></div>`;
     if (!cat.available) {
       html += '<div class="note warn">The <code>rule_catalog</code> table is missing. Run the setup and refresh jobs.</div>';
     }
@@ -544,7 +634,7 @@
       ], rows, { rowClass: (r) => (r.status === 'proposed' ? 'muted' : '') });
       html += '</div>';
     }
-    html += `<section class="block"><h2>Rule candidates</h2><p class="info">Rules an agent proposed from guideline text, validated against the evidence vocabulary and dry-run on the registry. A person accepts or rejects each one; accepted rules are promoted into a rule pack.</p>`;
+    html += `<section class="block"><h2>Rule candidates</h2><p class="info">Draft checks that cite framework passages, pass through validation and run against the current evidence. Reviewers accept or reject them using the review tool described in the manual. Accepted drafts still need a reviewed Git pack release and explicit active status before they raise findings.</p>`;
     html += cand.available ? table([
       { label: 'Proposed', render: (r) => when(r.proposed_at) },
       { label: 'Guideline / section', render: (r) => `${esc(r.guideline)}<div class="muted">${esc(r.section || '')}${r.element_ids && r.element_ids.length ? ' · element_id ' + esc(r.element_ids.join(', ')) : ''}</div>` },
@@ -994,7 +1084,8 @@
     const [path, query] = hash.split('?');
     const params = new URLSearchParams(query || '');
     try {
-      if (path.startsWith('/model/')) { setActive('overview'); await model(decodeURIComponent(path.slice(7))); }
+      if (path === '/walkthrough') { setActive('walkthrough'); walkthrough(); }
+      else if (path.startsWith('/model/')) { setActive('overview'); await model(decodeURIComponent(path.slice(7))); }
       else if (path === '/frameworks') { setActive('frameworks'); await frameworksView(params.get('model') || ''); }
       else if (path.startsWith('/frameworks/')) { setActive('frameworks'); await frameworkView(decodeURIComponent(path.slice(12)), params.get('model') || ''); }
       else if (path === '/coverage') { setActive('coverage'); await coverage(); }

@@ -57,6 +57,16 @@ FROM {_t('model_inventory')}
 WHERE model_key = :model_key
 """
 
+MODEL_EVALUATIONS = f"""
+SELECT evaluation_id, model_key, model_version, model_class, serving_target, model_owner,
+       run_id, run_uri, dataset_uri, dataset_digest, metrics, artifacts, thresholds,
+       outcome, evaluator, notes, recorded_at, recorded_by
+FROM {_t('evaluation_runs')}
+WHERE model_key = :model_key
+ORDER BY recorded_at DESC
+LIMIT 200
+"""
+
 MODEL_LINEAGE = f"""
 SELECT edge_type, target, provenance, context, harvested_at
 FROM {_t('lineage_edges')}
@@ -229,7 +239,8 @@ LIMIT 1
 """
 
 GUIDELINE_ELEMENT = f"""
-SELECT guideline, element_id, element_type, content, page_id, x1, y1, x2, y2, image_uri
+SELECT guideline, element_id, element_type, content, page_id, x1, y1, x2, y2, image_uri,
+       source_sha256, source_locator
 FROM {_t('guideline_elements')}
 WHERE guideline = :guideline AND element_id = CAST(:element_id AS INT)
 LIMIT 1

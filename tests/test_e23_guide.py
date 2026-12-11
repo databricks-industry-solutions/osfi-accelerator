@@ -1,4 +1,4 @@
-"""The interactive E-23 guide: docs copy in sync, every step complete, anchors usable."""
+"""The archival E-23 reference remains complete outside the app."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ DOCS = ROOT / "docs" / "e23-guide.html"
 
 
 def _steps() -> list[dict]:
-    text = APP.read_text()
+    text = DOCS.read_text()
     block = re.search(r"const STEPS = (\[.*?\n  \]);", text, re.DOTALL).group(1)
     # The steps are a JS literal; make it JSON for the test (keys, single quotes, trailing commas).
     js = re.sub(r"(?m)^(\s*)//.*$", "", block)
@@ -22,8 +22,12 @@ def _steps() -> list[dict]:
     return json.loads(js)
 
 
-def test_docs_copy_matches_the_app_copy():
-    assert DOCS.read_text() == APP.read_text(), "run: python scripts/build_guide.py"
+def test_reference_stays_outside_the_app():
+    assert DOCS.exists()
+    assert not APP.exists()
+    navigation = (APP.parent / "index.html").read_text()
+    assert "e23-guide.html" not in navigation
+    assert 'data-route="walkthrough"' in navigation
 
 
 def test_every_step_is_complete():

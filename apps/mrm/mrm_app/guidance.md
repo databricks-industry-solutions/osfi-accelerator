@@ -15,6 +15,17 @@ the guideline's requirements call for.
 To fill it, set the description on the registered model in Catalog Explorer, or with
 `MlflowClient().update_registered_model(name, description=...)`.
 
+## evaluations | Performance evaluation runs
+
+Immutable assessment events for the exact registered artifact version or model-service revision.
+Each event identifies its MLflow run, dataset and digest, metrics, acceptance thresholds, result
+artifacts, evaluator method, outcome and recording identity. Earlier versions remain available
+for comparison. Evaluation results support independent review and never grant approval.
+
+Run the class-specific evaluation example and call `osfi_mrm.evaluations.record_evaluation` with
+its actual run and result artifacts. Refreshing inventory does not erase evaluation history.
+Framework documentation pre-validation appears separately because it answers a different question.
+
 ## history | Model history
 
 Every registered version of the model, who registered it and when, and the aliases (for example

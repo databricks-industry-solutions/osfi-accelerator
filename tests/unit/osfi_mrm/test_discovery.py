@@ -45,6 +45,17 @@ def test_discover_registered_falls_back_to_latest_version_and_name():
     assert (t["run_id"], t["use_case"]) == ("r10", "sev")
 
 
+def test_discover_registered_selects_candidate_run_before_existing_champion():
+    client = FakeClient(
+        models={"c.s.pd": {"aliases": {"candidate": "2", "champion": "1"}}},
+        versions={"c.s.pd": [model_version(1, "r1"), model_version(2, "r2")]},
+        runs={"r1": run("r1", "e1"), "r2": run("r2", "e2")},
+    )
+    [target] = discover_registered(client, FakeW(uc_models={("c", "s"): ["c.s.pd"]}),
+                                   Scope("c", "s"))
+    assert (target["run_id"], target["experiment_id"]) == ("r2", "e2")
+
+
 def test_discover_registered_model_without_versions():
     client = FakeClient(models={"c.s.m": {"tags": {}, "aliases": {}}}, versions={})
     [t] = discover_registered(client, FakeW(uc_models={("c", "s"): ["c.s.m"]}), Scope("c", "s"))

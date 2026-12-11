@@ -19,7 +19,7 @@ def test_setup_order_without_principal():
                         "WITH DBPROPERTIES ('osfi_mrm.managed' = 'true')")
     tables = ("model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
               "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-              "signoff_conditions", "signoff_submissions", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models")
+              "signoff_conditions", "signoff_submissions", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models", "evaluation_runs")
     n = 2 + len(tables)
     assert [s.split("(")[0].strip() for s in stmts[2:n]] == [
         f"CREATE TABLE IF NOT EXISTS cat.reg.{t}" for t in tables]
@@ -51,7 +51,9 @@ def test_setup_order_without_principal():
     assert stmts[n + 11].startswith("CREATE OR REPLACE FUNCTION cat.reg.board_summary(")
     assert stmts[n + 12].startswith("CREATE OR REPLACE FUNCTION cat.reg.material_changes(")
     assert stmts[n + 13].startswith("CREATE OR REPLACE FUNCTION cat.reg.security_evidence(")
-    assert stmts[n + 14:] == comment_statements("cat", "reg")
+    assert stmts[n + 14:-1] == comment_statements("cat", "reg")
+    assert stmts[-1] == ("ALTER TABLE cat.reg.evaluation_runs SET TBLPROPERTIES "
+                         "('delta.appendOnly' = 'true')")
     assert [s.split()[0] for s in stmts].count("GRANT") == 0
 
 

@@ -7,17 +7,21 @@ The navigation (`mrm_app/static/index.html`):
 
 | Page | What it shows |
 |---|---|
+| Walkthrough | One model from training and registration through evaluation, independent approval, serving and monitoring; starts without loading registry tables |
 | Overview | Key figures and the model inventory, with risk tier, worst gap severity and sign-off state; models not in the inventory (with **Approve exemption**); retired models |
-| Model (from the Overview) | One model's evidence pack: documentation, notebook, lineage, inventory and E-23 Appendix 1 record, model users, findings, monitoring, controls (with **Attest**), sign-off and conditions (with **Record a decision** and **Mark met**), and pre-validation. **Evidence pack (print / PDF)** prints it |
+| Model (from the Overview) | One model's evidence pack: documentation, historical evaluations, notebook, lineage, inventory and E-23 Appendix 1 record, model users, findings, monitoring, controls (with **Attest**), sign-off and conditions (with **Record a decision** and **Mark met**), and pre-validation. **Evidence pack (print / PDF)** prints it |
 | Frameworks | Readiness per framework map, across models or for one model, requirement by requirement |
 | Coverage | Rule packs by guideline and requirement, models failing each rule, agent-proposed rule candidates |
 | Sign-off | The sign-off queue by state |
 | Guidelines | The guideline catalog and which guidelines are loaded |
 | Risk appetite | Limits against actuals, mode and trend (with **Record remediation**); board reports (with **Record approved board pack**) |
 | Ask MRM | Genie over the registry tables |
-| E-23 guide | The interactive E-23 guide (`static/e23-guide.html`), in a new tab |
 
 The REST API is under `/api`. Swagger UI is at `/swagger`.
+
+Start with the [single-model lifecycle](../../docs/model-lifecycle.md). The app's Walkthrough
+explains the stages; the `mrm_model_lifecycle` job executes training, gated serving and monitoring
+as separate runs. The E-23 reference remains a standalone document under `docs/`.
 
 ## Authentication
 
@@ -54,7 +58,7 @@ modification):
    tier-policy and committee group membership, security attestation, appetite block, evidence
    hash) runs with the user's token.
 3. Only then does the parameterized `INSERT` (or the one guarded `UPDATE` for **Mark met**) run with
-   the app's service principal (the SDK's default credentials) on the configured warehouse.
+   the app's service principal (the SDK's default credentials) on the configured backend (warehouse or the integrated Lakebase writer).
    `submitted_by` / `decided_by` / `met_by` / `attested_by` is the verified user (a decision's
    `submitted_by` is the requester of the latest review request for its version), `identity_source` is
    `app_proxy_header` and `source_system` is `mrm_app`. The request body cannot set any of them.
@@ -77,6 +81,8 @@ Set by the bundle as environment variables:
 | `DATABRICKS_WAREHOUSE_ID` | SQL warehouse (from the `sql-warehouse` app resource) |
 | `MRM_CATALOG` | Catalog of the registry |
 | `MRM_REGISTRY_SCHEMA` | Registry schema (default `mrm_registry`) |
+| `MRM_BACKEND` | `warehouse` during migration, or `lakebase` after endpoint and role setup |
+| `PGHOST`, `PGDATABASE`, `LAKEBASE_ENDPOINT`, `MRM_LAKEBASE_SCHEMA` | Explicitly selected Lakebase connection and schema; see the migration guide |
 | `MRM_LLM_ENDPOINT` | Foundation model endpoint for on-demand pre-validation (bundle `llm_endpoint`) |
 | `MRM_EVIDENCE_PACKS` | The `evidence_packs` source, `catalog.schema.name`, read only (bundle `evidence_packs`; blank means `<catalog>.<schema>.evidence_packs`) |
 
@@ -101,4 +107,14 @@ refuses local-dev mode in the Databricks Apps runtime (`DATABRICKS_APP_NAME` or
 `DATABRICKS_APP_PORT` set): startup fails with a settings error, and each request without a
 forwarded token is refused with `401` even if `MRM_LOCAL_DEV=1`.
 
+Lakebase still requires a forwarded caller token; local-dev mode alone does not enable it.
+Select `DATABRICKS_CONFIG_PROFILE` explicitly for off-platform development.
+
 Tests: `uv run pytest tests/unit/app` from the repository root.
+
+## Lakebase operational backend
+
+Use the [Lakebase migration guide](../../docs/lakebase.md) to select an Autoscaling endpoint,
+create caller read roles and the service-principal writer role, publish registry evidence and
+enable `app_backend=lakebase` after the contract 0.3 integration checks pass; the guide describes two-way decision
+synchronization, access grants, freshness and rollback.

@@ -29,6 +29,8 @@ import yaml
 from databricks.sdk.errors import NotFound
 from databricks.sdk.service.serving import EndpointStateConfigUpdate
 
+from osfi_mrm import tags
+
 # ---------------------------------------------------------------------------
 # A — Registry reader (MlflowClient, Unity Catalog)
 # ---------------------------------------------------------------------------
@@ -58,11 +60,16 @@ def read_registry(client, model_name: str, w=None) -> dict:
     dict
         Keys: ``name``, ``champion_version``, ``tags``, ``version_tags``,
         ``model_version``, ``run_id``, ``model_id``, ``source``, ``owner``, ``developer``
-        (the champion version's creator).
+        (the selected candidate/champion version's creator).
     """
     rm = client.get_registered_model(model_name)
     aliases: dict = rm.aliases if rm.aliases else {}
     champion_version: str | None = aliases.get("champion")
+    from osfi_mrm.discovery.registered import selected_version
+
+    model_tags = dict(rm.tags or {})
+    service = tags.get(model_tags, "model_class") == "model_service"
+    model_version, _ = (None, None) if service else selected_version(client, model_name, aliases)
 
     run_id = None
     model_id = None
@@ -71,8 +78,8 @@ def read_registry(client, model_name: str, w=None) -> dict:
     deployment_state = None
     version_tags: dict = {}
 
-    if champion_version is not None:
-        mv = client.get_model_version(model_name, champion_version)
+    if model_version is not None:
+        mv = client.get_model_version(model_name, model_version)
         run_id = mv.run_id
         model_id = getattr(mv, "model_id", None)
         source = mv.source
@@ -100,7 +107,8 @@ def read_registry(client, model_name: str, w=None) -> dict:
         "champion_version": champion_version,
         "tags": dict(rm.tags) if rm.tags else {},
         "version_tags": version_tags,
-        "model_version": champion_version,
+        "model_version": (tags.get(model_tags, "model_revision") if service else
+                          str(model_version) if model_version is not None else None),
         "run_id": run_id,
         "model_id": model_id,
         "source": source,

@@ -26,6 +26,7 @@ def to_sqlite(sql: str) -> str:
         sql = sql.replace(name, local)
     sql = sql.replace("CREATE OR REPLACE VIEW", "CREATE VIEW")
     sql = re.sub(r"\bUSING DELTA\b", "", sql)
+    sql = re.sub(r"\s*TBLPROPERTIES\s*\([^)]*\)", "", sql)
     sql = re.sub(r"\bCOMMENT '(?:[^']|'')*'", "", sql)
     sql = re.sub(r"ARRAY<[^>]+>|VARIANT", "TEXT", sql)
     sql = re.sub(r"(\w+)\.details:(\w+)::int",

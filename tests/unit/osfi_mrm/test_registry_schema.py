@@ -2,7 +2,7 @@ from osfi_mrm.registry.schema import evidence_packs_placeholder_ddl, registry_dd
 
 TABLES = ["model_inventory", "lineage_edges", "monitoring_snapshots", "gap_findings",
           "harvest_scopes", "model_documentation", "rule_catalog", "rule_candidates", "signoff_decisions",
-          "signoff_conditions", "signoff_submissions", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models"]
+          "signoff_conditions", "signoff_submissions", "prevalidation_runs", "prevalidation_findings", "findings_history", "scorecard_history", "appetite_status", "appetite_scope", "appetite_history", "model_consumers", "retired_models", "evaluation_runs"]
 
 
 def test_ddl_covers_registry_tables_in_order():

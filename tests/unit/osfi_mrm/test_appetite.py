@@ -115,5 +115,3 @@ def test_model_facts_approval_follows_the_gate():
     reg.decision("exempt", decided_at="2026-11-03 10:00:00")
     assert (reg.facts()["approved"], reg.facts()["conditional"]) == (0, 0)
     assert reg.facts()["signoff_state"] == "rejected" and reg.is_approved() is False
-
-

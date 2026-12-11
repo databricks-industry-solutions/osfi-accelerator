@@ -21,6 +21,7 @@ from mrm_app import (
     frameworks,
     prevalidate,
     signoff,
+    signoff_workflow,
 )
 from mrm_app.auth import ambient_local_dev, auth_mode, caller
 from mrm_app.genie import ask
@@ -58,11 +59,21 @@ def _signoff_write(fn):
     """Run a sign-off write: verify the caller (proxy header vs the token's current_user()), run
     *fn*'s checks as the caller, and write with the app's service principal. The body's own
     attribution fields, if any, are never read."""
-    reader = _reader()
     try:
-        who = signoff.verify_caller(reader, caller(),
-                                    ambient_local_dev(current_settings().local_dev))
-        return fn(reader, _LazyWriter(), who, request.get_json(silent=True)), 201
+        with signoff_workflow() as executors:
+            if executors is None:
+                reader, writer = _reader(), _LazyWriter()
+            else:
+                settings = current_settings()
+                reader, writer = (
+                    RegistryReader(x, settings.catalog, settings.schema, settings.evidence_packs)
+                    for x in executors
+                )
+            who = signoff.verify_caller(
+                reader, caller(), ambient_local_dev(current_settings().local_dev)
+            )
+            result = fn(reader, writer, who, request.get_json(silent=True))
+        return result, 201
     except signoff.SignoffError as e:
         abort(e.status, str(e))
 
@@ -74,6 +85,7 @@ class WhoAmI(Resource):
         return {
             "caller": caller(),
             "auth_mode": auth_mode(s.local_dev),
+            "backend": s.backend,
             "catalog": s.catalog,
             "schema": s.schema,
         }
@@ -310,7 +322,8 @@ class GuidelineElement(Resource):
         if not row:
             abort(404, "No such element in the guideline corpus")
         keep = ("guideline", "element_id", "element_type", "content", "page_id")
-        return {k: row.get(k) for k in keep} | {"has_image": bool(row.get("image_uri"))}
+        provenance = {k: row[k] for k in ("source_sha256", "source_locator") if row.get(k)}
+        return {k: row.get(k) for k in keep} | provenance | {"has_image": bool(row.get("image_uri"))}
 
 
 @guidelines_ns.route("/citation")

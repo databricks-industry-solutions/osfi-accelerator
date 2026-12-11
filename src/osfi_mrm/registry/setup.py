@@ -73,6 +73,8 @@ def setup_statements(settings: Settings, app_principal: str | None,
         framework_status_view_ddl(c, r),
         *assistant_function_ddl(c, r),
         *comment_statements(c, r),
+        # Reassert retention protection on upgrades as CREATE IF NOT EXISTS keeps properties.
+        f"ALTER TABLE {c}.{r}.evaluation_runs SET TBLPROPERTIES ('delta.appendOnly' = 'true')",
     ]
     if app_principal:
         # The app service principal's client id is injected by the bundle, never user-typed;

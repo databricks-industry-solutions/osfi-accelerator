@@ -20,8 +20,17 @@ from __future__ import annotations
 import re
 
 VOLUME = "guidelines"
-CATALOG_COLUMNS = ("guideline", "title", "regulator", "jurisdiction", "published", "effective",
-                   "status", "supersedes", "source")
+CATALOG_COLUMNS = (
+    "guideline",
+    "title",
+    "regulator",
+    "jurisdiction",
+    "published",
+    "effective",
+    "status",
+    "supersedes",
+    "source",
+)
 _KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,120}$")
 
 
@@ -34,10 +43,10 @@ def raw_dir(catalog: str, schema: str) -> str:
 
 
 def guideline_key(file_name: str) -> str | None:
-    """The guideline key for a PDF file name, or None if it is not a usable name."""
-    if not file_name.lower().endswith(".pdf"):
+    """The framework key for a PDF/XLSX file name, or None for an unusable name."""
+    if not file_name.lower().endswith((".pdf", ".xlsx")):
         return None
-    key = file_name[:-4]
+    key = file_name.rsplit(".", 1)[0]
     return key if _KEY.fullmatch(key) else None
 
 
@@ -46,8 +55,11 @@ def parse_manifest(text: str) -> list[dict]:
     rows = []
     for line in (text or "").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) != len(CATALOG_COLUMNS) or cells[0] in ("guideline", "") or \
-                set(cells[0]) <= {"-", ":"}:
+        if (
+            len(cells) != len(CATALOG_COLUMNS)
+            or cells[0] in ("guideline", "")
+            or set(cells[0]) <= {"-", ":"}
+        ):
             continue
         if not _KEY.fullmatch(cells[0]):
             continue
@@ -62,7 +74,8 @@ def table_ddl(catalog: str, schema: str) -> list[str]:
         f"""CREATE TABLE IF NOT EXISTS {r}.guideline_elements (
     guideline STRING, element_id INT, element_type STRING, content STRING, page_id INT,
     x1 INT, y1 INT, x2 INT, y2 INT, image_uri STRING, source_path STRING,
-    source_modified TIMESTAMP, parsed_at TIMESTAMP
+    source_modified TIMESTAMP, parsed_at TIMESTAMP,
+    source_sha256 STRING, source_locator STRING, source_snapshot STRING
 ) USING DELTA""",
         f"""CREATE TABLE IF NOT EXISTS {r}.guideline_catalog (
     guideline STRING, title STRING, regulator STRING, jurisdiction STRING, published STRING,
@@ -72,19 +85,47 @@ def table_ddl(catalog: str, schema: str) -> list[str]:
     ]
 
 
-def parse_statement(catalog: str, schema: str, file_name: str) -> str:
+def source_column_migrations(catalog: str, schema: str, existing: set[str]) -> list[str]:
+    """Add provenance columns to a corpus created before PDF/Excel source versioning."""
+    missing = [
+        name
+        for name in ("source_sha256", "source_locator", "source_snapshot")
+        if name not in existing
+    ]
+    return (
+        [
+            (
+                f"ALTER TABLE {catalog}.{schema}.guideline_elements ADD COLUMNS "
+                f"({', '.join(name + ' STRING' for name in missing)})"
+            )
+        ]
+        if missing
+        else []
+    )
+
+
+def parse_statement(
+    catalog: str, schema: str, file_name: str, source_sha256: str | None = None
+) -> str:
     """Parse ONE PDF in the raw folder into element rows (bind ``:modified``, the file's
     modification time). The file name must be a valid guideline key + ``.pdf``; it is checked here
     because ``read_files`` takes a literal path."""
     key = guideline_key(file_name)
-    if key is None:
+    if key is None or not file_name.lower().endswith(".pdf"):
         raise ValueError(f"not a guideline PDF name: {file_name!r}")
+    if source_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", source_sha256):
+        raise ValueError("source_sha256 must be a lowercase SHA256 digest")
     images = volume_dir(catalog, schema, "images")
     path = raw_dir(catalog, schema) + file_name
+    snapshot = path
+    if source_sha256:
+        snapshot = volume_dir(catalog, schema, "sources") + f"{key}/{source_sha256}.pdf"
+        images += f"{key}/{source_sha256}/"
+    digest = f"'{source_sha256}'" if source_sha256 else "CAST(NULL AS STRING)"
     return f"""
 WITH parsed AS (
   SELECT ai_parse_document(content, map('version', '2.0', 'imageOutputPath', '{images}')) AS doc
-  FROM read_files('{path}', format => 'binaryFile')
+  FROM read_files('{snapshot}', format => 'binaryFile')
 ),
 pages AS (
   SELECT try_cast(p:id AS INT) AS page_id,
@@ -108,7 +149,12 @@ SELECT
   pg.image_uri,
   '{path}' AS source_path,
   CAST(:modified AS TIMESTAMP) AS source_modified,
-  current_timestamp() AS parsed_at
+  current_timestamp() AS parsed_at,
+  {digest} AS source_sha256,
+  concat('page ', coalesce(CAST(e:bbox[0]:page_id AS STRING), 'unknown'),
+         ' element ', coalesce(CAST(e:id AS STRING), 'unknown'))
+    AS source_locator,
+  '{snapshot}' AS source_snapshot
 FROM elements
 LEFT JOIN pages pg ON pg.page_id = try_cast(e:bbox[0]:page_id AS INT)"""
 
@@ -161,10 +207,11 @@ RETURN
   WHERE guideline = guideline_name AND section_title IS NOT NULL
   ORDER BY section_id""",
         f"""CREATE OR REPLACE FUNCTION {r}.get_guideline_section(guideline_name STRING, section INT)
-RETURNS TABLE (element_id INT, content STRING, page_id INT)
+RETURNS TABLE (element_id INT, content STRING, page_id INT, source_sha256 STRING,
+               source_locator STRING, source_snapshot STRING)
 COMMENT 'The text of one guideline section. element_id and page_id locate each passage in the source PDF for citation.'
 RETURN
-  SELECT g.element_id, g.content, g.page_id
+  SELECT g.element_id, g.content, g.page_id, g.source_sha256, g.source_locator, g.source_snapshot
   FROM {r}.guideline_elements g
   JOIN {r}.guideline_sections s
     ON g.guideline = s.guideline

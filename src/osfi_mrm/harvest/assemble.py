@@ -214,7 +214,14 @@ def build_inventory_record(
         uc_functions = [f["name"] for f in funcs] if funcs else None
 
     # --- details (written as VARIANT by the write layer) ---
-    details: dict = {}
+    identity_tags = ((registry or {}).get("version_tags"), (registry or {}).get("tags"), run_tags)
+    details: dict = {"model_class": tags.first("model_class", *identity_tags) or "mlflow_ml"}
+    target = tags.first("serving_target", *identity_tags)
+    if target:
+        details["serving_target"] = target
+    revision = tags.first("model_revision", *identity_tags)
+    if revision:
+        details["model_revision"] = revision
     if resources is not None:
         details["resources"] = resources
     upstream = tags.first("upstream_models", run_tags, (registry or {}).get("tags"))

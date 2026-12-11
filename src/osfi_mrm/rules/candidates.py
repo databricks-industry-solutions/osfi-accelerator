@@ -97,21 +97,26 @@ Reply with ONE JSON object and nothing else:
   "missing_evidence": str}}]}}"""
 
 
-def section_messages(guideline: str, section_id: Any, section_title: str,
-                     elements: list[dict], rule_prefix: str) -> list[dict]:
+def section_messages(
+    guideline: str, section_id: Any, section_title: str, elements: list[dict], rule_prefix: str
+) -> list[dict]:
     """Chat messages asking for rule candidates for one guideline section."""
     body = "\n".join(f"[element_id {e['element_id']}] {e['content']}" for e in elements)
-    user = (f"Guideline: {guideline}\nSection {section_id}: {section_title}\n\n"
-            f"<section_text>\n{body}\n</section_text>")
-    return [{"role": "system", "content": system_prompt(rule_prefix)},
-            {"role": "user", "content": user}]
+    user = (
+        f"Guideline: {guideline}\nSection {section_id}: {section_title}\n\n"
+        f"<section_text>\n{body}\n</section_text>"
+    )
+    return [
+        {"role": "system", "content": system_prompt(rule_prefix)},
+        {"role": "user", "content": user},
+    ]
 
 
 def parse_proposals(text: str) -> dict:
     """Extract the JSON object from a model reply; tolerate code fences and prose around it."""
     text = text or ""
     fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, flags=re.DOTALL)
-    candidate = fenced.group(1) if fenced else text[text.find("{"): text.rfind("}") + 1]
+    candidate = fenced.group(1) if fenced else text[text.find("{") : text.rfind("}") + 1]
     try:
         doc = json.loads(candidate)
     except (json.JSONDecodeError, ValueError):
@@ -123,25 +128,55 @@ def parse_proposals(text: str) -> dict:
     return {"rules": rules, "not_automatable": skipped if isinstance(skipped, list) else []}
 
 
-def _normalize(rule: Any, section: str, element_ids: list[int]) -> Any:
+def source_citations(elements: list[dict]) -> list[dict]:
+    """Freeze source text and version references inside each candidate/pack citation."""
+    if len(elements) > 200 or sum(len(str(e.get("content") or "")) for e in elements) > 120000:
+        raise ValueError(
+            "Section exceeds 200 elements or 120000 characters; split the source section"
+        )
+    fields = (
+        "element_id",
+        "content",
+        "page_id",
+        "source_sha256",
+        "source_locator",
+        "source_snapshot",
+    )
+    return [{key: element.get(key) for key in fields} for element in elements]
+
+
+def _normalize(
+    rule: Any, section: str, element_ids: list[int], source_elements: list[dict] | None = None
+) -> Any:
     if not isinstance(rule, dict):
         return rule
     out = dict(rule)
     out["status"] = "proposed"  # an agent can never ship an active rule
     out["source"] = "agent"
     out["citation"] = {"section": str(section), "element_ids": list(element_ids)}
+    if source_elements is not None:
+        out["citation"]["source_snapshots"] = source_citations(source_elements)
     return out
 
 
-def candidate_rows(proposals: dict, *, pack: str, guideline: str, section: str,
-                   element_ids: list[int], proposed_by: str, records: list[dict],
-                   now: _dt.datetime | None = None) -> list[dict]:
+def candidate_rows(
+    proposals: dict,
+    *,
+    pack: str,
+    guideline: str,
+    section: str,
+    element_ids: list[int],
+    proposed_by: str,
+    records: list[dict],
+    now: _dt.datetime | None = None,
+    source_elements: list[dict] | None = None,
+) -> list[dict]:
     """``rule_candidates`` rows for one section: validated, dry-run, status ``proposed``."""
     now = now or _dt.datetime.now(_dt.UTC)
     taken = {r.id for p in default_packs() for r in p.rules}
     rows = []
     for raw in proposals.get("rules", []):
-        rule = _normalize(raw, section, element_ids)
+        rule = _normalize(raw, section, element_ids, source_elements)
         errors = rule_errors(rule)
         rid = rule.get("id") if isinstance(rule, dict) else None
         if rid in taken:
@@ -152,14 +187,24 @@ def candidate_rows(proposals: dict, *, pack: str, guideline: str, section: str,
             hits = sum(1 for rec in records if evaluate_rule(parsed, rec, now))
         rule_json = json.dumps(rule, sort_keys=True, default=str)
         digest = hashlib.sha256(f"{guideline}|{section}|{rule_json}".encode()).hexdigest()[:12]
-        rows.append({
-            "candidate_id": f"cand-{digest}", "pack": pack, "guideline": guideline,
-            "section": str(section), "element_ids": list(element_ids),
-            "rule_id": rid if isinstance(rid, str) else None, "rule_json": rule_json,
-            "status": "proposed", "validation_errors": errors, "dry_run_hits": hits,
-            "proposed_by": proposed_by, "proposed_at": now,
-            "reviewed_by": None, "reviewed_at": None,
-        })
+        rows.append(
+            {
+                "candidate_id": f"cand-{digest}",
+                "pack": pack,
+                "guideline": guideline,
+                "section": str(section),
+                "element_ids": list(element_ids),
+                "rule_id": rid if isinstance(rid, str) else None,
+                "rule_json": rule_json,
+                "status": "proposed",
+                "validation_errors": errors,
+                "dry_run_hits": hits,
+                "proposed_by": proposed_by,
+                "proposed_at": now,
+                "reviewed_by": None,
+                "reviewed_at": None,
+            }
+        )
     return rows
 
 
@@ -182,10 +227,10 @@ def query_endpoint(w, endpoint: str, messages: list[dict], max_tokens: int = 400
 
     resp = w.serving_endpoints.query(
         name=endpoint,
-        messages=[ChatMessage(role=ChatMessageRole(m["role"]), content=m["content"])
-                  for m in messages],
+        messages=[
+            ChatMessage(role=ChatMessageRole(m["role"]), content=m["content"]) for m in messages
+        ],
         max_tokens=max_tokens,
         temperature=0.0,
     )
     return resp.choices[0].message.content if resp.choices else ""
-

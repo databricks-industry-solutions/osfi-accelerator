@@ -19,7 +19,8 @@ def endpoint_name(catalog: str, schema: str) -> str:
     return re.sub(r"[^a-z0-9-]", "-", raw)[:63].rstrip("-")
 
 
-def ensure_endpoint(w, name: str, model_name: str, version: str, catalog: str, schema: str) -> None:
+def ensure_endpoint(w, name: str, model_name: str, version: str, catalog: str, schema: str,
+                    inference_prefix: str = "pd_inference") -> None:
     entity = ServedEntityInput(entity_name=model_name, entity_version=str(version),
                                workload_size="Small", scale_to_zero_enabled=True)
     try:
@@ -37,7 +38,7 @@ def ensure_endpoint(w, name: str, model_name: str, version: str, catalog: str, s
     w.serving_endpoints.put_ai_gateway(
         name=name,
         inference_table_config=AiGatewayInferenceTableConfig(
-            catalog_name=catalog, schema_name=schema, table_name_prefix="pd_inference",
+            catalog_name=catalog, schema_name=schema, table_name_prefix=inference_prefix,
             enabled=True),
     )
 

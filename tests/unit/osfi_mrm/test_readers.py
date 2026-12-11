@@ -26,6 +26,48 @@ from databricks.sdk.service.serving import (
 
 from osfi_mrm.harvest import readers
 
+
+def test_registry_candidate_without_champion_carries_exact_version_evidence():
+    from tests.unit.osfi_mrm.fakes import FakeClient, model_version
+
+    name = "catalog.samples.model"
+    version = model_version("2", "candidate-run", tags={"mrm_risk_tier": "tier_1"})
+    version.user_id = "developer"
+    version.model_id = "logged-model"
+    version.source = "runs:/candidate-run/model"
+    client = FakeClient(models={name: {"aliases": {"candidate": "2"}}},
+                        versions={name: [version]})
+    result = readers.read_registry(client, name)
+    assert result["model_version"] == "2"
+    assert result["champion_version"] is None
+    assert result["run_id"] == "candidate-run"
+    assert result["developer"] == "developer"
+    assert result["version_tags"] == {"mrm_risk_tier": "tier_1"}
+    assert result["model_id"] == "logged-model"
+
+
+def test_registry_new_candidate_can_enter_review_while_champion_stays_served():
+    from tests.unit.osfi_mrm.fakes import FakeClient, model_version
+
+    name = "catalog.samples.model"
+    client = FakeClient(models={name: {"aliases": {"champion": "1", "candidate": "2"}}},
+                        versions={name: [model_version("1", "production-run"),
+                                         model_version("2", "candidate-run")]})
+    result = readers.read_registry(client, name)
+    assert (result["model_version"], result["run_id"], result["champion_version"]) == (
+        "2", "candidate-run", "1")
+
+
+def test_registry_without_aliases_reads_latest_numeric_version():
+    from tests.unit.osfi_mrm.fakes import FakeClient, model_version
+
+    name = "catalog.samples.model"
+    client = FakeClient(models={name: {}}, versions={name: [
+        model_version("9", "old-run"), model_version("10", "latest-run")]})
+    result = readers.read_registry(client, name)
+    assert (result["model_version"], result["run_id"], result["champion_version"]) == (
+        "10", "latest-run", None)
+
 IN_PROGRESS = EndpointStateConfigUpdate.IN_PROGRESS
 NOT_UPDATING = EndpointStateConfigUpdate.NOT_UPDATING
 

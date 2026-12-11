@@ -67,7 +67,7 @@ def test_obo_token_is_used_and_never_echoed():
 def test_whoami_reports_caller_and_mode_without_secrets():
     c, _ = client()
     body = c.get("/api/health/whoami", headers=OBO).get_json()
-    assert body == {"caller": "viewer-one", "auth_mode": "obo",
+    assert body == {"caller": "viewer-one", "auth_mode": "obo", "backend": "warehouse",
                     "catalog": "cat", "schema": "reg"}
 
 
@@ -180,7 +180,7 @@ def test_model_document_shape():
     assert set(body) == {"inventory", "lineage", "monitoring", "findings", "signoffs",
                          "signoff_status", "signoff_available", "prevalidation",
                          "documentation", "documentation_available", "guidance", "tier_policy",
-                         "consumers", "conditions", "evidence_pack", "submission"}
+                         "consumers", "conditions", "evidence_pack", "submission", "evaluations"}
     assert body["findings"][0]["requirement"] == "3.6"
     assert body["signoffs"][0]["decision"] == "condition"
 
@@ -403,3 +403,19 @@ def test_appetite_endpoint_groups_trend_and_counts():
     assert body["limits"][0]["trend"][0]["actual"] == 1.0 and body["limits"][1]["trend"] == []
     c2, _ = client({"APPETITE_STATUS": missing_table("appetite_status")})
     assert c2.get("/api/appetite", headers=OBO).get_json()["available"] is False
+
+
+def test_model_evaluations_preserve_revision_history_separate_from_prevalidation():
+    rows = [{"model_version": "config-a", "model_class": "model_service", "outcome": "fail"},
+            {"model_version": "config-b", "model_class": "model_service", "outcome": "pass"}]
+    c, executor = client({"MODEL_INVENTORY": [{"model_key": "cat.s.service"}],
+                          "MODEL_EVALUATIONS": rows})
+    body = c.get('/api/registry/models/cat.s.service', headers=OBO).get_json()
+    assert body['evaluations'] == {'available': True, 'runs': rows}
+    assert body['prevalidation']['runs'] == []
+    assert any(params.get('model_key') == 'cat.s.service'
+               for name, params in executor.calls if name == 'MODEL_EVALUATIONS')
+    c, _ = client({"MODEL_INVENTORY": [{"model_key": "cat.s.service"}],
+                   "MODEL_EVALUATIONS": missing_table()})
+    body = c.get('/api/registry/models/cat.s.service', headers=OBO).get_json()
+    assert body['evaluations'] == {'available': False, 'runs': []}

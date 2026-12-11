@@ -20,6 +20,8 @@ resources:
       # extra user scope is needed.
       user_api_scopes:
         - sql
+        - postgres
+        - iam.current-user:read
         - dashboards.genie
         - serving.serving-endpoints
         - files.files
@@ -37,6 +39,16 @@ resources:
           - --timeout
           - "600"
         env:
+          - name: MRM_BACKEND
+            value: ${var.app_backend}
+          - name: PGHOST
+            value: ${var.lakebase_host}
+          - name: PGDATABASE
+            value: ${var.lakebase_database}
+          - name: LAKEBASE_ENDPOINT
+            value: ${var.lakebase_endpoint}
+          - name: MRM_LAKEBASE_SCHEMA
+            value: ${var.lakebase_schema}
           - name: DATABRICKS_WAREHOUSE_ID
             value_from: sql-warehouse
           - name: MRM_CATALOG

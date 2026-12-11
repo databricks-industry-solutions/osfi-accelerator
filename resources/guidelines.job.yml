@@ -28,3 +28,4 @@ resources:
             client: "4"
             dependencies:
               - ${workspace.file_path}
+              - openpyxl>=3.1,<4

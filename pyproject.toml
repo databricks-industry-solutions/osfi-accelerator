@@ -1,7 +1,7 @@
 [project]
 name = "osfi-mrm"
 version = "1.0.0"
-description = "OSFI E-23 model risk management accelerator: read-only aggregation over native MLflow and Unity Catalog assets."
+description = "Model risk management lifecycle, evaluation evidence and governed framework controls on Databricks."
 requires-python = ">=3.11"
 dependencies = [
     "mlflow>=3.1",
@@ -15,6 +15,10 @@ dependencies = [
     "faker>=24",
 ]
 
+[project.optional-dependencies]
+lakebase = ["psycopg[binary,pool]>=3.2,<4", "sqlglot>=28.10,<29"]
+framework = ["openpyxl>=3.1,<4"]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
@@ -26,6 +30,7 @@ packages = [
     "samples/claims_glm",
     "samples/capital_sim",
     "samples/underwriting_agent",
+    "samples/custom_llm",
     # The pre-validation agent: one copy, shared by the app (apps/mrm) and the jobs.
     "apps/mrm/mrm_agent",
 ]
