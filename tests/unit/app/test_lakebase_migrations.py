@@ -187,7 +187,7 @@ def test_remote_mark_met_imports_once_and_stale_snapshots_cannot_clear_it(pg):
     with conn.transaction():
         synchronize(source, conn, "catalog", "registry", schema)
     conn.execute(f"INSERT INTO {schema}.signoff_conditions (condition_id) VALUES ('remote')")
-    stamp = dt.datetime(2026, 12, 11, 12, 0)  # noqa: DTZ001 # PG timestamp is naive.
+    stamp = dt.datetime(2026, 12, 11, 12, 0)  # PG timestamp is naive.
     source.rows["signoff_conditions"] = [
         {
             "condition_id": "remote",
