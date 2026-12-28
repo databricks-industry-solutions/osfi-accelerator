@@ -2,8 +2,23 @@ bundle:
   name: osfi-mrm
   databricks_cli_version: ">= 1.14.0"
 
+# The default install. resources/ledger.yml (Lakebase parse ledger) is an optional extra:
+# add it here to deploy it (docs/configuration.md).
 include:
-  - resources/*.yml
+  - resources/app.yml
+  - resources/dashboard.yml
+  - resources/frameworks.job.yml
+  - resources/guidelines.job.yml
+  - resources/install.job.yml
+  - resources/lifecycle.job.yml
+  - resources/model_classes.job.yml
+  - resources/prevalidate.job.yml
+  - resources/refresh.job.yml
+  - resources/rules.job.yml
+  - resources/samples.job.yml
+  - resources/setup.job.yml
+  - resources/teardown.job.yml
+  - resources/validate.job.yml
 
 variables:
   catalog:
@@ -104,9 +119,10 @@ variables:
         default: ""
   framework_ledger:
     description: >
-      Lakebase Autoscaling project holding the parse idempotency ledger (resources/ledger.yml).
-      Shared by the parse frameworks job and the deployed parse agent. Blank disables the ledger.
-    default: osfi-mrm-ledger-${bundle.target}
+      Lakebase Autoscaling project holding the parse idempotency ledger (resources/ledger.yml,
+      optional). Shared by the parse frameworks job and the deployed parse agent. Blank (the
+      default) disables the ledger; set osfi-mrm-ledger-<target> after including ledger.yml.
+    default: ""
   frameworks_job_parameters:
     description: Parameters of the parse frameworks job (the shared ones plus its own).
     type: complex

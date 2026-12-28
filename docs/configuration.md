@@ -10,8 +10,10 @@ jobs receive them as job parameters (notebook widgets). Three other places also 
 - **The framework parse agent** (`agents/framework-parser`) is deployed outside the bundle by
   `scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]`, which writes its
   `LLM_ENDPOINT`, `LEDGER_PROJECT` and `LEDGER_BRANCH` ([frameworks.md](frameworks.md)).
-- **The parse ledger**: the `framework_ledger` variable names the Lakebase project
-  (`resources/ledger.yml`); blank disables the ledger. The rule pack's tier policy and the risk
+- **The parse ledger** (optional, off by default): `resources/ledger.yml` defines a Lakebase
+  project but is not in the default bundle `include`. To use it, add `- resources/ledger.yml` to
+  `include` in `databricks.yml`, deploy, and set `framework_ledger` to
+  `osfi-mrm-ledger-<target>`; blank (the default) disables the ledger. The rule pack's tier policy and the risk
   appetite statement are YAML files in the repository ([rule-packs.md](rule-packs.md),
   [risk-appetite.md](risk-appetite.md)).
 

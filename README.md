@@ -230,7 +230,7 @@ resources such as endpoints and schemas may then be left behind).
 databricks.yml        Bundle: variables and targets
 resources/            Jobs (model lifecycle, model classes, install, setup, sample models, refresh, validate, load guidelines,
                       pre-validate, propose rules, parse frameworks, teardown), the app and
-                      the framework parse ledger (Lakebase)
+                      the optional framework parse ledger (Lakebase, not included by default)
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown

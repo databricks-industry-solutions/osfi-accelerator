@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Deploy the framework parse agent to Agent Bricks Runtime (a Databricks App) and attach the
 # resources it needs: CAN_QUERY on the model endpoint and CAN_CONNECT_AND_CREATE on the Lakebase
-# ledger database (resources/ledger.yml, deployed with the bundle first).
+# ledger database (resources/ledger.yml: add it to the bundle include and deploy it first).
 #
 #   scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]
 #

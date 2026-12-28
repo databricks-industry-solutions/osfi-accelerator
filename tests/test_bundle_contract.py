@@ -13,9 +13,15 @@ SAMPLE_PACKAGES = {"credit_pd", "claims_glm", "capital_sim", "underwriting_agent
 
 
 def _bundle() -> tuple[dict, list[tuple[Path, dict]]]:
+    """The root config and every resource file the default bundle includes."""
     root = yaml.safe_load((ROOT / "databricks.yml").read_text())
-    resources = [(p, yaml.safe_load(p.read_text())) for p in sorted((ROOT / "resources").glob("*.yml"))]
+    paths = sorted({p for pattern in root["include"] for p in ROOT.glob(pattern)})
+    resources = [(p, yaml.safe_load(p.read_text())) for p in paths]
     return root, resources
+
+
+# Optional extras: kept in the repository, left out of the default bundle (docs/configuration.md).
+OPTIONAL_RESOURCES = {"ledger.yml"}
 
 
 def _walk(node):
@@ -35,6 +41,19 @@ def test_catalog_is_required_and_targets_are_workspace_agnostic():
         ws = target.get("workspace", {})
         assert "host" not in ws and "profile" not in ws, name
     assert root["targets"]["dev"]["default"] is True
+
+
+def test_default_bundle_leaves_out_the_lakebase_ledger():
+    root, resources = _bundle()
+    included = {p.name for p, _ in resources}
+    present = {p.name for p in (ROOT / "resources").glob("*.yml")}
+    assert OPTIONAL_RESOURCES <= present, "keep the optional resource files"
+    assert included == present - OPTIONAL_RESOURCES
+    assert not any("postgres_projects" in d.get("resources", {}) for _, d in resources)
+    # Without the ledger project the parse job must not try to reach one.
+    assert root["variables"]["framework_ledger"]["default"] == ""
+    config = (ROOT / "docs" / "configuration.md").read_text()
+    assert "resources/ledger.yml" in config and "include" in config
 
 
 def test_every_variable_reference_is_declared():

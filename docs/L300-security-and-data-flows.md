@@ -173,7 +173,7 @@ in the app's page. Registry data is not sent to them. To remove them, vendor bot
 
 - `resources/ledger.yml` creates a Lakebase Autoscaling project (`osfi-mrm-ledger-<target>`,
   `purge_on_delete: true`), used by the parse job and the parse agent when `framework_ledger` is
-  set (the default).
+  set. It is optional: the default bundle does not include it and `framework_ledger` is blank.
 - It stores, in schema `osfi_mrm` (`src/osfi_mrm/frameworks/idempotent.py`, `ledger.py`):
   `model_calls` (every raw model response), `parse_results` (each framework map with the source
   document) and `parse_attempts` (an audit of attempts). That is guideline text and model output,

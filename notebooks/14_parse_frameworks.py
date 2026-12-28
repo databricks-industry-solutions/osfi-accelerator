@@ -9,7 +9,7 @@
 # MAGIC 1. reads the guideline's page text and headings from the corpus (no second parse);
 # MAGIC 2. asks the `llm_endpoint` model, a page-aligned chunk at a time and in parallel, for the
 # MAGIC    document's requirement units mapped to the universal control catalog. With the
-# MAGIC    `framework_ledger` parameter set (the default when the bundle deploys the ledger), the
+# MAGIC    `framework_ledger` parameter set (optional; see docs/configuration.md), the
 # MAGIC    parse is idempotent: it uses the same Lakebase ledger as the deployed parse agent, so a
 # MAGIC    document either of them has parsed is served from the ledger (docs/frameworks.md);
 # MAGIC 3. keeps only what is grounded in the source (`osfi_mrm.frameworks.parse.ground`): printed
