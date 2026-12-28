@@ -97,7 +97,7 @@ def framework_ddl(catalog: str, schema: str) -> list[str]:
     valid_until DATE,
     identity_source STRING,
     source_system STRING
-) USING DELTA""",
+) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
         f"""CREATE TABLE IF NOT EXISTS {r}.control_status_history (
     snapshot_at TIMESTAMP,
     model_key STRING,

@@ -12,7 +12,6 @@ from dataclasses import dataclass
 
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _ENDPOINT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
-DEFAULT_LLM_ENDPOINT = "databricks-claude-sonnet-4-6"
 
 
 class SettingsError(RuntimeError):
@@ -40,6 +39,12 @@ def check_local_dev(local_dev: bool, env=None) -> None:
             "credentials and skips the proxy identity check; remove MRM_LOCAL_DEV.")
 
 
+def api_docs_flag(env=None) -> bool:
+    """``MRM_API_DOCS`` from *env*: only ``1`` serves ``/swagger.json`` and ``/swagger``."""
+    env = os.environ if env is None else env
+    return (env.get("MRM_API_DOCS") or "").strip() == "1"
+
+
 def local_dev_flag(env=None) -> bool:
     """``MRM_LOCAL_DEV`` from *env* (default: the process env)."""
     env = os.environ if env is None else env
@@ -59,7 +64,8 @@ class Settings:
     schema: str
     warehouse_id: str
     local_dev: bool = False
-    llm_endpoint: str = DEFAULT_LLM_ENDPOINT
+    # Blank: the AI pre-check is off (the route answers 503 before reading or calling).
+    llm_endpoint: str = ""
     # The evidence_packs source (sign-off data contract 0.3, 3.3): catalog.schema.name, read
     # only. None means <catalog>.<schema>.evidence_packs.
     evidence_packs_source: str | None = None
@@ -119,7 +125,7 @@ class Settings:
             ),
             warehouse_id=warehouse,
             local_dev=local_dev,
-            llm_endpoint=_endpoint((env.get("MRM_LLM_ENDPOINT") or DEFAULT_LLM_ENDPOINT).strip()),
+            llm_endpoint=_endpoint((env.get("MRM_LLM_ENDPOINT") or "").strip()),
             evidence_packs_source=_qualified((env.get("MRM_EVIDENCE_PACKS") or "").strip()),
         )
 
@@ -135,6 +141,6 @@ def _qualified(value: str) -> str | None:
 
 
 def _endpoint(value: str) -> str:
-    if not _ENDPOINT.fullmatch(value):
+    if value and not _ENDPOINT.fullmatch(value):
         raise SettingsError(f"MRM_LLM_ENDPOINT is not a serving endpoint name: {value!r}")
     return value

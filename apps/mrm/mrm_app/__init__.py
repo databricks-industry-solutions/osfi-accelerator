@@ -1,6 +1,7 @@
 """MRM Registry: a Flask app over the accelerator's registry tables.
 
-``/`` serves the single-page UI, ``/api`` the REST API, ``/swagger`` its docs. Every read and
+``/`` serves the single-page UI, ``/api`` the REST API. ``/swagger.json`` and the ``/swagger``
+UI are off unless ``MRM_API_DOCS=1``. Every read and
 check runs on behalf of the signed-in user; sign-off writes run with the app's service principal
 after the checks pass (see ``mrm_app.auth``).
 """
@@ -44,7 +45,7 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     *executor_factory(client, settings)* runs SQL for either on the configured warehouse.
     """
     _configure_logging()
-    from mrm_app.settings import check_local_dev, local_dev_flag
+    from mrm_app.settings import api_docs_flag, check_local_dev, local_dev_flag
 
     # Refuse to start with local-dev mode in the Databricks Apps runtime, for both paths: explicit
     # settings, or settings read lazily from the environment (gunicorn's mrm_app.wsgi). The
@@ -68,13 +69,16 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
     def _index():
         return send_from_directory(app.static_folder, "index.html")
 
+    # The API description is off by default: served only with an explicit MRM_API_DOCS=1.
+    # (Api(app, add_specs=...) ignores the flag in flask-restx 1.3: pass it to init_app.)
+    docs = api_docs_flag()
     api = Api(
-        app,
         version="1.0",
         title="MRM Registry API",
         description="Model inventory, evidence, rule-pack findings and sign-off status",
-        doc="/swagger",
+        doc="/swagger" if docs else False,
     )
+    api.init_app(app, add_specs=docs)
     from mrm_app.routes import (
         appetite_ns,
         ask_ns,
@@ -133,7 +137,8 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
             logger.warning("Databricks API error: %s", e)
             return {"message": "A Databricks API call failed."}, 502
         code = getattr(e, "code", None)
-        if isinstance(code, int) and 400 <= code < 500:  # werkzeug HTTPException (abort)
+        # werkzeug HTTPException (abort); 503 is a feature that is switched off.
+        if isinstance(code, int) and (400 <= code < 500 or code == 503):
             return {"message": getattr(e, "description", "Bad request")}, code
         logger.exception("Unhandled error")
         return {"message": "Internal error."}, 500

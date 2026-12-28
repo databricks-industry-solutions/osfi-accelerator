@@ -1,8 +1,9 @@
 command: ["uv", "run", "start-server"]
 env:
-  # Foundation Model endpoint the parse calls (the app needs CAN_QUERY on it).
+  # Foundation Model endpoint the parse calls (the app needs CAN_QUERY on it). Required, no
+  # default: scripts/deploy_framework_agent.sh writes it from its llm_endpoint argument.
   - name: LLM_ENDPOINT
-    value: databricks-claude-sonnet-4-6
+    value: ""
   # Lakebase Autoscaling project and branch holding the idempotency ledger
   # (resources/ledger.yml; the app needs CAN_CONNECT_AND_CREATE on its database).
   - name: LEDGER_PROJECT

@@ -23,7 +23,7 @@ import re
 
 from databricks.sdk import WorkspaceClient
 
-from osfi_mrm.config import Settings, declare_widgets, identifier
+from osfi_mrm.config import Settings, declare_widgets, identifier, require_llm_endpoint
 from osfi_mrm.gaps.run import evidence_records, load_evidence
 from osfi_mrm.harvest.write import write_rule_candidates
 from osfi_mrm.rules.candidates import (
@@ -44,6 +44,7 @@ dbutils.widgets.text("pack", "")  # target pack id; blank = derived from the gui
 dbutils.widgets.text("rule_prefix", "")  # rule id prefix; blank = the pack id
 
 settings = Settings.from_widgets(dbutils)
+require_llm_endpoint(settings.llm_endpoint)  # AI is off unless llm_endpoint is set
 guideline = dbutils.widgets.get("guideline_name").strip()
 if not re.fullmatch(r"[A-Za-z0-9_.-]+", guideline or ""):
     raise ValueError("guideline_name is required (see list_guidelines())")

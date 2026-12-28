@@ -260,7 +260,7 @@ class WarehouseSnapshot:
     def __init__(self):
         from tests.unit.app.test_lakebase_migrations import Source
 
-        # Share contract 0.3/framework metadata and keyed MERGE behavior with the
+        # Share contract 0.3/framework metadata and keyed insert-when-absent behavior with the
         # dedicated migration tests instead of maintaining a second schema fixture.
         self._source = Source()
         self.metadata = self._source.metadata
@@ -278,7 +278,7 @@ class WarehouseSnapshot:
         if q.startswith("SELECT") and table == self.fail_table:
             raise StatementError("Injected read failure", "UNAVAILABLE")
         result = self._source.run(q, params)
-        if q.startswith("MERGE"):
+        if q.startswith("INSERT"):
             self.merges.append(dict(params))
         return result
 

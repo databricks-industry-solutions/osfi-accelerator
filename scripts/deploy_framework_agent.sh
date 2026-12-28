@@ -1,18 +1,19 @@
 #!/usr/bin/env bash
 # Deploy the framework parse agent to Agent Bricks Runtime (a Databricks App) and attach the
 # resources it needs: CAN_QUERY on the model endpoint and CAN_CONNECT_AND_CREATE on the Lakebase
-# ledger database (resources/ledger.yml, deployed with the bundle first).
+# ledger database (resources/ledger.yml: add it to the bundle include and deploy it first).
 #
-#   scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]
+#   scripts/deploy_framework_agent.sh <profile> <target> <llm_endpoint>
 #
 # Requires the Agent Bricks CLI: uv tool install databricks-agentbricks==0.11.0
 # The deployment is an always-on app (Apps cannot scale to zero yet); pause it between uses with
 #   agentbricks --profile <profile> deployments stop agent-bricks-osfi-fw-parser
 set -euo pipefail
 
-PROFILE=${1:?usage: deploy_framework_agent.sh <profile> [target] [llm_endpoint]}
-TARGET=${2:-dev}
-LLM=${3:-databricks-claude-sonnet-4-6}
+USAGE="usage: deploy_framework_agent.sh <profile> <target> <llm_endpoint> (no default model)"
+PROFILE=${1:?$USAGE}
+TARGET=${2:?$USAGE}
+LLM=${3:?$USAGE}
 NAME=osfi-fw-parser
 APP=agent-bricks-${NAME}
 PROJECT=osfi-mrm-ledger-${TARGET}

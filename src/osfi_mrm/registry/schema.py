@@ -23,7 +23,8 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
         ``model_inventory``, ``lineage_edges``, ``monitoring_snapshots``,
         ``gap_findings``, ``harvest_scopes``, ``model_documentation``, ``rule_catalog``, ``rule_candidates``,
         ``signoff_decisions``, ``signoff_conditions``, ``signoff_submissions``, ``prevalidation_runs``,
-        ``prevalidation_findings``, and the history, appetite, consumer and retirement tables.
+        ``prevalidation_findings``, the history, appetite, consumer and retirement tables,
+        ``evaluation_runs`` and ``signoff_conditions_met``.
         ``evidence_packs`` is not here: the accelerator only reads it
         (:func:`evidence_packs_placeholder_ddl`).
     """
@@ -158,9 +159,11 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     submitted_by STRING,
     identity_source STRING,
     source_system STRING
-) USING DELTA""",
+) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
         # Sign-off data contract 0.3 (docs/signoff.md): one row per condition of an approver's
-        # 'condition' decision, with an accountable owner and a due date. Marked met once.
+        # 'condition' decision, with an accountable owner and a due date. Never changed: marking
+        # it met appends a row to signoff_conditions_met. The met_* columns hold only values
+        # written in place by earlier versions.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_conditions (
     condition_id STRING,
     decision_id STRING,
@@ -171,7 +174,7 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     met_by STRING,
     met_note STRING,
     met_op_id STRING
-) USING DELTA""",
+) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
         # Sign-off data contract 0.3, process step 1 (Submit): one row per review request for a
         # registered version, written by the app with the verified requester. Append only. A
         # decision takes its submitted_by from the latest row for its exact version.
@@ -184,7 +187,7 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     note STRING,
     identity_source STRING,
     source_system STRING
-) USING DELTA""",
+) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
         # Written by the optional pre-validation job: one row per model x guideline run.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.prevalidation_runs (
     run_id STRING,
@@ -337,6 +340,16 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     recorded_at TIMESTAMP,
     recorded_by STRING
 ) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
+        # Mark-met events of signoff_conditions: one appended row per request, keyed by
+        # met_op_id, written by the app with the verified caller as met_by. The first valid
+        # event per condition (registry.ops.first_met_sql) is the one that counts.
+        f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_conditions_met (
+    condition_id STRING,
+    met_at TIMESTAMP,
+    met_by STRING,
+    met_note STRING,
+    met_op_id STRING
+) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
     ]
 
 
@@ -378,7 +391,7 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "framework_requirements": [("reviewed_by", "STRING"), ("reviewed_at", "STRING")],
     # How attested_by was established and who wrote the row, as on signoff_decisions.
     "control_attestations": [("identity_source", "STRING"), ("source_system", "STRING")],
-    # A unique id per mark-met request, so the app can tell its own UPDATE from a concurrent one.
+    # Set in place by earlier versions; setup appends those values to signoff_conditions_met.
     "signoff_conditions": [("met_op_id", "STRING")],
 }
 

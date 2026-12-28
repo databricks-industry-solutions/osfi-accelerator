@@ -26,7 +26,10 @@ from databricks_agentkit import (
 from osfi_mrm.frameworks.ledger import LakebaseLedger
 from osfi_mrm.frameworks.parse import MODEL_CALL_TIMEOUT_S, request_body, response_text
 
-MODEL = os.getenv("LLM_ENDPOINT", "databricks-claude-sonnet-4-6")
+# No default model: the agent is an optional extra and refuses to start without one.
+MODEL = (os.getenv("LLM_ENDPOINT") or "").strip()
+if not MODEL:
+    raise RuntimeError("LLM_ENDPOINT is not set; scripts/deploy_framework_agent.sh sets it.")
 configure_tracing()  # no-op unless deploy bound an experiment ([tracing] in agent.toml)
 _w = WorkspaceClient(config=Config(http_timeout_seconds=MODEL_CALL_TIMEOUT_S))
 

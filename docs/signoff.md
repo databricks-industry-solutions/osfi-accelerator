@@ -60,11 +60,22 @@ workflow writes to it. The harvester never writes to it, and pruning never purge
 clicks **Request review**; it is append only and never purged.
 
 `signoff_conditions` holds one row per condition of an approver's `condition` decision:
-`condition_id`, `decision_id`, `description`, `owner` (accountable), `due_date`, and `met_at`,
-`met_by`, `met_note`, set once when someone marks it met, with `met_op_id`, a unique id per
-mark-met request that lets the app confirm its own guarded `UPDATE` landed (two overlapping
-requests, even from the same person, cannot both succeed). A condition is overdue when it is unmet
-after its due date. The `conditions` array on the decision keeps the descriptions for readers that
+`condition_id`, `decision_id`, `description`, `owner` (accountable), `due_date`. A condition row
+is never changed. Marking it met appends an event to `signoff_conditions_met`: `condition_id`,
+`met_at`, `met_by`, `met_note` and `met_op_id`, a unique id per mark-met request that keys the
+event in both stores (Unity Catalog and Lakebase), so each store holds every event. Every reader
+uses one rule (`osfi_mrm.registry.ops.first_met_sql`): the first **valid** event per condition
+(`met_at`, `met_by` and `met_op_id` set) by `met_at`, then `met_op_id` (byte order). Of two
+overlapping requests, even from the same person, only one succeeds; the other gets `409`. A
+condition is overdue when it has no valid event after its due date.
+
+The `met_*` columns on `signoff_conditions` hold only values that earlier versions wrote in
+place. Setup (in Unity Catalog) and the Lakebase sync (in Lakebase) append each of them to
+`signoff_conditions_met` once, with the same actor and time, keyed by its `met_op_id` or, for rows
+from before that column, `legacy:<condition_id>:<met_by>:<met_at in epoch microseconds>`; the
+condition rows stay unchanged. If the two stores hold different legacy completions of one
+condition, both events are kept in both stores and the rule above picks the earlier one
+everywhere. The `conditions` array on the decision keeps the descriptions for readers that
 do not join.
 
 ### `evidence_packs` (read only)
@@ -148,7 +159,7 @@ grant.
 ## Write path
 
 The app records reviewer and approver decisions from the Model page (**Record a decision**), or
-through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
+through `POST /api/signoff/decisions` (see `/swagger` when `MRM_API_DOCS=1`). The implementation is
 `apps/mrm/mrm_app/signoff.py`. It keeps these properties:
 
 - **Checked as the user, written by the app.** Every read and check runs with the user's
@@ -202,8 +213,11 @@ through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
   own model, and `tier_policy` tier `negligible` can name the approver group.
 - **Current version only.** The request names the harvested version it decides on. If the
   registry has moved on, the app answers `409` and asks the user to reload.
-- **Append only.** The app only inserts decisions. It never updates or deletes one; correct one by
-  adding another. The single update is the contract's: marking a condition met, once.
+- **Append only.** The app only inserts. It never updates or deletes a decision, condition,
+  review request or attestation; correct one by adding another. Marking a condition met is an
+  inserted row too. Setup sets `delta.appendOnly = true` on these tables, so Delta refuses
+  `UPDATE`, `DELETE` and `MERGE` that would change them, whoever runs it. On an existing
+  installation, rerun `mrm_setup` once to create `signoff_conditions_met` and set the property.
 - **Evidence captured.** `findings_snapshot` (the open findings at decision time) and
   `rule_pack_version` are stored with each decision, so it can be replayed against the evidence
   the approver saw.
@@ -217,13 +231,13 @@ Contract rule 6 asks each system to state who holds write access to the decision
 person with write access can insert or change an approver row from SQL. The accelerator's answer:
 
 - **Only the app's service principal writes.** The setup job grants it `SELECT, MODIFY` on
-  `signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations`
+  `signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`, `signoff_submissions` and `control_attestations`
   (every table the app writes), and `SELECT` on the rest of the registry. People and groups hold
   `SELECT` only. Every write endpoint (review requests, decisions, **Mark met**, exemptions,
   remediation plans, board-pack approvals, and control attestations) runs every read and check with the user's own token, and then writes with
-  the service principal's credentials, using parameterized `INSERT`s and the one guarded `UPDATE`
-  that marks a condition met once (`met_at IS NULL`; the app answers `409` if it changed no row
-  because another request marked it first). Decisions are never updated or deleted.
+  the service principal's credentials, using parameterized `INSERT`s only. **Mark met** inserts
+  a row unless the condition is already met, and answers `409` if another request marked it first.
+  Decisions are never updated or deleted, and the tables are append-only (`delta.appendOnly`).
 - **Write order.** A `condition` decision's rows in `signoff_conditions` are inserted first and
   the decision row last, with a `decision_id` generated by the app. Every reader joins a condition
   to its decision, so a condition row whose decision was never written is inert. A failure at
@@ -255,6 +269,7 @@ people and groups, and check that nobody but the app's service principal holds i
 GRANT SELECT ON TABLE <catalog>.mrm_registry.signoff_decisions TO `mrm-reviewers`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_decisions FROM `mrm-reviewers`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_conditions FROM `mrm-approvers`;
+REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_conditions_met FROM `mrm-approvers`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.signoff_submissions FROM `mrm-owners`;
 REVOKE MODIFY ON TABLE <catalog>.mrm_registry.control_attestations FROM `mrm-attesters`;
 -- Also check grants inherited from the schema and catalog.

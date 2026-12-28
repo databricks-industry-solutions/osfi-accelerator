@@ -39,8 +39,8 @@ monitor failures there. Never attach a read-only synced-table destination as the
    People and groups receive no INSERT, UPDATE, DELETE, TRUNCATE or schema CREATE privilege.
 5. Create the app service principal's PostgreSQL role separately. Grant schema usage and the
    writes required by the app on `signoff_submissions`, `signoff_decisions`,
-   `signoff_conditions` and `control_attestations`, including the guarded condition mark-met
-   UPDATE. Keep schema ownership and sync privileges with the administrator/sync identity.
+   `signoff_conditions`, `signoff_conditions_met` and `control_attestations`: INSERT and SELECT
+   only (mark-met is an inserted row). Keep schema ownership and sync privileges with the administrator/sync identity.
    Revoke inherited write privileges from people. UC grants do not transfer to PostgreSQL.
 
 Contract 0.3 integration replaces the earlier caller-write implementation. Reads use the caller's
@@ -55,7 +55,8 @@ Genie and volume/model APIs remain Databricks-native. Lakebase requires a forwar
 
 Before enabling Lakebase on an existing installation, deploy the SP writer and workflow
 transaction integration together with the additive sync migration described below. Verify the
-four operational tables, trusted review submissions, condition verification and control
+five operational tables (`signoff_submissions`, `signoff_decisions`, `signoff_conditions`,
+`signoff_conditions_met`, `control_attestations`), trusted review submissions, condition verification and control
 attestations end to end. Do not grant caller writes to work around an incomplete upgrade.
 
 ## Migrate and deploy

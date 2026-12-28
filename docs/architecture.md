@@ -23,9 +23,9 @@ attestations, written by the app's service principal after checks run as the sig
 
 | Job (bundle key) | Display name | Purpose |
 |---|---|---|
-| `osfi_mrm_install` | OSFI MRM - install | Orchestrates `setup`, `sample_models`, `mrm_refresh`, `mrm_validate` in that order |
+| `osfi_mrm_install` | OSFI MRM - install | Orchestrates `setup`, `mrm_refresh`, `mrm_validate` in that order (the essentials; samples are not run) |
 | `mrm_setup` | OSFI MRM - setup | Creates schemas, registry tables, `mrm_scorecard` and `signoff_status` views, assistant functions, comments, app grants and the Genie space |
-| `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads |
+| `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads. Optional: run it yourself, then `mrm_refresh` |
 | `mrm_model_lifecycle` | MRM - single model lifecycle | Explicit train, approval-gated serve, and monitor steps for an MLflow ML model |
 | `mrm_model_classes` | MRM - custom LLM and model service lifecycle | Register, evaluate, approve, serve/use and monitor custom LLMs and model services |
 | `mrm_refresh` | OSFI MRM - refresh | Discovers models in scope, harvests evidence, writes the registry, evaluates the rule packs and writes `rule_catalog`. Scheduled, deployed paused |
@@ -122,7 +122,8 @@ operational copy in the explicitly selected PostgreSQL schema.
 | `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
 | `mrm_scorecard` (view) | setup | model | Risk tier and materiality, gap count, worst severity, dimensions |
-| `signoff_conditions` | app service principal | decision × condition | Owner, due date and independent mark-met audit |
+| `signoff_conditions` | app service principal | decision × condition | Owner and due date (append only) |
+| `signoff_conditions_met` | app service principal | mark-met request | Independent mark-met events, keyed by `met_op_id`; the first valid event per condition counts (append only) |
 | `control_attestations` | app service principal | model × control attestation | Documentary evidence shared by framework maps |
 | `evidence_packs` | external canonical-pack publisher | model × version × published pack | Read-only hash source; required by the deployment gate |
 | `signoff_status` (view) | setup | model × version | Sign-off state from the latest approver decision |
@@ -232,7 +233,7 @@ or `condition` is `rejected` (fail closed). Plus the latest reviewer decision, `
 ### `signoff_conditions` and `evidence_packs`
 
 Sign-off data contract 0.3 ([signoff.md](signoff.md#data-contract)): one row per condition of an
-approver's `condition` decision (owner, due date, met once). `evidence_packs` holds the current
+approver's `condition` decision (owner, due date); `signoff_conditions_met` records who marked it met. `evidence_packs` holds the current
 evidence pack hash per model version, published by whichever system builds packs and read only by
 the accelerator, from the source named by the `evidence_packs` variable (default
 `<registry>.evidence_packs`, where setup creates an empty placeholder if nothing exists). Readers

@@ -93,7 +93,8 @@ human review, validation, publication and ongoing findings.
   named "Shared Unity Catalog Serverless"; if your workspace has none with that name, pass
   `--var warehouse_id=<id>` on every bundle command (deploy, run, destroy, validate).
 - Databricks CLI >= 1.14.0.
-- Access to a Databricks-hosted foundation model endpoint (default `databricks-claude-sonnet-4-6`).
+- Optional, for the AI features only: a Databricks-hosted foundation model endpoint, set with
+  `--var llm_endpoint=<serving endpoint>` (blank by default, which turns them off).
 
 ## Start with one model
 
@@ -128,14 +129,20 @@ to follow the approval-before-serving sequence.
 
 ```bash
 databricks bundle run osfi_mrm_install --profile <profile> --var catalog=<your_catalog>
+databricks bundle run sample_models --profile <profile> --var catalog=<your_catalog> \
+  --var llm_endpoint=<serving endpoint>
+databricks bundle run mrm_refresh --profile <profile> --var catalog=<your_catalog>
 ```
 
 Alternatively, clone this repository into a workspace Git folder, deploy through the Asset
-Bundle editor, and run **OSFI MRM - install** for the showcase.
+Bundle editor, and run **OSFI MRM - install**, then **OSFI MRM - sample models** and
+**OSFI MRM - refresh**.
 
-The install job runs four stages in order: `setup` (schemas, tables, Genie space, app grants),
-`sample_models` (the four workloads), `mrm_refresh` (discover, harvest, gap analysis, risk appetite) and
-`mrm_validate` (registry invariants). The first run took about 25 minutes in testing, most of it
+The install job runs only the essentials, in order: `setup` (schemas, tables, Genie space, app
+grants), `mrm_refresh` (discover, harvest, gap analysis, risk appetite) and `mrm_validate`
+(registry invariants). It does not run the samples: `sample_models` (the four workloads; the
+underwriting agent needs `llm_endpoint`) is a separate job you run on purpose, followed by
+`mrm_refresh` to harvest them. The first samples run took about 25 minutes in testing, most of it
 waiting for the credit-risk serving endpoint; the agent endpoint keeps provisioning for a few
 minutes after the job finishes. The app is deployed as `mrm-registry-<target>`; its URL is shown by
 `databricks bundle summary --var catalog=<your_catalog>`.
@@ -153,7 +160,7 @@ without their monitors; the registry then reports the corresponding monitoring g
 so each viewer needs `CAN_USE` on the app and the warehouse, `SELECT` on the registry tables, and
 `CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Sign-off decisions and control attestations are
 written by the app's service principal, the only identity setup grants `MODIFY` on
-`signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations`, and attributed to the signed-in user from the app proxy (sign-off data
+`signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`, `signoff_submissions` and `control_attestations`, and attributed to the signed-in user from the app proxy (sign-off data
 contract 0.3, [docs/signoff.md](docs/signoff.md#who-can-write-the-decision-tables)). People hold
 `SELECT` only; setup grants nothing to users or groups. Per-role
 grants: [docs/L300-security-and-data-flows.md](docs/L300-security-and-data-flows.md#grants-per-role).
@@ -168,7 +175,7 @@ Download the guideline PDFs listed in `guidelines/MANIFEST.md`, upload them to t
 databricks fs cp CA_OSFI_E-23_Model-Risk-Management_2027.pdf \
   dbfs:/Volumes/<your_catalog>/mrm_registry/guidelines/raw/
 databricks bundle run mrm_load_guidelines --var catalog=<your_catalog>
-databricks bundle run mrm_prevalidate --var catalog=<your_catalog>
+databricks bundle run mrm_prevalidate --var catalog=<your_catalog> --var llm_endpoint=<serving endpoint>
 ```
 
 An agent reads the guideline section by section and judges each model's documentation and
@@ -202,7 +209,8 @@ Details and the full tag contract: [docs/bring-your-own-models.md](docs/bring-yo
 | `samples_schema` | `mrm_samples` | Schema holding the sample workloads |
 | `discovery_scopes` | `<catalog>.<samples_schema>` | Comma-separated catalogs or `catalog.schema` entries to govern |
 | `warehouse_id` | lookup of "Shared Unity Catalog Serverless" | Serverless or Pro SQL warehouse for the app and Genie |
-| `llm_endpoint` | `databricks-claude-sonnet-4-6` | Foundation model endpoint used by the agents |
+| `llm_endpoint` | empty (AI off) | Serving endpoint for the optional AI features; blank stops them before any model call |
+| `run_as_service_principal` | none (required for `-t prod`) | Service principal every job runs as in `prod`; see [Run as](docs/configuration.md#run-as) |
 | `refresh_schedule` | `0 0 6 * * ?` | Quartz cron for the refresh job (deployed paused) |
 | `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails |
 
@@ -230,7 +238,7 @@ resources such as endpoints and schemas may then be left behind).
 databricks.yml        Bundle: variables and targets
 resources/            Jobs (model lifecycle, model classes, install, setup, sample models, refresh, validate, load guidelines,
                       pre-validate, propose rules, parse frameworks, teardown), the app and
-                      the framework parse ledger (Lakebase)
+                      the optional framework parse ledger (Lakebase, not included by default)
 notebooks/            Job entry points and manage_scope.py
 src/osfi_mrm/         Discovery, harvest, registry, rule packs, gap analysis, risk appetite,
                       guideline corpus, pre-validation, actions, refresh, teardown

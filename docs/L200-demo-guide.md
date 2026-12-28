@@ -13,17 +13,20 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    ```bash
    databricks bundle deploy --var catalog=<catalog>
    databricks bundle run osfi_mrm_install --var catalog=<catalog>
+   databricks bundle run sample_models --var catalog=<catalog> --var llm_endpoint=<endpoint>
+   databricks bundle run mrm_refresh --var catalog=<catalog>
    databricks bundle run mrm_registry --var catalog=<catalog>   # restart the app
    ```
 
-   The first run took about 25 minutes in testing, mostly waiting for the credit PD serving
-   endpoint. It runs `setup`, `sample_models`, `mrm_refresh` and `mrm_validate`.
+   The install job runs `setup`, `mrm_refresh` and `mrm_validate` only; the demo needs the
+   samples, so run `sample_models` and then `mrm_refresh`. The first samples run took about
+   25 minutes in testing, mostly waiting for the credit PD serving endpoint.
 
 2. **Warm the SQL warehouse** a few minutes before the demo by opening the app's Overview, so the
    first page does not wait for the warehouse to start.
 
 3. **Two extra users.** Separation of duties refuses the model owner and the model developer, and
-   for the samples that is whoever ran the install job. You need a **reviewer** and an
+   for the samples that is whoever ran the `sample_models` job. You need a **reviewer** and an
    **approver** who are two other people (or test users). Give each of them:
 
    | Grant | On |
@@ -34,7 +37,7 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    | `CAN_RUN` | The "MRM Registry" Genie space (for Ask MRM) |
    | `CAN_VIEW` | The "MRM executive" dashboard |
 
-   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions`,
+   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`,
    `signoff_submissions` or `control_attestations`: the app checks
    each decision as the signed-in user and writes it with its own service principal, which the
    setup job grants. Do not grant people `MODIFY` on those tables. See
@@ -51,7 +54,7 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    ```
 
    For on-demand pre-validation from the app, the presenter also needs `CAN_QUERY` on the
-   foundation model endpoint (`llm_endpoint`, default `databricks-claude-sonnet-4-6`) and
+   foundation model endpoint (`llm_endpoint`, blank by default: set it to turn the pre-check on) and
    `READ VOLUME` on the `guidelines` volume for the highlighted citation images.
 
 5. **Rehearse once as each user.** Open the app in a private window as the reviewer and as the

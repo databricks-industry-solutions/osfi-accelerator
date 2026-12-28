@@ -348,6 +348,9 @@ class PrevalidateStream(Resource):
     @prevalidate_ns.param("guideline", "Guideline key")
     @prevalidate_ns.produces(["text/event-stream"])
     def get(self):
+        if not current_settings().llm_endpoint:
+            abort(503, "The AI pre-check is off: MRM_LLM_ENDPOINT (bundle variable "
+                       "llm_endpoint) is not set.")
         model_key = request.args.get("model_key") or ""
         if not model_key or len(model_key) > 512:
             abort(400, "model_key is required")

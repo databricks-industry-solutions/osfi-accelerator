@@ -15,7 +15,7 @@ resources:
       # Writes (review requests, decisions, conditions met, exemptions, remediation plans,
       # board-pack approvals, control attestations) run with the app's own service principal after
       # those checks pass, so only the service principal holds MODIFY on signoff_decisions,
-      # signoff_conditions, signoff_submissions and control_attestations (sign-off data contract
+      # signoff_conditions, signoff_conditions_met, signoff_submissions and control_attestations (sign-off data contract
       # 0.3, rule 6). The setup job grants it; no
       # extra user scope is needed.
       user_api_scopes:

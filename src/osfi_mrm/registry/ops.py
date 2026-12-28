@@ -16,6 +16,52 @@ def model_purge_statements(catalog: str, registry_schema: str) -> list[str]:
     ]
 
 
+def first_met_sql(table: str) -> str:
+    """The one rule for when a condition was met, used by every reader in both stores.
+
+    A derived table with one row per condition: its first *valid* mark-met event (``met_at``,
+    ``met_by`` and ``met_op_id`` all set), ordered by ``met_at`` then ``met_op_id``. Events are
+    keyed by ``met_op_id``, so every store holds every event and picks the same one.
+    ``mrm_app.queries`` keeps a copy (the app does not install this package);
+    tests/test_bundle_contract.py checks that the two are identical.
+    """
+    return (
+        "(SELECT condition_id, met_at, met_by, met_note, met_op_id FROM (\n"
+        "  SELECT condition_id, met_at, met_by, met_note, met_op_id,\n"
+        "         row_number() OVER (PARTITION BY condition_id ORDER BY met_at, met_op_id)"
+        " AS met_rank\n"
+        f"  FROM {table}\n"
+        "  WHERE met_at IS NOT NULL AND met_by IS NOT NULL AND met_op_id IS NOT NULL) ranked\n"
+        " WHERE met_rank = 1)"
+    )
+
+
+def legacy_met_backfill_sql(registry: str, dialect: str) -> str:
+    """INSERT appending each completion that an earlier version wrote in place on
+    ``signoff_conditions`` (``met_*`` set) to ``signoff_conditions_met``, once.
+
+    The condition row is left unchanged. The event keeps the actor and time and is keyed by the
+    row's ``met_op_id``, or, for rows written before that column existed,
+    ``legacy:<condition_id>:<met_by>:<met_at in epoch microseconds>``, so the same completion
+    gets the same key in both stores. Two different legacy completions of one condition (one per
+    store) get different keys; both are kept, and :func:`first_met_sql` picks the earlier one
+    everywhere. *dialect* is ``uc`` (setup) or ``postgres`` (Lakebase sync); re-running adds
+    nothing.
+    """
+    micros = {"uc": "CAST(unix_micros(c.met_at) AS STRING)",
+              "postgres": "CAST(CAST(EXTRACT(EPOCH FROM c.met_at) * 1000000 AS BIGINT) AS TEXT)",
+              }[dialect]
+    key = f"coalesce(c.met_op_id, concat('legacy:', c.condition_id, ':', c.met_by, ':', {micros}))"
+    return (
+        f"INSERT INTO {registry}.signoff_conditions_met "
+        "(condition_id, met_at, met_by, met_note, met_op_id)\n"
+        f"SELECT c.condition_id, c.met_at, c.met_by, c.met_note, {key}\n"
+        f"FROM {registry}.signoff_conditions c\n"
+        "WHERE c.met_at IS NOT NULL AND c.met_by IS NOT NULL\n"
+        f"  AND NOT EXISTS (SELECT 1 FROM {registry}.signoff_conditions_met m WHERE m.met_op_id = {key})"
+    )
+
+
 RETIRE_REASONS = ("left_scope", "scope_removed")
 
 
@@ -205,9 +251,12 @@ def signoff_status_view_ddl(catalog: str, registry_schema: str,
         "    p.evidence_hash AS current_evidence_hash,\n"
         f"    coalesce({approved} AND a.evidence_hash IS NOT NULL AND p.evidence_hash IS NOT NULL\n"
         "             AND lower(a.evidence_hash) <> lower(p.evidence_hash), false) AS stale,\n"
+        # Unmet: no valid mark-met event (first_met_sql, the rule every reader uses).
         "    (SELECT count(*) FROM "
-        f"{r}.signoff_conditions c WHERE c.decision_id = a.decision_id\n"
-        "        AND c.met_at IS NULL AND c.due_date < current_date()) AS open_conditions_overdue,\n"
+        f"{r}.signoff_conditions c LEFT JOIN {first_met_sql(f'{r}.signoff_conditions_met')} m\n"
+        "        ON m.condition_id = c.condition_id WHERE c.decision_id = a.decision_id\n"
+        "        AND m.condition_id IS NULL AND c.due_date < current_date())"
+        " AS open_conditions_overdue,\n"
         "    v.decision AS reviewer_decision,\n"
         "    v.decided_at AS reviewer_decided_at,\n"
         "    b.model_key IS NOT NULL AS breached,\n"

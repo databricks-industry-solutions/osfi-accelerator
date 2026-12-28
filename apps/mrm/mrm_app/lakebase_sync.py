@@ -17,13 +17,16 @@ from mrm_app.settings import Settings, identifier
 from mrm_app.sql import SqlExecutor, StatementError
 
 # Export prerequisites before decisions so remote approvals never precede their conditions.
+# These tables are append-only in both directions: rows are inserted once, never changed.
 OWNED = {
     "signoff_submissions": "submission_id",
     "signoff_conditions": "condition_id",
+    # Keyed by operation: both stores hold every mark-met event, and every reader picks the
+    # same one (osfi_mrm.registry.ops.first_met_sql).
+    "signoff_conditions_met": "met_op_id",
     "control_attestations": "attestation_id",
     "signoff_decisions": "decision_id",
 }
-MET_FIELDS = ("met_at", "met_by", "met_note", "met_op_id")
 
 LIVE_VIEWS = (
     "mrm_scorecard",
@@ -43,6 +46,7 @@ TABLES = (
     "rule_candidates",
     "signoff_submissions",
     "signoff_conditions",
+    "signoff_conditions_met",
     "control_attestations",
     "signoff_decisions",
     "prevalidation_runs",
@@ -112,6 +116,14 @@ def _adapt(value, dtype):
     return value
 
 
+def _column_type(table, name, dtype):
+    """The PostgreSQL column type. The mark-met key sorts byte-wise (C collation), as Spark
+    sorts strings, so a tie on met_at is broken the same way in both stores."""
+    if (table, name) == ("signoff_conditions_met", "met_op_id"):
+        return 'text COLLATE "C"'
+    return pg_type(dtype)
+
+
 def _migrate(conn, pg_schema, table, columns):
     """Add nullable columns before export; never coerce existing operational data."""
     from psycopg import sql
@@ -121,7 +133,8 @@ def _migrate(conn, pg_schema, table, columns):
         sql.SQL("CREATE TABLE IF NOT EXISTS {} ({})").format(
             target,
             sql.SQL(", ").join(
-                sql.SQL("{} {}").format(sql.Identifier(n), sql.SQL(pg_type(t))) for n, t in columns
+                sql.SQL("{} {}").format(sql.Identifier(n), sql.SQL(_column_type(table, n, t)))
+                for n, t in columns
             ),
         )
     )
@@ -146,7 +159,7 @@ def _migrate(conn, pg_schema, table, columns):
         if actual is None:
             conn.execute(
                 sql.SQL("ALTER TABLE {} ADD COLUMN {} {}").format(
-                    target, sql.Identifier(name), sql.SQL(expected)
+                    target, sql.Identifier(name), sql.SQL(_column_type(table, name, dtype))
                 )
             )
     if table in OWNED:
@@ -183,19 +196,13 @@ def _export(source, conn, params, pg_schema, table, columns):
             elif dtype.lower() in ("timestamp", "timestamp_ntz", "date"):
                 expr = f"CAST(:{name} AS {dtype})"
             values.append(f"{expr} AS `{name}`")
-        update = ""
-        if table == "signoff_conditions":
-            update = (
-                "WHEN MATCHED AND t.met_at IS NULL AND s.met_at IS NOT NULL THEN UPDATE SET "
-                + ", ".join(f"t.{n} = s.{n}" for n in MET_FIELDS)
-                + " "
-            )
+        # Insert when absent; an existing row is never changed (the UC tables are append-only).
+        target = f"IDENTIFIER(:catalog || '.' || :schema || '.{table}')"
         source.run(
-            f"MERGE INTO IDENTIFIER(:catalog || '.' || :schema || '.{table}') t "
-            f"USING (SELECT {', '.join(values)}) s ON t.{key} = s.{key} "
-            + update
-            + f"WHEN NOT MATCHED THEN INSERT ({', '.join('`' + n + '`' for n in names)}) "
-            f"VALUES ({', '.join('s.`' + n + '`' for n in names)})",
+            f"INSERT INTO {target} ({', '.join('`' + n + '`' for n in names)}) "
+            f"SELECT {', '.join('s.`' + n + '`' for n in names)} "
+            f"FROM (SELECT {', '.join(values)}) s "
+            f"WHERE NOT EXISTS (SELECT 1 FROM {target} t WHERE t.{key} = s.{key})",
             payload,
         )
 
@@ -210,6 +217,7 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
 
     from osfi_mrm.frameworks.store import control_status_view_ddl, framework_status_view_ddl
     from osfi_mrm.registry.ops import (
+        legacy_met_backfill_sql,
         prevalidation_latest_view_ddl,
         scorecard_view_ddl,
         signoff_status_view_ddl,
@@ -259,6 +267,9 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
     # Validate every table before the first remote write.
     for table, columns in metadata.items():
         _migrate(conn, pg_schema, table, columns)
+    # Completions an earlier version wrote in place locally become events (setup does the same
+    # in UC) before export, so they reach the other store.
+    conn.execute(legacy_met_backfill_sql(pg_schema, "postgres"))
     for table in OWNED:
         if table in metadata:
             _export(source, conn, params, pg_schema, table, metadata[table])
@@ -274,6 +285,9 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
             f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{source_table}')",
             read_params,
         )
+        if table in OWNED:
+            # A row without its key cannot be deduplicated (NULLs never conflict): skip it.
+            rows = [r for r in rows if r.get(OWNED[table]) is not None]
         target = sql.SQL("{}.{}").format(sql.Identifier(pg_schema), sql.Identifier(table))
         if table not in OWNED:
             # DELETE takes row locks; readers keep seeing the old committed snapshot.
@@ -288,21 +302,6 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
             cur.executemany(
                 insert, [tuple(_adapt(row.get(n), t) for n, t in columns) for row in rows]
             )
-        if table == "signoff_conditions":
-            # Import remote mark-met operations only into still-unmet local rows. Never
-            # overwrite the winning actor/op-id tuple with a stale snapshot or retry.
-            with conn.cursor() as cur:
-                cur.executemany(
-                    sql.SQL(
-                        "UPDATE {} SET met_at=%s, met_by=%s, met_note=%s, met_op_id=%s "
-                        "WHERE condition_id=%s AND met_at IS NULL AND CAST(%s AS timestamp) IS NOT NULL"
-                    ).format(target),
-                    [
-                        tuple(row.get(n) for n in MET_FIELDS)
-                        + (row["condition_id"], row.get("met_at"))
-                        for row in rows
-                    ],
-                )
         counts[table] = len(rows)
     # Views stay live: decisions, conditions and attestations affect the next app read.
     for factory in (

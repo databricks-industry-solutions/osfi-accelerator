@@ -17,7 +17,9 @@ The navigation (`mrm_app/static/index.html`):
 | Risk appetite | Limits against actuals, mode and trend (with **Record remediation**); board reports (with **Record approved board pack**) |
 | Ask MRM | Genie over the registry tables |
 
-The REST API is under `/api`. Swagger UI is at `/swagger`.
+The REST API is under `/api`. Its description (`/swagger.json`) and the Swagger UI (`/swagger`)
+are off by default; set `MRM_API_DOCS=1` in the app environment (for example in local
+development) to serve them.
 
 Start with the [single-model lifecycle](../../docs/model-lifecycle.md). The app's Walkthrough
 explains the stages; the `mrm_model_lifecycle` job executes training, gated serving and monitoring
@@ -42,7 +44,7 @@ The app writes only to its own registry tables:
 |---|---|---|
 | **Request review** (model owner or developer) | `POST /api/signoff/submissions` | `signoff_submissions` |
 | **Record a decision** (reviewer, approver, security; needs a review request for the version) | `POST /api/signoff/decisions` | `signoff_decisions`; an approver's conditions also go to `signoff_conditions` |
-| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `signoff_conditions` (one `UPDATE`, once) |
+| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `signoff_conditions_met` (one appended row; the condition row is never changed) |
 | **Approve exemption** | `POST /api/signoff/exemptions` | `signoff_decisions` |
 | **Record remediation** | `POST /api/appetite/remediations` | `signoff_decisions` |
 | **Record approved board pack** | `POST /api/appetite/board-reports` | `signoff_decisions` |
@@ -57,17 +59,17 @@ modification):
 2. Every check (inventory, history, owner / developer / submitter / reviewer independence,
    tier-policy and committee group membership, security attestation, appetite block, evidence
    hash) runs with the user's token.
-3. Only then does the parameterized `INSERT` (or the one guarded `UPDATE` for **Mark met**) run with
+3. Only then does the parameterized `INSERT` run with
    the app's service principal (the SDK's default credentials) on the configured backend (warehouse or the integrated Lakebase writer).
    `submitted_by` / `decided_by` / `met_by` / `attested_by` is the verified user (a decision's
    `submitted_by` is the requester of the latest review request for its version), `identity_source` is
    `app_proxy_header` and `source_system` is `mrm_app`. The request body cannot set any of them.
    A decision's condition rows are written before the decision row, so a failure never leaves a
-   `condition` approval without its conditions. **Mark met** answers `409` if the guarded
-   `UPDATE` changed no row (another request marked it first).
+   `condition` approval without its conditions. **Mark met** answers `409` if the condition was
+   already met (another request marked it first).
 
 The setup job grants the service principal `SELECT, MODIFY` on `signoff_decisions`,
-`signoff_conditions`, `signoff_submissions` and `control_attestations`. People hold `SELECT` only: revoke direct and
+`signoff_conditions`, `signoff_conditions_met`, `signoff_submissions` and `control_attestations`. People hold `SELECT` only: revoke direct and
 inherited `MODIFY` from people and groups, so the app is the one point of modification. See
 [docs/signoff.md](../../docs/signoff.md#who-can-write-the-decision-tables). The app never writes to
 source models, experiments or endpoints.
@@ -86,7 +88,8 @@ Set by the bundle as environment variables:
 | `MRM_LLM_ENDPOINT` | Foundation model endpoint for on-demand pre-validation (bundle `llm_endpoint`) |
 | `MRM_EVIDENCE_PACKS` | The `evidence_packs` source, `catalog.schema.name`, read only (bundle `evidence_packs`; blank means `<catalog>.<schema>.evidence_packs`) |
 
-Read by the app but not set by the bundle: `MRM_LOCAL_DEV` (see below) and `MRM_LOG_LEVEL`
+Read by the app but not set by the bundle: `MRM_LOCAL_DEV` (see below), `MRM_API_DOCS` (`1` serves
+`/swagger.json` and `/swagger`; off by default) and `MRM_LOG_LEVEL`
 (default `INFO`).
 
 The Genie space id is read from the registry schema property `osfi_mrm.genie_space_id`, which the

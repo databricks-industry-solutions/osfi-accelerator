@@ -222,8 +222,14 @@ def accepted_yaml(rows: list[dict]) -> str:
 
 
 def query_endpoint(w, endpoint: str, messages: list[dict], max_tokens: int = 4000) -> str:
-    """Call a chat serving endpoint (e.g. a Databricks-hosted foundation model) and return text."""
+    """Call a chat serving endpoint (e.g. a Databricks-hosted foundation model) and return text.
+
+    Raises ``ValueError`` without calling anything when *endpoint* is blank (AI is off)."""
     from databricks.sdk.service.serving import ChatMessage, ChatMessageRole
+
+    from osfi_mrm.config import require_llm_endpoint
+
+    endpoint = require_llm_endpoint(endpoint)
 
     resp = w.serving_endpoints.query(
         name=endpoint,

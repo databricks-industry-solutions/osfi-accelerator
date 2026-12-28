@@ -204,10 +204,13 @@ and run the refresh.
 ## The idempotent parse agent
 
 Parsing is idempotent, and the same engine (`osfi_mrm.frameworks.idempotent`) runs in two places
-that share one Lakebase Autoscaling ledger (`resources/ledger.yml`, suspends after 5 idle minutes):
+that share one Lakebase Autoscaling ledger (`resources/ledger.yml`, suspends after 5 idle minutes).
+The ledger is optional and not deployed by default: add `resources/ledger.yml` to `include` in
+`databricks.yml` and set `framework_ledger` ([configuration.md](configuration.md)).
 
-- **The parse job** (`mrm_frameworks_parse`) for batch work. It uses the ledger by default
-  (`framework_ledger` bundle variable) and runs on serverless job compute.
+
+- **The parse job** (`mrm_frameworks_parse`) for batch work. It uses the ledger when the
+  `framework_ledger` bundle variable is set and runs on serverless job compute.
 - **The parse agent** (`agents/framework-parser`), an Agent Bricks Runtime app
   (`databricks-agentbricks` 0.11.0, `DurableAgentServer`, Beta), for interactive and
   agent-to-agent callers. Databricks Apps accept OAuth tokens only (a CLI profile, another app,
@@ -219,12 +222,13 @@ key includes which controls are automated (the caller sends the ids; the agent c
 a rule that starts evidencing a new control yields new drafts that mark it.
 
 ```bash
-databricks bundle deploy --var catalog=<catalog>          # includes the ledger project
-databricks bundle run mrm_frameworks_parse --var catalog=<catalog>
+# after adding resources/ledger.yml to include in databricks.yml:
+databricks bundle deploy --var catalog=<catalog> --var framework_ledger=osfi-mrm-ledger-dev
+databricks bundle run mrm_frameworks_parse --var catalog=<catalog> --var framework_ledger=osfi-mrm-ledger-dev
 uv tool install databricks-agentbricks==0.11.0
-scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]
+scripts/deploy_framework_agent.sh <profile> <target> <llm_endpoint>
 uv run python scripts/idempotency_demo.py --profile <profile> --warehouse <id> \
-  --catalog <catalog> --guideline <guideline key in the parsed corpus>
+  --catalog <catalog> --guideline <guideline key in the parsed corpus> --model <llm_endpoint>
 ```
 
 **Why it must be idempotent.** LLM output varies even at temperature 0: two parses of the same

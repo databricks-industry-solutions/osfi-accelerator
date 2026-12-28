@@ -16,7 +16,7 @@
 from databricks.sdk import WorkspaceClient
 from mrm_agent.retry import with_retries
 
-from osfi_mrm.config import Settings, declare_widgets, identifier
+from osfi_mrm.config import Settings, declare_widgets, identifier, require_llm_endpoint
 from osfi_mrm.prevalidation.run import run_for_models
 from osfi_mrm.rules.candidates import query_endpoint
 
@@ -25,6 +25,7 @@ dbutils.widgets.text("guideline_name", "")
 dbutils.widgets.text("model_keys", "")  # comma-separated; blank = every registered model
 dbutils.widgets.text("guideline_function_schema", "")  # blank = the registry schema
 settings = Settings.from_widgets(dbutils)
+require_llm_endpoint(settings.llm_endpoint)  # AI is off unless llm_endpoint is set
 guideline = dbutils.widgets.get("guideline_name").strip()
 if not guideline:
     raise ValueError("guideline_name is required (see list_guidelines())")
