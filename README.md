@@ -93,7 +93,8 @@ human review, validation, publication and ongoing findings.
   named "Shared Unity Catalog Serverless"; if your workspace has none with that name, pass
   `--var warehouse_id=<id>` on every bundle command (deploy, run, destroy, validate).
 - Databricks CLI >= 1.14.0.
-- Access to a Databricks-hosted foundation model endpoint (default `databricks-claude-sonnet-4-6`).
+- Optional, for the AI features only: a Databricks-hosted foundation model endpoint, set with
+  `--var llm_endpoint=<serving endpoint>` (blank by default, which turns them off).
 
 ## Start with one model
 
@@ -168,7 +169,7 @@ Download the guideline PDFs listed in `guidelines/MANIFEST.md`, upload them to t
 databricks fs cp CA_OSFI_E-23_Model-Risk-Management_2027.pdf \
   dbfs:/Volumes/<your_catalog>/mrm_registry/guidelines/raw/
 databricks bundle run mrm_load_guidelines --var catalog=<your_catalog>
-databricks bundle run mrm_prevalidate --var catalog=<your_catalog>
+databricks bundle run mrm_prevalidate --var catalog=<your_catalog> --var llm_endpoint=<serving endpoint>
 ```
 
 An agent reads the guideline section by section and judges each model's documentation and
@@ -202,7 +203,7 @@ Details and the full tag contract: [docs/bring-your-own-models.md](docs/bring-yo
 | `samples_schema` | `mrm_samples` | Schema holding the sample workloads |
 | `discovery_scopes` | `<catalog>.<samples_schema>` | Comma-separated catalogs or `catalog.schema` entries to govern |
 | `warehouse_id` | lookup of "Shared Unity Catalog Serverless" | Serverless or Pro SQL warehouse for the app and Genie |
-| `llm_endpoint` | `databricks-claude-sonnet-4-6` | Foundation model endpoint used by the agents |
+| `llm_endpoint` | empty (AI off) | Serving endpoint for the optional AI features; blank stops them before any model call |
 | `refresh_schedule` | `0 0 6 * * ?` | Quartz cron for the refresh job (deployed paused) |
 | `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails |
 

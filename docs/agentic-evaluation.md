@@ -102,7 +102,8 @@ Leave `model_keys` blank to assess every registered model in the registry. For e
 5. **Summarize.** An editor call writes the scope, a point of view and a confidence note. It uses
    only the specialists' notes and the verdict counts.
 
-Model calls use the bundle's `llm_endpoint` (default `databricks-claude-sonnet-4-6`). If one
+Model calls use the bundle's `llm_endpoint`. It has no default: set it (for example
+`--var llm_endpoint=<serving endpoint>`), or the job and the app stop before any model call. If one
 specialist fails, its domain records a caveat and the run continues.
 
 ## 3. Read the results

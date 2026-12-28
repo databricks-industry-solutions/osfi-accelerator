@@ -1,6 +1,6 @@
 import pytest
 
-from osfi_mrm.config import Scope, Settings, identifier, parse_scopes
+from osfi_mrm.config import Scope, Settings, identifier, parse_scopes, require_llm_endpoint
 
 
 def test_identifier_accepts_plain_names():
@@ -61,7 +61,7 @@ def test_settings_from_widgets_defaults():
     }))
     assert (s.catalog, s.registry_schema, s.samples_schema) == ("c1", "mrm_registry", "mrm_samples")
     assert s.discovery_scopes == (Scope("c1", "mrm_samples"),)
-    assert s.llm_endpoint == "databricks-claude-sonnet-4-6"
+    assert s.llm_endpoint == ""  # AI is off unless an endpoint is set
     assert s.registry == "c1.mrm_registry"
     assert s.samples == "c1.mrm_samples"
     assert s.table("gap_findings") == "c1.mrm_registry.gap_findings"
@@ -111,3 +111,19 @@ def test_settings_evidence_packs_must_be_a_three_part_name(bad):
     base = {"catalog": "c1", "evidence_packs": bad}
     with pytest.raises(ValueError, match="evidence_packs"):
         Settings.from_widgets(_DBUtils(base))
+
+
+def test_a_blank_llm_endpoint_fails_closed_before_any_model_call():
+    from osfi_mrm.rules.candidates import query_endpoint
+
+    with pytest.raises(ValueError, match="llm_endpoint is not set"):
+        require_llm_endpoint("  ")
+    assert require_llm_endpoint(" my-llm ") == "my-llm"
+
+    class _NoCalls:
+        @property
+        def serving_endpoints(self):
+            raise AssertionError("no model call when llm_endpoint is blank")
+
+    with pytest.raises(ValueError, match="llm_endpoint is not set"):
+        query_endpoint(_NoCalls(), "", [{"role": "user", "content": "x"}])

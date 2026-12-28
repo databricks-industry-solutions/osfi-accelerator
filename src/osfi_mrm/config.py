@@ -13,10 +13,18 @@ _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 DEFAULT_REGISTRY_SCHEMA = "mrm_registry"
 DEFAULT_SAMPLES_SCHEMA = "mrm_samples"
-DEFAULT_LLM_ENDPOINT = "databricks-claude-sonnet-4-6"
 EVIDENCE_PACKS_TABLE = "evidence_packs"
 WIDGETS = ("catalog", "registry_schema", "samples_schema", "discovery_scopes", "llm_endpoint",
            "evidence_packs")
+
+
+def require_llm_endpoint(endpoint: str | None) -> str:
+    """Return the model serving endpoint, or raise: AI features are off until one is set."""
+    value = (endpoint or "").strip()
+    if not value:
+        raise ValueError("llm_endpoint is not set: AI features are off by default. Pass "
+                         "--var llm_endpoint=<serving endpoint> to the bundle to turn them on.")
+    return value
 
 
 def identifier(value: str, what: str) -> str:
@@ -132,7 +140,7 @@ class Settings:
             registry_schema=registry_schema,
             samples_schema=samples_schema,
             discovery_scopes=tuple(scopes),
-            llm_endpoint=_widget(dbutils, "llm_endpoint") or DEFAULT_LLM_ENDPOINT,
+            llm_endpoint=_widget(dbutils, "llm_endpoint"),  # blank: AI features are off
             evidence_packs_source=(qualified_name(evidence_packs, "evidence_packs")
                                    if evidence_packs else None),
         )

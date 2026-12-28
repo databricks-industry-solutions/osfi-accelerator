@@ -69,7 +69,7 @@ def main() -> None:
     ap.add_argument("--guideline", required=True, help="guideline key, e.g. "
                     "US_Fed_SR-26-2_Revised-MRM-Guidance_2026")
     ap.add_argument("--app", default="agent-bricks-osfi-fw-parser")
-    ap.add_argument("--model", default="databricks-claude-sonnet-4-6")
+    ap.add_argument("--model", required=True, help="serving endpoint (no default model)")
     args = ap.parse_args()
     if not FRAMEWORK_ID.fullmatch(args.guideline):
         raise SystemExit("guideline must be a guideline key")

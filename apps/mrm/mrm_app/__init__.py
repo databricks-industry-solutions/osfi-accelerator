@@ -133,7 +133,8 @@ def create_app(settings: Settings | None = None, client_factory=None, executor_f
             logger.warning("Databricks API error: %s", e)
             return {"message": "A Databricks API call failed."}, 502
         code = getattr(e, "code", None)
-        if isinstance(code, int) and 400 <= code < 500:  # werkzeug HTTPException (abort)
+        # werkzeug HTTPException (abort); 503 is a feature that is switched off.
+        if isinstance(code, int) and (400 <= code < 500 or code == 503):
             return {"message": getattr(e, "description", "Bad request")}, code
         logger.exception("Unhandled error")
         return {"message": "Internal error."}, 500

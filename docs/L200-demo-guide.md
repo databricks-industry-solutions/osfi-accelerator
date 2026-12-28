@@ -51,7 +51,7 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    ```
 
    For on-demand pre-validation from the app, the presenter also needs `CAN_QUERY` on the
-   foundation model endpoint (`llm_endpoint`, default `databricks-claude-sonnet-4-6`) and
+   foundation model endpoint (`llm_endpoint`, blank by default: set it to turn the pre-check on) and
    `READ VOLUME` on the `guidelines` volume for the highlighted citation images.
 
 5. **Rehearse once as each user.** Open the app in a private window as the reviewer and as the

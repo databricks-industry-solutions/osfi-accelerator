@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import re
@@ -11,7 +12,15 @@ import pytest
 from mrm_app import guidance
 from mrm_app.citations import CitationError, highlight, parse_args
 
-from tests.unit.app.fakes import OBO, TOKEN, FakeClient, FakeExecutor, FakeFiles, make_app
+from tests.unit.app.fakes import (
+    OBO,
+    SETTINGS,
+    TOKEN,
+    FakeClient,
+    FakeExecutor,
+    FakeFiles,
+    make_app,
+)
 from tests.unit.app.fakes import missing as missing_table
 
 APP_JS = Path(__file__).resolve().parents[3] / "apps" / "mrm" / "mrm_app" / "static" / "app.js"
@@ -32,9 +41,12 @@ def png(w=40, h=30) -> bytes:
     return out.getvalue()
 
 
-def client(responses=None, fake_client=None, complete=None):
+AI_ON = dataclasses.replace(SETTINGS, llm_endpoint="test-llm")
+
+
+def client(responses=None, fake_client=None, complete=None, settings=AI_ON):
     ex = FakeExecutor(responses)
-    app = make_app(ex, fake_client, complete=complete)
+    app = make_app(ex, fake_client, settings=settings, complete=complete)
     return app.test_client(), ex, app
 
 
@@ -197,8 +209,16 @@ def test_stream_runs_the_shared_engine_and_returns_grounded_result():
     assert result["status"] == "succeeded" and result["counts"] == {"missing": 1}
     assert result["findings"][0]["element_ids"] == [41]      # 999 dropped by grounding
     assert TOKEN not in text
-    assert ("endpoint", "databricks-claude-sonnet-4-6") in app.config["SEEN_TOKENS"]
+    assert ("endpoint", "test-llm") in app.config["SEEN_TOKENS"]
     assert all(p.get("guideline") == G for n, p in ex.calls if n.startswith("GUIDELINE"))
+
+
+def test_stream_is_off_without_an_llm_endpoint():
+    c, ex, app = client(PV, complete=_fake_llm, settings=SETTINGS)
+    r = c.get(f"/api/prevalidate/stream?model_key={KEY}&guideline={G}", headers=OBO)
+    assert r.status_code == 503 and "MRM_LLM_ENDPOINT" in r.get_json()["message"]
+    assert ex.calls == []  # nothing read, no model client built
+    assert not any(isinstance(t, tuple) and t[0] == "endpoint" for t in app.config["SEEN_TOKENS"])
 
 
 def test_stream_reports_engine_failure_generically():

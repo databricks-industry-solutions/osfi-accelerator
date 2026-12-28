@@ -226,9 +226,9 @@ a rule that starts evidencing a new control yields new drafts that mark it.
 databricks bundle deploy --var catalog=<catalog> --var framework_ledger=osfi-mrm-ledger-dev
 databricks bundle run mrm_frameworks_parse --var catalog=<catalog> --var framework_ledger=osfi-mrm-ledger-dev
 uv tool install databricks-agentbricks==0.11.0
-scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]
+scripts/deploy_framework_agent.sh <profile> <target> <llm_endpoint>
 uv run python scripts/idempotency_demo.py --profile <profile> --warehouse <id> \
-  --catalog <catalog> --guideline <guideline key in the parsed corpus>
+  --catalog <catalog> --guideline <guideline key in the parsed corpus> --model <llm_endpoint>
 ```
 
 **Why it must be idempotent.** LLM output varies even at temperature 0: two parses of the same

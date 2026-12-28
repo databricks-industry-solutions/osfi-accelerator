@@ -26,7 +26,7 @@ import yaml
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.config import Config
 
-from osfi_mrm.config import Settings, declare_widgets
+from osfi_mrm.config import Settings, declare_widgets, require_llm_endpoint
 from osfi_mrm.frameworks.contract import (
     ContractError,
     active_control_ids,
@@ -50,6 +50,7 @@ declare_widgets(dbutils)
 dbutils.widgets.text("framework_ledger", "")
 dbutils.widgets.text("guidelines", "")
 settings = Settings.from_widgets(dbutils)
+require_llm_endpoint(settings.llm_endpoint)  # AI is off unless llm_endpoint is set
 # Lakebase Autoscaling project of the idempotency ledger (resources/ledger.yml); blank = no ledger.
 ledger_project = dbutils.widgets.get("framework_ledger").strip()
 # Comma-separated guideline keys to (re)parse even if a map exists; blank = every unmapped one.

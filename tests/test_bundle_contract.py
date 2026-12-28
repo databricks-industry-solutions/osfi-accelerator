@@ -191,3 +191,28 @@ def test_sample_notebooks_guard_ownership_before_writing():
             "require_managed_samples_schema"], nb.name
         assert first_code.index("require_managed_samples_schema(\n") < first_code.index(
             "mkdirs(experiments)"), nb.name
+
+
+# AI is an optional extra: no model endpoint unless one is set, and every caller stops first.
+_CODE = ("src", "apps", "agents", "scripts", "notebooks", "resources")
+
+
+def test_ai_is_off_by_default_and_no_code_names_a_model():
+    root, _ = _bundle()
+    assert root["variables"]["llm_endpoint"]["default"] == ""
+    for top in _CODE:
+        for f in (ROOT / top).rglob("*"):
+            if f.suffix in {".py", ".sh", ".yml", ".yaml", ".js", ".toml"} and f.is_file():
+                assert "databricks-claude" not in f.read_text(), f"{f} names a default model"
+
+
+def test_every_notebook_model_caller_requires_the_endpoint_first():
+    for nb in sorted((ROOT / "notebooks").glob("*.py")):
+        text = nb.read_text()
+        if "settings.llm_endpoint" not in text:
+            continue
+        assert "require_llm_endpoint(settings.llm_endpoint)" in text, nb.name
+        guard = text.index("require_llm_endpoint(settings.llm_endpoint)")
+        first_use = min(text.index(m) for m in ("query_endpoint(", "/serving-endpoints/")
+                        if m in text)
+        assert guard < first_use, nb.name

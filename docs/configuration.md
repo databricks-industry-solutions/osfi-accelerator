@@ -8,7 +8,7 @@ jobs receive them as job parameters (notebook widgets). Three other places also 
   warehouse resource. `MRM_LOCAL_DEV` and `MRM_LOG_LEVEL` are read by the app but not set by the
   bundle (see [apps/mrm/README.md](../apps/mrm/README.md)).
 - **The framework parse agent** (`agents/framework-parser`) is deployed outside the bundle by
-  `scripts/deploy_framework_agent.sh <profile> [target] [llm_endpoint]`, which writes its
+  `scripts/deploy_framework_agent.sh <profile> <target> <llm_endpoint>`, which writes its
   `LLM_ENDPOINT`, `LEDGER_PROJECT` and `LEDGER_BRANCH` ([frameworks.md](frameworks.md)).
 - **The parse ledger** (optional, off by default): `resources/ledger.yml` defines a Lakebase
   project but is not in the default bundle `include`. To use it, add `- resources/ledger.yml` to
@@ -29,7 +29,7 @@ jobs receive them as job parameters (notebook widgets). Three other places also 
 | `app_backend` | `warehouse` | Set `lakebase` after selecting an endpoint and completing [migration, caller reads and SP writer grants](lakebase.md) |
 | `lakebase_host`, `lakebase_endpoint`, `lakebase_database` | empty | Set the selected Autoscaling host, endpoint resource path and PostgreSQL database; the bundle does not provision them |
 | `lakebase_schema` | `mrm_registry` | Dedicated operational schema owned by the synchronization identity |
-| `llm_endpoint` | `databricks-claude-sonnet-4-6` | If that foundation model endpoint is unavailable in your workspace |
+| `llm_endpoint` | empty (AI features off) | To turn on the optional AI features (pre-validation, rule proposals, framework parsing, the sample agent): the serving endpoint they call. Blank makes each of them stop with an error before any model call; the app answers 503 on its pre-check |
 | `evidence_packs` | `<catalog>.<registry_schema>.evidence_packs` | When another system (for example the FINS review app) publishes evidence packs: set its full three-part name (`catalog.schema.name`). The accelerator only reads it. With the default, setup creates an empty placeholder table if nothing of that name exists; a configured source outside the registry schema must exist before setup runs, and app users need `SELECT` on it (the app reads the current hash as the user). See [signoff.md](signoff.md#evidence_packs-read-only) |
 | `refresh_schedule` | `0 0 6 * * ?` (daily 06:00 UTC, Quartz cron) | To change the cadence of the refresh job |
 | `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails. Empty removes the alert. See [risk-appetite.md](risk-appetite.md) |

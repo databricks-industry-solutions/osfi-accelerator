@@ -89,6 +89,7 @@ def test_identifiers_are_validated(bad):
 def test_settings_from_env():
     s = Settings.from_env({"DATABRICKS_WAREHOUSE_ID": "wh", "MRM_CATALOG": "main"})
     assert (s.catalog, s.schema, s.warehouse_id, s.local_dev) == ("main", "mrm_registry", "wh", False)
+    assert s.llm_endpoint == ""  # AI pre-check off unless MRM_LLM_ENDPOINT is set
     with pytest.raises(SettingsError):
         Settings.from_env({"MRM_CATALOG": "main"})
 
