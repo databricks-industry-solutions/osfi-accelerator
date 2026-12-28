@@ -17,7 +17,9 @@ The navigation (`mrm_app/static/index.html`):
 | Risk appetite | Limits against actuals, mode and trend (with **Record remediation**); board reports (with **Record approved board pack**) |
 | Ask MRM | Genie over the registry tables |
 
-The REST API is under `/api`. Swagger UI is at `/swagger`.
+The REST API is under `/api`. Its description (`/swagger.json`) and the Swagger UI (`/swagger`)
+are off by default; set `MRM_API_DOCS=1` in the app environment (for example in local
+development) to serve them.
 
 Start with the [single-model lifecycle](../../docs/model-lifecycle.md). The app's Walkthrough
 explains the stages; the `mrm_model_lifecycle` job executes training, gated serving and monitoring
@@ -86,7 +88,8 @@ Set by the bundle as environment variables:
 | `MRM_LLM_ENDPOINT` | Foundation model endpoint for on-demand pre-validation (bundle `llm_endpoint`) |
 | `MRM_EVIDENCE_PACKS` | The `evidence_packs` source, `catalog.schema.name`, read only (bundle `evidence_packs`; blank means `<catalog>.<schema>.evidence_packs`) |
 
-Read by the app but not set by the bundle: `MRM_LOCAL_DEV` (see below) and `MRM_LOG_LEVEL`
+Read by the app but not set by the bundle: `MRM_LOCAL_DEV` (see below), `MRM_API_DOCS` (`1` serves
+`/swagger.json` and `/swagger`; off by default) and `MRM_LOG_LEVEL`
 (default `INFO`).
 
 The Genie space id is read from the registry schema property `osfi_mrm.genie_space_id`, which the

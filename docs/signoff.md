@@ -150,7 +150,7 @@ grant.
 ## Write path
 
 The app records reviewer and approver decisions from the Model page (**Record a decision**), or
-through `POST /api/signoff/decisions` (see `/swagger`). The implementation is
+through `POST /api/signoff/decisions` (see `/swagger` when `MRM_API_DOCS=1`). The implementation is
 `apps/mrm/mrm_app/signoff.py`. It keeps these properties:
 
 - **Checked as the user, written by the app.** Every read and check runs with the user's

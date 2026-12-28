@@ -270,10 +270,19 @@ def test_only_ask_and_signoff_decisions_accept_writes():
             assert not (rule.methods & {"PUT", "PATCH", "DELETE"}), rule.rule
 
 
-def test_index_and_swagger_served():
+def test_api_docs_are_off_unless_turned_on(monkeypatch):
+    monkeypatch.delenv("MRM_API_DOCS", raising=False)
     c, _ = client()
     assert c.get("/").status_code == 200
+    assert c.get("/swagger.json").status_code == 404
+    assert c.get("/swagger").status_code == 404
+    for value in ("0", "true", "yes", ""):  # only the explicit "1" turns them on
+        monkeypatch.setenv("MRM_API_DOCS", value)
+        assert client()[0].get("/swagger.json").status_code == 404, value
+    monkeypatch.setenv("MRM_API_DOCS", "1")
+    c, _ = client()
     assert c.get("/swagger.json").status_code == 200
+    assert c.get("/swagger").status_code == 200
 
 
 # --- genie ----------------------------------------------------------------------------------

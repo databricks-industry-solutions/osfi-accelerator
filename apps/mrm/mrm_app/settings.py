@@ -39,6 +39,12 @@ def check_local_dev(local_dev: bool, env=None) -> None:
             "credentials and skips the proxy identity check; remove MRM_LOCAL_DEV.")
 
 
+def api_docs_flag(env=None) -> bool:
+    """``MRM_API_DOCS`` from *env*: only ``1`` serves ``/swagger.json`` and ``/swagger``."""
+    env = os.environ if env is None else env
+    return (env.get("MRM_API_DOCS") or "").strip() == "1"
+
+
 def local_dev_flag(env=None) -> bool:
     """``MRM_LOCAL_DEV`` from *env* (default: the process env)."""
     env = os.environ if env is None else env

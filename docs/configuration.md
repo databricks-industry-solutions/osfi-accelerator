@@ -5,7 +5,8 @@ jobs receive them as job parameters (notebook widgets). Three other places also 
 
 - **App environment** (`resources/app.yml`): `MRM_CATALOG`, `MRM_REGISTRY_SCHEMA`,
   `MRM_LLM_ENDPOINT` and `MRM_EVIDENCE_PACKS` come from the variables below; `DATABRICKS_WAREHOUSE_ID` comes from the app's
-  warehouse resource. `MRM_LOCAL_DEV` and `MRM_LOG_LEVEL` are read by the app but not set by the
+  warehouse resource. `MRM_LOCAL_DEV`, `MRM_API_DOCS` (`1` serves `/swagger.json` and `/swagger`; off by
+  default) and `MRM_LOG_LEVEL` are read by the app but not set by the
   bundle (see [apps/mrm/README.md](../apps/mrm/README.md)).
 - **The framework parse agent** (`agents/framework-parser`) is deployed outside the bundle by
   `scripts/deploy_framework_agent.sh <profile> <target> <llm_endpoint>`, which writes its

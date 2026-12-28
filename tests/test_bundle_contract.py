@@ -155,6 +155,7 @@ def test_app_resource_is_bundle_wired():
     assert env["MRM_REGISTRY_SCHEMA"]["value"] == "${var.registry_schema}"
     assert env["DATABRICKS_WAREHOUSE_ID"]["value_from"] == "sql-warehouse"
     assert "DATABRICKS_GENIE_SPACE_ID" not in env
+    assert "MRM_API_DOCS" not in env  # the API description is off in a deployed app by default
     assert [r["name"] for r in app["resources"]] == ["sql-warehouse"]
     assert env["MRM_LLM_ENDPOINT"]["value"] == "${var.llm_endpoint}"
     # On-behalf-of-user: SQL for registry reads, Genie for Ask MRM, serving for on-demand
