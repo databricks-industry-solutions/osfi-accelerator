@@ -210,6 +210,7 @@ Details and the full tag contract: [docs/bring-your-own-models.md](docs/bring-yo
 | `discovery_scopes` | `<catalog>.<samples_schema>` | Comma-separated catalogs or `catalog.schema` entries to govern |
 | `warehouse_id` | lookup of "Shared Unity Catalog Serverless" | Serverless or Pro SQL warehouse for the app and Genie |
 | `llm_endpoint` | empty (AI off) | Serving endpoint for the optional AI features; blank stops them before any model call |
+| `run_as_service_principal` | none (required for `-t prod`) | Service principal every job runs as in `prod`; see [Run as](docs/configuration.md#run-as) |
 | `refresh_schedule` | `0 0 6 * * ?` | Quartz cron for the refresh job (deployed paused) |
 | `appetite_emails` | empty | Comma-separated addresses the risk appetite breach alert emails |
 

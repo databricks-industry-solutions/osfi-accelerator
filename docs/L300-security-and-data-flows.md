@@ -9,7 +9,7 @@ shipped; your deployment choices (grants, endpoints, networking) decide the rest
 |---|---|
 | Browser ↔ app | The signed-in user's session. Databricks Apps authenticates the user and forwards a scoped token to the app. The browser also fetches a web font and a Markdown library from public CDNs (see [Browser](#browser)) |
 | App ↔ workspace APIs | SQL statements on the warehouse, Genie, Model Serving and the Files API, all with the **user's** token |
-| Jobs ↔ workspace | The refresh, setup and optional jobs read Unity Catalog, MLflow, Model Serving, monitors and system tables, and write the registry schema. No `run_as` is set in `resources/*.yml`, so jobs run as the identity that deployed the bundle |
+| Jobs ↔ workspace | The refresh, setup and optional jobs read Unity Catalog, MLflow, Model Serving, monitors and system tables, and write the registry schema. In `prod` every job runs as the service principal named by `run_as_service_principal` (required; [configuration.md](configuration.md#run-as) lists its grants); in `dev` jobs run as the identity that deployed the bundle |
 | Workspace ↔ foundation model endpoint | Prompts built from guideline text and registry content (see [LLM usage](#llm-usage)) |
 | Workspace ↔ Lakebase | The framework parse ledger: parse results and raw model responses |
 | Workspace ↔ email | SQL alert emails for appetite breaches and decommission notices, to addresses you configure |

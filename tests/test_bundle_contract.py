@@ -264,3 +264,26 @@ def test_no_code_path_updates_deletes_or_merges_decision_history():
     # The Lakebase sync names its tables dynamically: it exports and imports by INSERT only.
     sync = (ROOT / "apps" / "mrm" / "mrm_app" / "lakebase_sync.py").read_text()
     assert "MERGE" not in sync and "UPDATE {}" not in sync and "UPDATE SET" not in sync
+
+
+def test_prod_jobs_run_as_a_named_service_principal():
+    root, resources = _bundle()
+    # No value until one is given: a prod deploy stops with "no value assigned to required
+    # variable run_as_service_principal". Dev runs as the deployer and never reads it.
+    var = root["variables"]["run_as_service_principal"]
+    assert "default" not in var and "service principal" in var["description"]
+    assert root["targets"]["dev"]["variables"]["run_as_service_principal"]
+    assert "resources" not in root["targets"]["dev"]
+    # Per job, not bundle-wide: the CLI refuses a bundle run_as other than the deployer for
+    # apps and dashboards.
+    assert "run_as" not in root and "run_as" not in root["targets"]["prod"]
+    jobs = {k for _, d in resources for k in d.get("resources", {}).get("jobs", {})}
+    prod = root["targets"]["prod"]["resources"]["jobs"]
+    assert set(prod) == jobs
+    for name, job in prod.items():
+        assert job == {"run_as": {"service_principal_name": "${var.run_as_service_principal}"}}, name
+    for _, d in resources:
+        for name, job in d.get("resources", {}).get("jobs", {}).items():
+            assert "run_as" not in job, name
+    config = (ROOT / "docs" / "configuration.md").read_text()
+    assert "run_as_service_principal" in config and "## Run as" in config

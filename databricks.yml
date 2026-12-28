@@ -71,6 +71,11 @@ variables:
       Comma-separated email addresses the risk appetite breach alert notifies (E-23 1.2). Empty
       means no alert is created.
     default: ""
+  run_as_service_principal:
+    description: >
+      Application ID of the service principal every job runs as in the prod target (required
+      there, no default; docs/configuration.md#run-as lists its grants). The dev target runs
+      jobs as the deployer and does not use it.
   refresh_schedule:
     description: Quartz cron for the MRM refresh job (created paused).
     default: "0 0 6 * * ?"
@@ -157,7 +162,51 @@ targets:
   dev:
     mode: development
     default: true
+    variables:
+      # Dev jobs run as the deployer; this placeholder only satisfies the required variable.
+      run_as_service_principal: ${workspace.current_user.userName}
   prod:
     mode: production
     workspace:
       root_path: /Workspace/Shared/.bundle/${bundle.name}/${bundle.target}
+    # Every job runs as the named service principal, never as the person who deployed. Set per
+    # job because the CLI refuses a bundle-wide run_as other than the deployer for apps and
+    # dashboards. Add new jobs here (tests/test_bundle_contract.py checks).
+    resources:
+      jobs:
+        mrm_frameworks_parse:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_load_guidelines:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        osfi_mrm_install:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_model_lifecycle:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_model_classes:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_prevalidate:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_refresh:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_propose_rules:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        sample_models:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_setup:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_teardown:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
+        mrm_validate:
+          run_as:
+            service_principal_name: ${var.run_as_service_principal}
