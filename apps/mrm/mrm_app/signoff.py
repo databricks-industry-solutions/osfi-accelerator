@@ -5,7 +5,7 @@ The write follows the contract in ``docs/signoff.md`` (sign-off data contract 0.
 - **Checked as the caller, written by the app (rule 6: one point of modification).** Every read,
   authorization and independence check runs with the caller's own token (``reader``). Only after
   they pass does the insert run with the app's service principal (``writer``), the one identity
-  holding ``MODIFY`` on ``signoff_decisions`` and ``signoff_conditions``. ``decided_by`` (and
+  holding ``MODIFY`` on the sign-off tables (``registry.setup.APP_WRITE_TABLES``). ``decided_by`` (and
   ``met_by``) is the caller from the app proxy's ``X-Forwarded-Email`` header, accepted only when
   it matches ``current_user()`` on the caller's token (:func:`verify_caller`), and recorded with
   ``identity_source = 'app_proxy_header'``. The request body cannot set it.
@@ -16,7 +16,8 @@ The write follows the contract in ``docs/signoff.md`` (sign-off data contract 0.
 - **The approval decision E-23 describes.** An approver's approval affirms the risk rating *and*
   the residual risk assessment, and a model approved despite weaknesses carries compensating
   mitigants (``conditions``) or a stakeholder justification.
-- **Append only.** Decisions are inserted, never updated or deleted. Correct one by adding another.
+- **Append only.** Decisions, conditions and mark-met records are inserted, never updated or
+  deleted (the tables are ``delta.appendOnly``). Correct one by adding another.
 - **Evidence captured.** The open findings and the rule-pack version are stored with the decision.
 - **Bound to evidence.** ``evidence_hash`` is the version's current hash in ``evidence_packs``,
   read at decision time (a decision made on a pack that has since changed is refused); an
@@ -557,21 +558,24 @@ def mark_condition_met(reader, writer, caller: Caller, body: dict) -> dict:
     op_id = str(uuid.uuid4())
     result = writer.run(queries.MARK_CONDITION_MET, condition_id=condition_id, met_note=note,
                         met_by=me, met_op_id=op_id)
-    if not _updated_one(result, reader, condition_id, op_id):
-        # Another request marked it met between the check above and this UPDATE (the
-        # met_at IS NULL guard matched no row).
+    if not _recorded_first(result, reader, condition_id, op_id):
+        # Another request marked it met between the check above and this insert.
         raise SignoffError("This condition is already marked met.", 409)
     return {"condition_id": condition_id, "met_by": me, "model_key": c.get("model_key")}
 
 
-def _updated_one(result: list[dict], reader, condition_id: str, op_id: str) -> bool:
-    """Whether this request's guarded UPDATE changed the row. The warehouse reports
-    ``num_affected_rows`` for DML; if it does not, re-read the row and check that the stamped
-    ``met_op_id`` is this request's, so two overlapping requests (even from the same caller)
-    cannot both succeed."""
+def _recorded_first(result: list[dict], reader, condition_id: str, op_id: str) -> bool:
+    """Whether this request's mark-met row is the one that counts (the first per condition).
+
+    A count of 0 means the guard skipped it. Two overlapping appends can both land on the
+    warehouse, so re-read: if the caller sees a mark-met row, it must carry this request's
+    ``met_op_id``. On Lakebase the caller's snapshot predates the write (no row visible); the
+    workflow lock and the unique condition_id make the count decisive there."""
     count = (result[0] if result else {}).get("num_affected_rows")
-    if count is not None:
-        return int(count) > 0
+    if count is not None and int(count) == 0:
+        return False
     rows, _ = reader.optional(queries.CONDITION_ITEM, condition_id=condition_id)
-    row = rows[0] if rows else {}
-    return bool(row.get("met_at")) and row.get("met_op_id") == op_id
+    winner = (rows[0] if rows else {}).get("met_op_id")
+    if winner is None:
+        return count is not None and int(count) > 0
+    return winner == op_id

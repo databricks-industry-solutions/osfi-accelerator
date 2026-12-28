@@ -135,6 +135,7 @@ def test_app_queries_have_no_literal_schema():
             continue
         refs = re.findall(r"\b(?:FROM|JOIN|INSERT\s+INTO|UPDATE)\s+(\S+)", text, flags=re.IGNORECASE)
         refs += re.findall(r"\bSCHEMA\s+EXTENDED\s+(\S+)", text, flags=re.IGNORECASE)
+        refs = [r for r in refs if r != "("]  # a derived table; its own FROM is checked
         assert refs, name
         assert all(r.startswith("IDENTIFIER(") for r in refs), (name, refs)
         # The configured evidence_packs source is a bound three-part name (contract 0.3, 3.3).
@@ -222,3 +223,43 @@ def test_every_notebook_model_caller_requires_the_endpoint_first():
         first_use = min(text.index(m) for m in ("query_endpoint(", "/serving-endpoints/")
                         if m in text)
         assert guard < first_use, nb.name
+
+
+# Decision history is append-only (Delta delta.appendOnly), and no code path rewrites it.
+DECISION_TABLES = ("signoff_decisions", "signoff_conditions", "signoff_conditions_met",
+                   "signoff_submissions", "control_attestations")
+_APPEND_ONLY = "TBLPROPERTIES ('delta.appendOnly' = 'true')"
+_REWRITE = re.compile(r"^\s*(?:UPDATE|DELETE\s+FROM|MERGE\s+INTO|TRUNCATE(?:\s+TABLE)?)\s+(\S+)",
+                      re.IGNORECASE | re.MULTILINE)
+
+
+def test_decision_tables_are_append_only_in_the_ddl():
+    from osfi_mrm.config import Settings
+    from osfi_mrm.registry.setup import APP_WRITE_TABLES, setup_statements
+
+    stmts = setup_statements(Settings("c", "r", "s", (), ""), None)
+    for t in DECISION_TABLES:
+        create = next(x for x in stmts if x.startswith(f"CREATE TABLE IF NOT EXISTS c.r.{t} ("))
+        assert create.rstrip().endswith(_APPEND_ONLY), t
+        # Re-asserted on upgrade: CREATE TABLE IF NOT EXISTS keeps an existing table's properties.
+        assert f"ALTER TABLE c.r.{t} SET {_APPEND_ONLY}" in stmts, t
+    assert set(DECISION_TABLES) == set(APP_WRITE_TABLES)
+
+
+def _string_literals(tree):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            yield node.value
+        elif isinstance(node, ast.JoinedStr):
+            yield ast.unparse(node)
+
+
+def test_no_code_path_updates_deletes_or_merges_decision_history():
+    for top in ("src", "apps", "notebooks", "samples", "scripts", "agents"):
+        for py in (ROOT / top).rglob("*.py"):
+            for text in _string_literals(ast.parse(py.read_text())):
+                for target in _REWRITE.findall(text):
+                    assert not any(t in target for t in DECISION_TABLES), f"{py}: {target}"
+    # The Lakebase sync names its tables dynamically: it exports and imports by INSERT only.
+    sync = (ROOT / "apps" / "mrm" / "mrm_app" / "lakebase_sync.py").read_text()
+    assert "MERGE" not in sync and "UPDATE {}" not in sync and "UPDATE SET" not in sync

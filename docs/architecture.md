@@ -122,7 +122,8 @@ operational copy in the explicitly selected PostgreSQL schema.
 | `prevalidation_runs` | pre-validate | model × guideline × run | **Agentic** run status, verdict counts, summary (audit; never purged) |
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
 | `mrm_scorecard` (view) | setup | model | Risk tier and materiality, gap count, worst severity, dimensions |
-| `signoff_conditions` | app service principal | decision × condition | Owner, due date and independent mark-met audit |
+| `signoff_conditions` | app service principal | decision × condition | Owner and due date (append only) |
+| `signoff_conditions_met` | app service principal | mark-met request | Independent mark-met record; the first row per condition counts (append only) |
 | `control_attestations` | app service principal | model × control attestation | Documentary evidence shared by framework maps |
 | `evidence_packs` | external canonical-pack publisher | model × version × published pack | Read-only hash source; required by the deployment gate |
 | `signoff_status` (view) | setup | model × version | Sign-off state from the latest approver decision |
@@ -232,7 +233,7 @@ or `condition` is `rejected` (fail closed). Plus the latest reviewer decision, `
 ### `signoff_conditions` and `evidence_packs`
 
 Sign-off data contract 0.3 ([signoff.md](signoff.md#data-contract)): one row per condition of an
-approver's `condition` decision (owner, due date, met once). `evidence_packs` holds the current
+approver's `condition` decision (owner, due date); `signoff_conditions_met` records who marked it met. `evidence_packs` holds the current
 evidence pack hash per model version, published by whichever system builds packs and read only by
 the accelerator, from the source named by the `evidence_packs` variable (default
 `<registry>.evidence_packs`, where setup creates an empty placeholder if nothing exists). Readers

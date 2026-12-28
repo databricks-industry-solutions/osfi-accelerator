@@ -42,7 +42,7 @@ The app writes only to its own registry tables:
 |---|---|---|
 | **Request review** (model owner or developer) | `POST /api/signoff/submissions` | `signoff_submissions` |
 | **Record a decision** (reviewer, approver, security; needs a review request for the version) | `POST /api/signoff/decisions` | `signoff_decisions`; an approver's conditions also go to `signoff_conditions` |
-| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `signoff_conditions` (one `UPDATE`, once) |
+| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `signoff_conditions_met` (one appended row; the condition row is never changed) |
 | **Approve exemption** | `POST /api/signoff/exemptions` | `signoff_decisions` |
 | **Record remediation** | `POST /api/appetite/remediations` | `signoff_decisions` |
 | **Record approved board pack** | `POST /api/appetite/board-reports` | `signoff_decisions` |
@@ -57,17 +57,17 @@ modification):
 2. Every check (inventory, history, owner / developer / submitter / reviewer independence,
    tier-policy and committee group membership, security attestation, appetite block, evidence
    hash) runs with the user's token.
-3. Only then does the parameterized `INSERT` (or the one guarded `UPDATE` for **Mark met**) run with
+3. Only then does the parameterized `INSERT` run with
    the app's service principal (the SDK's default credentials) on the configured backend (warehouse or the integrated Lakebase writer).
    `submitted_by` / `decided_by` / `met_by` / `attested_by` is the verified user (a decision's
    `submitted_by` is the requester of the latest review request for its version), `identity_source` is
    `app_proxy_header` and `source_system` is `mrm_app`. The request body cannot set any of them.
    A decision's condition rows are written before the decision row, so a failure never leaves a
-   `condition` approval without its conditions. **Mark met** answers `409` if the guarded
-   `UPDATE` changed no row (another request marked it first).
+   `condition` approval without its conditions. **Mark met** answers `409` if the condition was
+   already met (another request marked it first).
 
 The setup job grants the service principal `SELECT, MODIFY` on `signoff_decisions`,
-`signoff_conditions`, `signoff_submissions` and `control_attestations`. People hold `SELECT` only: revoke direct and
+`signoff_conditions`, `signoff_conditions_met`, `signoff_submissions` and `control_attestations`. People hold `SELECT` only: revoke direct and
 inherited `MODIFY` from people and groups, so the app is the one point of modification. See
 [docs/signoff.md](../../docs/signoff.md#who-can-write-the-decision-tables). The app never writes to
 source models, experiments or endpoints.

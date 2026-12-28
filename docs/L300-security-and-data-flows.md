@@ -38,7 +38,7 @@ shipped; your deployment choices (grants, endpoints, networking) decide the rest
   `409` ([signoff.md](signoff.md#flow)). Group checks use `is_account_group_member()` as the user.
 - **The app service principal.** The bundle gives it `CAN_USE` on the SQL warehouse (the app
   resource in `resources/app.yml`). Setup grants it `USE CATALOG`, `USE SCHEMA` and `SELECT` on the
-  registry schema, `SELECT, MODIFY` on `signoff_decisions`, `signoff_conditions`,
+  registry schema, `SELECT, MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`,
   `signoff_submissions` and `control_attestations` (`src/osfi_mrm/registry/setup.py`) and `CAN_RUN` on the Genie space
   (`src/osfi_mrm/registry/genie.py`). Setup grants **nothing to users or groups**: you grant
   viewers, reviewers and approvers yourself (table below). The service principal's client is
@@ -63,7 +63,7 @@ Setup creates none of these. "Registry" means `<catalog>.<registry_schema>` (def
 | App `CAN_USE` | ✓ | ✓ | ✓ | To open the app |
 | Warehouse `CAN_USE` | ✓ | ✓ | ✓ | Every query runs on it as the user |
 | `USE CATALOG`, `USE SCHEMA`, `SELECT` on the registry | ✓ | ✓ | ✓ | Grants read of everything in the registry, including harvested notebook source (see below) |
-| `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_submissions`, `control_attestations` | ✗ | ✗ | ✗ | **Nobody.** Only the app service principal holds it (setup grants it). Revoke direct and inherited `MODIFY` and `ALL PRIVILEGES` from people and groups ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
+| `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`, `signoff_submissions`, `control_attestations` | ✗ | ✗ | ✗ | **Nobody.** Only the app service principal holds it (setup grants it). Revoke direct and inherited `MODIFY` and `ALL PRIVILEGES` from people and groups ([signoff.md](signoff.md#who-can-write-the-decision-tables)) |
 | Genie space `CAN_RUN` | ✓ |  ✓ | ✓ | Ask MRM |
 | Dashboard `CAN_VIEW` | ✓ | | ✓ | The "MRM executive" dashboard; `resources/dashboard.yml` sets no permissions |
 | Endpoint `CAN_QUERY` on `llm_endpoint` | | ✓ (optional) | | On-demand pre-validation from the Model page |
@@ -83,14 +83,14 @@ All writes go to the registry schema (`apps/mrm/mrm_app/queries.py`, `signoff.py
 app service principal, with `decided_by` / `met_by` / `attested_by` from the verified proxy
 identity. A decision's condition rows are inserted before the decision row: a condition row with
 no decision is inert, so a failed write never exposes a `condition` approval without its
-conditions. **Mark met** answers `409` when the guarded `UPDATE` changed no row.
+conditions. **Mark met** answers `409` when the condition was already marked met.
 
 | UI action | API | Statement | Written by | Table |
 |---|---|---|---|---|
 | **Request review** (model owner or developer) | `POST /api/signoff/submissions` | `INSERT` | app service principal | `signoff_submissions` |
 | **Record a decision** (reviewer, approver, security) | `POST /api/signoff/decisions` | `INSERT` | app service principal | `signoff_decisions` |
 | … an approver's conditions | same call | `INSERT` | app service principal | `signoff_conditions` |
-| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `UPDATE` (sets `met_at`, `met_by`, `met_note` once, `met_at IS NULL` guard) | app service principal | `signoff_conditions` |
+| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `INSERT` (one row with `met_at`, `met_by`, `met_note`; skipped if already met; the first row counts) | app service principal | `signoff_conditions_met` |
 | **Approve exemption** (Overview) | `POST /api/signoff/exemptions` | `INSERT` | app service principal | `signoff_decisions` |
 | **Record remediation** (Risk appetite) | `POST /api/appetite/remediations` | `INSERT` | app service principal | `signoff_decisions` |
 | **Record approved board pack** (Risk appetite) | `POST /api/appetite/board-reports` | `INSERT` | app service principal | `signoff_decisions` |
@@ -99,10 +99,11 @@ conditions. **Mark met** answers `409` when the guarded `UPDATE` changed no row.
 The app does not write to models, experiments, endpoints or monitors, and it does not persist
 on-demand pre-validation results.
 
-**One point of modification.** The app only inserts (plus the one guarded `UPDATE` above) and
-enforces separation of duties before it writes. Append-only is enforced by the app, and by
-holding `MODIFY` on the decision tables only for the app service principal; anyone else with
-`MODIFY` could update or delete rows with plain SQL, bypassing every app check (independence, tier
+**One point of modification.** The app only inserts and enforces separation of duties before it
+writes. Append-only is enforced by the app, by `delta.appendOnly = true` on the decision tables
+(set by setup; Delta then refuses `UPDATE`, `DELETE` and `MERGE` on them), and by holding `MODIFY`
+on them only for the app service principal; anyone else with `MODIFY` could insert rows with plain
+SQL, or with table ownership turn the property off, bypassing every app check (independence, tier
 policy, appetite block, evidence hash). What remains trusted: the service principal's credential,
 the Databricks Apps proxy that sets the identity headers, workspace and metastore admins, and the
 owners of the registry schema and tables. Use Delta table history and Unity Catalog audit logs to

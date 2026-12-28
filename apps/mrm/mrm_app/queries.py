@@ -431,33 +431,49 @@ SELECT inline(from_json(:rows, 'ARRAY<STRUCT<condition_id: STRING, decision_id: 
   met_note: STRING>>'))
 """
 
+# The first mark-met row per condition (by met_at, then met_op_id) is the one that counts.
+_first_met = f"""(
+  SELECT condition_id, met_at, met_by, met_note, met_op_id,
+         row_number() OVER (PARTITION BY condition_id ORDER BY met_at, met_op_id) AS met_rank
+  FROM {_t('signoff_conditions_met')}
+) m ON m.condition_id = c.condition_id AND m.met_rank = 1"""
+
+# c.met_* holds only values written in place by earlier versions; new marks are appended rows.
 MODEL_CONDITIONS = f"""
-SELECT c.condition_id, c.decision_id, c.description, c.owner, c.due_date, c.met_at, c.met_by,
-       c.met_note, d.model_version, d.decided_by,
-       c.met_at IS NULL AND c.due_date < current_date() AS overdue
+SELECT c.condition_id, c.decision_id, c.description, c.owner, c.due_date,
+       coalesce(c.met_at, m.met_at) AS met_at, coalesce(c.met_by, m.met_by) AS met_by,
+       coalesce(c.met_note, m.met_note) AS met_note, d.model_version, d.decided_by,
+       coalesce(c.met_at, m.met_at) IS NULL AND c.due_date < current_date() AS overdue
 FROM {_t('signoff_conditions')} c
 JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
+LEFT JOIN {_first_met}
 WHERE d.model_key = :model_key
-ORDER BY c.met_at IS NULL DESC, c.due_date
+ORDER BY coalesce(c.met_at, m.met_at) IS NULL DESC, c.due_date
 """
 
 CONDITION_ITEM = f"""
-SELECT c.condition_id, c.owner, c.met_at, c.met_by, c.met_op_id, d.model_key, d.decided_by,
-       i.owner AS model_owner,
+SELECT c.condition_id, c.owner, coalesce(c.met_at, m.met_at) AS met_at,
+       coalesce(c.met_by, m.met_by) AS met_by, coalesce(c.met_op_id, m.met_op_id) AS met_op_id,
+       d.model_key, d.decided_by, i.owner AS model_owner,
        i.details:developer::string AS developer
 FROM {_t('signoff_conditions')} c
 JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = d.model_key
+LEFT JOIN {_first_met}
 WHERE c.condition_id = :condition_id
 """
 
-# The one change the contract allows on a condition row: marking it met, once. met_by is the
-# verified caller; the met_at IS NULL guard keeps it to a single change; met_op_id is unique per
-# request, so the app can tell whether its own UPDATE is the one that landed.
+# Marking a condition met appends a row; no condition row is ever changed (append-only tables).
+# met_by is the verified caller; met_op_id is unique per request, so the app can tell whether
+# its row is the first one, which is the one that counts. The guards skip a condition that is
+# unknown or already met.
 MARK_CONDITION_MET = f"""
-UPDATE {_t('signoff_conditions')}
-SET met_at = current_timestamp(), met_by = :met_by, met_note = :met_note, met_op_id = :met_op_id
-WHERE condition_id = :condition_id AND met_at IS NULL
+INSERT INTO {_t('signoff_conditions_met')} (condition_id, met_at, met_by, met_note, met_op_id)
+SELECT c.condition_id, current_timestamp(), :met_by, :met_note, :met_op_id
+FROM {_t('signoff_conditions')} c
+WHERE c.condition_id = :condition_id AND c.met_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM {_t('signoff_conditions_met')} e
+                  WHERE e.condition_id = c.condition_id)
 """
 
 # --- frameworks (docs/frameworks.md) -----------------------------------------------------------

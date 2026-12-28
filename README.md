@@ -160,7 +160,7 @@ without their monitors; the registry then reports the corresponding monitoring g
 so each viewer needs `CAN_USE` on the app and the warehouse, `SELECT` on the registry tables, and
 `CAN_RUN` on the "MRM Registry" Genie space for the Ask tab. Sign-off decisions and control attestations are
 written by the app's service principal, the only identity setup grants `MODIFY` on
-`signoff_decisions`, `signoff_conditions`, `signoff_submissions` and `control_attestations`, and attributed to the signed-in user from the app proxy (sign-off data
+`signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`, `signoff_submissions` and `control_attestations`, and attributed to the signed-in user from the app proxy (sign-off data
 contract 0.3, [docs/signoff.md](docs/signoff.md#who-can-write-the-decision-tables)). People hold
 `SELECT` only; setup grants nothing to users or groups. Per-role
 grants: [docs/L300-security-and-data-flows.md](docs/L300-security-and-data-flows.md#grants-per-role).

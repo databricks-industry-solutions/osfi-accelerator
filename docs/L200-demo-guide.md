@@ -37,7 +37,7 @@ MLflow, Model Serving, monitoring) → visible gaps → independent human decisi
    | `CAN_RUN` | The "MRM Registry" Genie space (for Ask MRM) |
    | `CAN_VIEW` | The "MRM executive" dashboard |
 
-   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions`,
+   They do **not** need `MODIFY` on `signoff_decisions`, `signoff_conditions`, `signoff_conditions_met`,
    `signoff_submissions` or `control_attestations`: the app checks
    each decision as the signed-in user and writes it with its own service principal, which the
    setup job grants. Do not grant people `MODIFY` on those tables. See

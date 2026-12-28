@@ -39,8 +39,8 @@ from osfi_mrm.registry.schema import (
 # Every table the app's endpoints write (sign-off data contract 0.3, rule 6: one point of
 # modification): decisions, conditions, review requests, and control attestations. Only the app's
 # service principal holds MODIFY on them.
-APP_WRITE_TABLES = ("signoff_decisions", "signoff_conditions", "signoff_submissions",
-                    "control_attestations")
+APP_WRITE_TABLES = ("signoff_decisions", "signoff_conditions", "signoff_conditions_met",
+                    "signoff_submissions", "control_attestations")
 
 
 def setup_statements(settings: Settings, app_principal: str | None,
@@ -74,7 +74,9 @@ def setup_statements(settings: Settings, app_principal: str | None,
         *assistant_function_ddl(c, r),
         *comment_statements(c, r),
         # Reassert retention protection on upgrades as CREATE IF NOT EXISTS keeps properties.
-        f"ALTER TABLE {c}.{r}.evaluation_runs SET TBLPROPERTIES ('delta.appendOnly' = 'true')",
+        # The decision history is append-only too: no UPDATE, DELETE or MERGE can change it.
+        *(f"ALTER TABLE {c}.{r}.{t} SET TBLPROPERTIES ('delta.appendOnly' = 'true')"
+          for t in ("evaluation_runs", *APP_WRITE_TABLES)),
     ]
     if app_principal:
         # The app service principal's client id is injected by the bundle, never user-typed;

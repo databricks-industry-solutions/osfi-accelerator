@@ -330,6 +330,18 @@ def test_v03_views_conditions_and_evidence_execute_on_postgres(real_pg):
     params = {"condition_id": "c", "met_by": "caller", "met_note": "done", "met_op_id": "op"}
     assert ex.run(queries.MARK_CONDITION_MET, params) == [{"num_affected_rows": 1}]
     assert ex.run(queries.MARK_CONDITION_MET, params) == [{"num_affected_rows": 0}]
+    # Marking met appends a row; readers take the first one and the condition row is unchanged.
+    conn.execute(
+        f"INSERT INTO {schema}.signoff_conditions_met VALUES "
+        "('c', now() + interval '1 minute', 'late', 'late', 'late-op')"
+    )
+    conn.execute(f"INSERT INTO {schema}.signoff_decisions (decision_id, model_key) VALUES ('d', 'm')")
+    (item,) = ex.run(queries.CONDITION_ITEM, {"condition_id": "c"})
+    assert (item["met_by"], item["met_op_id"]) == ("caller", "op")
+    (listed,) = ex.run(queries.MODEL_CONDITIONS, {"model_key": "m"})
+    assert listed["met_by"] == "caller" and listed["met_note"] == "done" and not listed["overdue"]
+    row = conn.execute(f"SELECT met_at FROM {schema}.signoff_conditions").fetchone()
+    assert row["met_at"] is None
     conn.execute(
         f"INSERT INTO {schema}.evidence_packs "
         "(model_key, model_version, evidence_hash, built_at) "

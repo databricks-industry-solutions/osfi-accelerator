@@ -161,12 +161,15 @@ def test_insert_is_append_only_sql():
     for verb in ("UPDATE ", "DELETE ", "MERGE "):
         assert verb not in sql
     for name, stmt in queries.ALL.items():
+        assert not stmt.lstrip().upper().startswith(("UPDATE", "DELETE", "MERGE")), name
         if name == "MARK_CONDITION_MET":
-            # The contract's one allowed change: a condition marked met, once.
-            assert "AND MET_AT IS NULL" in stmt.upper() and ":MET_BY" in stmt.upper()
+            # Marking a condition met appends a row; the condition row itself never changes.
+            assert stmt.lstrip().startswith(
+                "INSERT INTO IDENTIFIER(:catalog || '.' || :schema || '.signoff_conditions_met')")
+            assert ":met_by" in stmt and "NOT EXISTS" in stmt.upper()
             continue
         if not name.startswith("INSERT_"):
-            assert not stmt.lstrip().upper().startswith(("INSERT", "UPDATE", "DELETE", "MERGE"))
+            assert not stmt.lstrip().upper().startswith("INSERT"), name
 
 
 def test_requires_token():
@@ -424,7 +427,7 @@ def test_write_statements_take_attribution_as_parameters():
 
 
 def _met(payload, item, me="checker-one"):
-    ex = FakeExecutor({"CONDITION_ITEM": [item], "WHOAMI": [{"user": me}],
+    ex = FakeExecutor({"CONDITION_ITEM": item if callable(item) else [item], "WHOAMI": [{"user": me}],
                        "MARK_CONDITION_MET": [{"num_affected_rows": 1}]})
     c = make_app(ex).test_client()
     return c.post("/api/signoff/conditions/met", json=payload, headers=as_user(me)), ex
@@ -446,6 +449,21 @@ def test_condition_is_marked_met_once_by_someone_independent():
     assert r.status_code == 409
     r, _ = _met({"condition_id": "c1"}, ITEM)
     assert r.status_code == 400
+
+
+def test_a_concurrent_mark_met_that_lands_second_is_refused():
+    """Two appends can both land on the warehouse; readers keep the first, and so does the API."""
+    seen = []
+
+    def item(params):
+        seen.append(params)
+        if len(seen) == 1:
+            return [ITEM]  # the check: still unmet
+        return [{**ITEM, "met_at": "2027-01-01T00:00:00", "met_op_id": "other-request"}]
+
+    r, ex = _met({"condition_id": "c1", "met_note": "Attached."}, item)
+    assert r.status_code == 409 and "already marked met" in r.get_json()["message"]
+    assert [n for n, _ in ex.writes] == ["MARK_CONDITION_MET"]
 
 
 # --- rule 6: one point of modification (contract 0.3) ----------------------------------------
@@ -674,6 +692,25 @@ def test_a_failed_condition_write_never_exposes_the_approval():
                     writer=writer)
     assert r.status_code >= 500
     assert [n for n, _ in writer.calls] == ["INSERT_CONDITIONS"]  # the decision never ran
+
+
+def test_an_appended_mark_met_row_closes_an_overdue_condition():
+    from tests.unit.osfi_mrm.sqlite_registry import Registry
+
+    reg = Registry()
+    reg.model()
+    d = reg.decision(decision="condition")
+    reg._insert("signoff_conditions", {"condition_id": "c1", "decision_id": d,
+                                      "description": "x", "owner": "o",
+                                      "due_date": "2020-01-01"})
+    assert reg.status()[0]["open_conditions_overdue"] == 1
+    reg._insert("signoff_conditions_met", {"condition_id": "c1", "met_at": "2026-12-01 10:00:00",
+                                          "met_by": "checker-one", "met_note": "done",
+                                          "met_op_id": "op"})
+    assert reg.status()[0]["open_conditions_overdue"] == 0
+    # The condition row itself was never changed.
+    (row,) = reg.db.execute("SELECT met_at FROM signoff_conditions").fetchall()
+    assert row["met_at"] is None
 
 
 def test_orphan_condition_rows_are_inert():

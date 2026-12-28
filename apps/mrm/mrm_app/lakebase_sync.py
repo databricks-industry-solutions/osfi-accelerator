@@ -17,13 +17,15 @@ from mrm_app.settings import Settings, identifier
 from mrm_app.sql import SqlExecutor, StatementError
 
 # Export prerequisites before decisions so remote approvals never precede their conditions.
+# These tables are append-only in both directions: rows are inserted once, never changed.
 OWNED = {
     "signoff_submissions": "submission_id",
     "signoff_conditions": "condition_id",
+    # Keyed by condition: Lakebase keeps one mark-met row per condition (the first).
+    "signoff_conditions_met": "condition_id",
     "control_attestations": "attestation_id",
     "signoff_decisions": "decision_id",
 }
-MET_FIELDS = ("met_at", "met_by", "met_note", "met_op_id")
 
 LIVE_VIEWS = (
     "mrm_scorecard",
@@ -43,6 +45,7 @@ TABLES = (
     "rule_candidates",
     "signoff_submissions",
     "signoff_conditions",
+    "signoff_conditions_met",
     "control_attestations",
     "signoff_decisions",
     "prevalidation_runs",
@@ -183,19 +186,13 @@ def _export(source, conn, params, pg_schema, table, columns):
             elif dtype.lower() in ("timestamp", "timestamp_ntz", "date"):
                 expr = f"CAST(:{name} AS {dtype})"
             values.append(f"{expr} AS `{name}`")
-        update = ""
-        if table == "signoff_conditions":
-            update = (
-                "WHEN MATCHED AND t.met_at IS NULL AND s.met_at IS NOT NULL THEN UPDATE SET "
-                + ", ".join(f"t.{n} = s.{n}" for n in MET_FIELDS)
-                + " "
-            )
+        # Insert when absent; an existing row is never changed (the UC tables are append-only).
+        target = f"IDENTIFIER(:catalog || '.' || :schema || '.{table}')"
         source.run(
-            f"MERGE INTO IDENTIFIER(:catalog || '.' || :schema || '.{table}') t "
-            f"USING (SELECT {', '.join(values)}) s ON t.{key} = s.{key} "
-            + update
-            + f"WHEN NOT MATCHED THEN INSERT ({', '.join('`' + n + '`' for n in names)}) "
-            f"VALUES ({', '.join('s.`' + n + '`' for n in names)})",
+            f"INSERT INTO {target} ({', '.join('`' + n + '`' for n in names)}) "
+            f"SELECT {', '.join('s.`' + n + '`' for n in names)} "
+            f"FROM (SELECT {', '.join(values)}) s "
+            f"WHERE NOT EXISTS (SELECT 1 FROM {target} t WHERE t.{key} = s.{key})",
             payload,
         )
 
@@ -270,8 +267,10 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
             if table == "evidence_packs"
             else params
         )
+        # Mark-met rows in order, so the first one per condition is the one Lakebase keeps.
+        order = " ORDER BY met_at, met_op_id" if table == "signoff_conditions_met" else ""
         rows = source.run(
-            f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{source_table}')",
+            f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{source_table}'){order}",
             read_params,
         )
         target = sql.SQL("{}.{}").format(sql.Identifier(pg_schema), sql.Identifier(table))
@@ -288,21 +287,6 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
             cur.executemany(
                 insert, [tuple(_adapt(row.get(n), t) for n, t in columns) for row in rows]
             )
-        if table == "signoff_conditions":
-            # Import remote mark-met operations only into still-unmet local rows. Never
-            # overwrite the winning actor/op-id tuple with a stale snapshot or retry.
-            with conn.cursor() as cur:
-                cur.executemany(
-                    sql.SQL(
-                        "UPDATE {} SET met_at=%s, met_by=%s, met_note=%s, met_op_id=%s "
-                        "WHERE condition_id=%s AND met_at IS NULL AND CAST(%s AS timestamp) IS NOT NULL"
-                    ).format(target),
-                    [
-                        tuple(row.get(n) for n in MET_FIELDS)
-                        + (row["condition_id"], row.get("met_at"))
-                        for row in rows
-                    ],
-                )
         counts[table] = len(rows)
     # Views stay live: decisions, conditions and attestations affect the next app read.
     for factory in (
