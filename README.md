@@ -129,14 +129,20 @@ to follow the approval-before-serving sequence.
 
 ```bash
 databricks bundle run osfi_mrm_install --profile <profile> --var catalog=<your_catalog>
+databricks bundle run sample_models --profile <profile> --var catalog=<your_catalog> \
+  --var llm_endpoint=<serving endpoint>
+databricks bundle run mrm_refresh --profile <profile> --var catalog=<your_catalog>
 ```
 
 Alternatively, clone this repository into a workspace Git folder, deploy through the Asset
-Bundle editor, and run **OSFI MRM - install** for the showcase.
+Bundle editor, and run **OSFI MRM - install**, then **OSFI MRM - sample models** and
+**OSFI MRM - refresh**.
 
-The install job runs four stages in order: `setup` (schemas, tables, Genie space, app grants),
-`sample_models` (the four workloads), `mrm_refresh` (discover, harvest, gap analysis, risk appetite) and
-`mrm_validate` (registry invariants). The first run took about 25 minutes in testing, most of it
+The install job runs only the essentials, in order: `setup` (schemas, tables, Genie space, app
+grants), `mrm_refresh` (discover, harvest, gap analysis, risk appetite) and `mrm_validate`
+(registry invariants). It does not run the samples: `sample_models` (the four workloads; the
+underwriting agent needs `llm_endpoint`) is a separate job you run on purpose, followed by
+`mrm_refresh` to harvest them. The first samples run took about 25 minutes in testing, most of it
 waiting for the credit-risk serving endpoint; the agent endpoint keeps provisioning for a few
 minutes after the job finishes. The app is deployed as `mrm-registry-<target>`; its URL is shown by
 `databricks bundle summary --var catalog=<your_catalog>`.

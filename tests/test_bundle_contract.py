@@ -78,8 +78,14 @@ def test_install_chains_existing_jobs_in_order():
     install = jobs["osfi_mrm_install"]["tasks"]
     chained = [re.search(r"resources\.jobs\.(\w+)\.id", t["run_job_task"]["job_id"]).group(1)
                for t in install]
-    assert chained == ["mrm_setup", "sample_models", "mrm_refresh", "mrm_validate"]
+    # Essentials only: the samples are opt-in (README), so their job exists but is not chained.
+    assert chained == ["mrm_setup", "mrm_refresh", "mrm_validate"]
     assert all(c in jobs for c in chained)
+    assert "sample_models" in jobs
+    assert [t.get("depends_on", [{}])[0].get("task_key") for t in install] == [
+        None, "setup", "refresh"]
+    readme = (ROOT / "README.md").read_text()
+    assert "bundle run sample_models" in readme
 
 
 def test_refresh_is_scheduled_but_paused():

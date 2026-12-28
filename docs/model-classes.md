@@ -38,8 +38,8 @@ app; new evaluations therefore need a sync before they appear there.
 
 Follow the [single-model walkthrough](model-lifecycle.md) to deploy the bundle and run `mrm_setup`.
 Choose the CLI profile, catalog, samples schema and accountable owner explicitly. Each command
-below uses the same bundle variables and profile. The existing `osfi_mrm_install` showcase stays
-optional; it does not replace the approval-gated examples.
+below uses the same bundle variables and profile. The `sample_models` showcase stays
+optional (`osfi_mrm_install` does not run it); it does not replace the approval-gated examples.
 
 On an existing installation, rerun `mrm_setup` to create the append-only evaluation table and
 apply its retention property, then synchronize Lakebase. Ordinary inventory refreshes leave

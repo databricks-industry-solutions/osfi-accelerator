@@ -2,18 +2,15 @@ resources:
   jobs:
     osfi_mrm_install:
       name: "OSFI MRM - install"
+      # Essentials only. The four sample workloads are opt-in: run the sample_models job, then
+      # mrm_refresh (README "Optional: populate the four-workload showcase").
       tasks:
         - task_key: setup
           run_job_task:
             job_id: ${resources.jobs.mrm_setup.id}
-        - task_key: sample_models
-          depends_on:
-            - task_key: setup
-          run_job_task:
-            job_id: ${resources.jobs.sample_models.id}
         - task_key: refresh
           depends_on:
-            - task_key: sample_models
+            - task_key: setup
           run_job_task:
             job_id: ${resources.jobs.mrm_refresh.id}
         - task_key: validate

@@ -23,9 +23,9 @@ attestations, written by the app's service principal after checks run as the sig
 
 | Job (bundle key) | Display name | Purpose |
 |---|---|---|
-| `osfi_mrm_install` | OSFI MRM - install | Orchestrates `setup`, `sample_models`, `mrm_refresh`, `mrm_validate` in that order |
+| `osfi_mrm_install` | OSFI MRM - install | Orchestrates `setup`, `mrm_refresh`, `mrm_validate` in that order (the essentials; samples are not run) |
 | `mrm_setup` | OSFI MRM - setup | Creates schemas, registry tables, `mrm_scorecard` and `signoff_status` views, assistant functions, comments, app grants and the Genie space |
-| `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads |
+| `sample_models` | OSFI MRM - sample models | Builds the four synthetic sample workloads. Optional: run it yourself, then `mrm_refresh` |
 | `mrm_model_lifecycle` | MRM - single model lifecycle | Explicit train, approval-gated serve, and monitor steps for an MLflow ML model |
 | `mrm_model_classes` | MRM - custom LLM and model service lifecycle | Register, evaluate, approve, serve/use and monitor custom LLMs and model services |
 | `mrm_refresh` | OSFI MRM - refresh | Discovers models in scope, harvests evidence, writes the registry, evaluates the rule packs and writes `rule_catalog`. Scheduled, deployed paused |

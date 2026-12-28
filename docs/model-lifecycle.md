@@ -42,9 +42,9 @@ For a responsive operational app with transactional data entry, configure
 [Lakebase](lakebase.md). Choose the database and caller permissions explicitly. Warehouse mode
 remains available while migrating.
 
-The optional `osfi_mrm_install` job populates four showcase workloads, including endpoints that
-the sample code serves before MRM approval. Run `mrm_setup` alone for this approval-before-serving
-walkthrough.
+The optional `sample_models` job populates four showcase workloads, including endpoints that
+the sample code serves before MRM approval; `osfi_mrm_install` does not run it. Run `mrm_setup`
+alone for this approval-before-serving walkthrough.
 
 ## 2. Train, evaluate and register a candidate
 
