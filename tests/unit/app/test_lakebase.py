@@ -242,7 +242,7 @@ def test_executor_returns_json_safe_dates_and_numbers():
 
     data = [
         {
-            "at": dt.datetime(2026, 12, 10, 8, 30),  # noqa: DTZ001 # PG timestamp is naive.
+            "at": dt.datetime(2026, 12, 10, 8, 30),  # PG timestamp is naive.
             "date": dt.date(2027, 1, 1),
             "nested": [{"metric": Decimal("0.125")}],
         }
