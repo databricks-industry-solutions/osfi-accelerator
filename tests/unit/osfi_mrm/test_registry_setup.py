@@ -52,7 +52,8 @@ def test_setup_order_without_principal():
     assert stmts[n + 11].startswith("CREATE OR REPLACE FUNCTION cat.reg.board_summary(")
     assert stmts[n + 12].startswith("CREATE OR REPLACE FUNCTION cat.reg.material_changes(")
     assert stmts[n + 13].startswith("CREATE OR REPLACE FUNCTION cat.reg.security_evidence(")
-    assert stmts[n + 14:-6] == comment_statements("cat", "reg")
+    assert stmts[n + 14:-7] == comment_statements("cat", "reg")
+    assert stmts[-7].startswith("INSERT INTO cat.reg.signoff_conditions_met ")  # legacy backfill
     # Retention and decision history: re-asserted append-only on every run (upgrades too).
     assert stmts[-6:] == [f"ALTER TABLE cat.reg.{t} SET TBLPROPERTIES ('delta.appendOnly' = 'true')"
                           for t in ("evaluation_runs", "signoff_decisions", "signoff_conditions",
@@ -276,3 +277,16 @@ def test_migrate_columns_adds_rule_controls_and_map_review_columns():
     assert "ALTER TABLE cat.reg.rule_catalog ADD COLUMNS (controls ARRAY<STRING>)" in done
     assert ("ALTER TABLE cat.reg.framework_requirements ADD COLUMNS "
             "(reviewed_by STRING, reviewed_at STRING)") in done
+
+
+def test_setup_appends_legacy_completions_as_events_once():
+    from osfi_mrm.registry.ops import legacy_met_backfill_sql
+
+    stmts = setup_statements(S, app_principal=None)
+    backfill = legacy_met_backfill_sql("cat.reg", "uc")
+    assert backfill in stmts
+    # After the tables exist, before the append-only property is re-asserted.
+    assert stmts.index(backfill) > max(i for i, x in enumerate(stmts) if x.startswith("CREATE TABLE"))
+    assert backfill.lstrip().startswith("INSERT INTO cat.reg.signoff_conditions_met")
+    assert "NOT EXISTS" in backfill and "met_at IS NOT NULL AND c.met_by IS NOT NULL" in backfill
+    assert "UPDATE" not in backfill.upper()

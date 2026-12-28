@@ -81,10 +81,11 @@ def comment_statements(catalog: str, registry_schema: str) -> list[str]:
         " and a due date. Append only: marking it met appends a row to signoff_conditions_met"
         " (met_* here holds only values written in place by earlier versions). Overdue when"
         " unmet after due_date.'"),
-        (f"COMMENT ON TABLE {r}.signoff_conditions_met IS 'Mark-met record of"
-        " signoff_conditions: one row per request, written by the MRM app with its service"
-        " principal; met_by is the verified caller. The first row per condition_id (by met_at,"
-        " then met_op_id) counts. Append only.'"),
+        (f"COMMENT ON TABLE {r}.signoff_conditions_met IS 'Mark-met events of"
+        " signoff_conditions: one row per request, keyed by met_op_id, written by the MRM app with"
+        " its service principal; met_by is the verified caller. The first valid event per"
+        " condition_id (met_at, met_by and met_op_id set; by met_at, then met_op_id) counts."
+        " Append only.'"),
         (f"COMMENT ON TABLE {r}.retired_models IS 'Decommission record (E-23 3.6): the last"
         " inventory row, version history and declared dependencies of each model that left"
         " scope, archived before it was purged. Append only; never purged.'"),

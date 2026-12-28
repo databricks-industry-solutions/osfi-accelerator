@@ -55,7 +55,8 @@ Genie and volume/model APIs remain Databricks-native. Lakebase requires a forwar
 
 Before enabling Lakebase on an existing installation, deploy the SP writer and workflow
 transaction integration together with the additive sync migration described below. Verify the
-four operational tables, trusted review submissions, condition verification and control
+five operational tables (`signoff_submissions`, `signoff_decisions`, `signoff_conditions`,
+`signoff_conditions_met`, `control_attestations`), trusted review submissions, condition verification and control
 attestations end to end. Do not grant caller writes to work around an incomplete upgrade.
 
 ## Migrate and deploy

@@ -61,12 +61,21 @@ clicks **Request review**; it is append only and never purged.
 
 `signoff_conditions` holds one row per condition of an approver's `condition` decision:
 `condition_id`, `decision_id`, `description`, `owner` (accountable), `due_date`. A condition row
-is never changed. Marking it met appends a row to `signoff_conditions_met`: `condition_id`,
-`met_at`, `met_by`, `met_note` and `met_op_id`, a unique id per mark-met request. The first row
-per condition (by `met_at`, then `met_op_id`) is the one that counts, so of two overlapping
-requests, even from the same person, only one succeeds; the other gets `409`. (The `met_*` columns
-on `signoff_conditions` hold only values that earlier versions wrote in place; readers still honour
-them.) A condition is overdue when it is unmet after its due date. The `conditions` array on the decision keeps the descriptions for readers that
+is never changed. Marking it met appends an event to `signoff_conditions_met`: `condition_id`,
+`met_at`, `met_by`, `met_note` and `met_op_id`, a unique id per mark-met request that keys the
+event in both stores (Unity Catalog and Lakebase), so each store holds every event. Every reader
+uses one rule (`osfi_mrm.registry.ops.first_met_sql`): the first **valid** event per condition
+(`met_at`, `met_by` and `met_op_id` set) by `met_at`, then `met_op_id` (byte order). Of two
+overlapping requests, even from the same person, only one succeeds; the other gets `409`. A
+condition is overdue when it has no valid event after its due date.
+
+The `met_*` columns on `signoff_conditions` hold only values that earlier versions wrote in
+place. Setup (in Unity Catalog) and the Lakebase sync (in Lakebase) append each of them to
+`signoff_conditions_met` once, with the same actor and time, keyed by its `met_op_id` or, for rows
+from before that column, `legacy:<condition_id>:<met_by>:<met_at in epoch microseconds>`; the
+condition rows stay unchanged. If the two stores hold different legacy completions of one
+condition, both events are kept in both stores and the rule above picks the earlier one
+everywhere. The `conditions` array on the decision keeps the descriptions for readers that
 do not join.
 
 ### `evidence_packs` (read only)

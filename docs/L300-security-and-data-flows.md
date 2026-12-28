@@ -90,7 +90,7 @@ conditions. **Mark met** answers `409` when the condition was already marked met
 | **Request review** (model owner or developer) | `POST /api/signoff/submissions` | `INSERT` | app service principal | `signoff_submissions` |
 | **Record a decision** (reviewer, approver, security) | `POST /api/signoff/decisions` | `INSERT` | app service principal | `signoff_decisions` |
 | … an approver's conditions | same call | `INSERT` | app service principal | `signoff_conditions` |
-| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `INSERT` (one row with `met_at`, `met_by`, `met_note`; skipped if already met; the first row counts) | app service principal | `signoff_conditions_met` |
+| **Mark met** on a condition | `POST /api/signoff/conditions/met` | `INSERT` (one row with `met_at`, `met_by`, `met_note`; skipped if already met; the first valid event counts, see [signoff.md](signoff.md#data-contract)) | app service principal | `signoff_conditions_met` |
 | **Approve exemption** (Overview) | `POST /api/signoff/exemptions` | `INSERT` | app service principal | `signoff_decisions` |
 | **Record remediation** (Risk appetite) | `POST /api/appetite/remediations` | `INSERT` | app service principal | `signoff_decisions` |
 | **Record approved board pack** (Risk appetite) | `POST /api/appetite/board-reports` | `INSERT` | app service principal | `signoff_decisions` |

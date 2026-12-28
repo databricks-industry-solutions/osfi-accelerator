@@ -135,7 +135,7 @@ def test_app_queries_have_no_literal_schema():
             continue
         refs = re.findall(r"\b(?:FROM|JOIN|INSERT\s+INTO|UPDATE)\s+(\S+)", text, flags=re.IGNORECASE)
         refs += re.findall(r"\bSCHEMA\s+EXTENDED\s+(\S+)", text, flags=re.IGNORECASE)
-        refs = [r for r in refs if r != "("]  # a derived table; its own FROM is checked
+        refs = [r for r in refs if not r.startswith("(")]  # derived table: its FROM is checked
         assert refs, name
         assert all(r.startswith("IDENTIFIER(") for r in refs), (name, refs)
         # The configured evidence_packs source is a bound three-part name (contract 0.3, 3.3).
@@ -287,3 +287,19 @@ def test_prod_jobs_run_as_a_named_service_principal():
             assert "run_as" not in job, name
     config = (ROOT / "docs" / "configuration.md").read_text()
     assert "run_as_service_principal" in config and "## Run as" in config
+
+
+def test_every_condition_reader_uses_the_one_first_valid_mark_met_rule():
+    from mrm_app import queries
+    from mrm_app.lakebase_sync import OWNED
+
+    from osfi_mrm.registry.ops import first_met_sql, signoff_status_view_ddl
+
+    app_rule = first_met_sql("IDENTIFIER(:catalog || '.' || :schema || '.signoff_conditions_met')")
+    for name in ("MODEL_CONDITIONS", "CONDITION_ITEM"):
+        text = getattr(queries, name)
+        assert app_rule in text, name
+        assert "c.met_" not in text, name  # legacy values are backfilled as events by setup
+    assert first_met_sql("c.r.signoff_conditions_met") in signoff_status_view_ddl("c", "r")
+    # Events are keyed by operation, never by condition, in both stores.
+    assert OWNED["signoff_conditions_met"] == "met_op_id"

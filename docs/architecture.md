@@ -123,7 +123,7 @@ operational copy in the explicitly selected PostgreSQL schema.
 | `prevalidation_findings` | pre-validate | run × requirement | Requirement verdicts with `element_id` citations |
 | `mrm_scorecard` (view) | setup | model | Risk tier and materiality, gap count, worst severity, dimensions |
 | `signoff_conditions` | app service principal | decision × condition | Owner and due date (append only) |
-| `signoff_conditions_met` | app service principal | mark-met request | Independent mark-met record; the first row per condition counts (append only) |
+| `signoff_conditions_met` | app service principal | mark-met request | Independent mark-met events, keyed by `met_op_id`; the first valid event per condition counts (append only) |
 | `control_attestations` | app service principal | model × control attestation | Documentary evidence shared by framework maps |
 | `evidence_packs` | external canonical-pack publisher | model × version × published pack | Read-only hash source; required by the deployment gate |
 | `signoff_status` (view) | setup | model × version | Sign-off state from the latest approver decision |

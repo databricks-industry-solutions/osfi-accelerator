@@ -340,9 +340,9 @@ def registry_ddl(catalog: str, schema: str) -> list[str]:
     recorded_at TIMESTAMP,
     recorded_by STRING
 ) USING DELTA TBLPROPERTIES ('delta.appendOnly' = 'true')""",
-        # Mark-met record of signoff_conditions: one appended row per request, written by the
-        # app with the verified caller as met_by. The first row per condition (met_at, then
-        # met_op_id) is the one that counts; readers ignore any later one.
+        # Mark-met events of signoff_conditions: one appended row per request, keyed by
+        # met_op_id, written by the app with the verified caller as met_by. The first valid
+        # event per condition (registry.ops.first_met_sql) is the one that counts.
         f"""CREATE TABLE IF NOT EXISTS {catalog}.{schema}.signoff_conditions_met (
     condition_id STRING,
     met_at TIMESTAMP,
@@ -391,7 +391,7 @@ ADDED_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "framework_requirements": [("reviewed_by", "STRING"), ("reviewed_at", "STRING")],
     # How attested_by was established and who wrote the row, as on signoff_decisions.
     "control_attestations": [("identity_source", "STRING"), ("source_system", "STRING")],
-    # A unique id per mark-met request, so the app can tell its own UPDATE from a concurrent one.
+    # Set in place by earlier versions; setup appends those values to signoff_conditions_met.
     "signoff_conditions": [("met_op_id", "STRING")],
 }
 

@@ -21,8 +21,9 @@ from mrm_app.sql import SqlExecutor, StatementError
 OWNED = {
     "signoff_submissions": "submission_id",
     "signoff_conditions": "condition_id",
-    # Keyed by condition: Lakebase keeps one mark-met row per condition (the first).
-    "signoff_conditions_met": "condition_id",
+    # Keyed by operation: both stores hold every mark-met event, and every reader picks the
+    # same one (osfi_mrm.registry.ops.first_met_sql).
+    "signoff_conditions_met": "met_op_id",
     "control_attestations": "attestation_id",
     "signoff_decisions": "decision_id",
 }
@@ -115,6 +116,14 @@ def _adapt(value, dtype):
     return value
 
 
+def _column_type(table, name, dtype):
+    """The PostgreSQL column type. The mark-met key sorts byte-wise (C collation), as Spark
+    sorts strings, so a tie on met_at is broken the same way in both stores."""
+    if (table, name) == ("signoff_conditions_met", "met_op_id"):
+        return 'text COLLATE "C"'
+    return pg_type(dtype)
+
+
 def _migrate(conn, pg_schema, table, columns):
     """Add nullable columns before export; never coerce existing operational data."""
     from psycopg import sql
@@ -124,7 +133,8 @@ def _migrate(conn, pg_schema, table, columns):
         sql.SQL("CREATE TABLE IF NOT EXISTS {} ({})").format(
             target,
             sql.SQL(", ").join(
-                sql.SQL("{} {}").format(sql.Identifier(n), sql.SQL(pg_type(t))) for n, t in columns
+                sql.SQL("{} {}").format(sql.Identifier(n), sql.SQL(_column_type(table, n, t)))
+                for n, t in columns
             ),
         )
     )
@@ -149,7 +159,7 @@ def _migrate(conn, pg_schema, table, columns):
         if actual is None:
             conn.execute(
                 sql.SQL("ALTER TABLE {} ADD COLUMN {} {}").format(
-                    target, sql.Identifier(name), sql.SQL(expected)
+                    target, sql.Identifier(name), sql.SQL(_column_type(table, name, dtype))
                 )
             )
     if table in OWNED:
@@ -207,6 +217,7 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
 
     from osfi_mrm.frameworks.store import control_status_view_ddl, framework_status_view_ddl
     from osfi_mrm.registry.ops import (
+        legacy_met_backfill_sql,
         prevalidation_latest_view_ddl,
         scorecard_view_ddl,
         signoff_status_view_ddl,
@@ -256,6 +267,9 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
     # Validate every table before the first remote write.
     for table, columns in metadata.items():
         _migrate(conn, pg_schema, table, columns)
+    # Completions an earlier version wrote in place locally become events (setup does the same
+    # in UC) before export, so they reach the other store.
+    conn.execute(legacy_met_backfill_sql(pg_schema, "postgres"))
     for table in OWNED:
         if table in metadata:
             _export(source, conn, params, pg_schema, table, metadata[table])
@@ -267,12 +281,13 @@ def synchronize(source, conn, catalog, schema, pg_schema, *, evidence_packs_sour
             if table == "evidence_packs"
             else params
         )
-        # Mark-met rows in order, so the first one per condition is the one Lakebase keeps.
-        order = " ORDER BY met_at, met_op_id" if table == "signoff_conditions_met" else ""
         rows = source.run(
-            f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{source_table}'){order}",
+            f"SELECT * FROM IDENTIFIER(:catalog || '.' || :schema || '.{source_table}')",
             read_params,
         )
+        if table in OWNED:
+            # A row without its key cannot be deduplicated (NULLs never conflict): skip it.
+            rows = [r for r in rows if r.get(OWNED[table]) is not None]
         target = sql.SQL("{}.{}").format(sql.Identifier(pg_schema), sql.Identifier(table))
         if table not in OWNED:
             # DELETE takes row locks; readers keep seeing the old committed snapshot.

@@ -431,49 +431,57 @@ SELECT inline(from_json(:rows, 'ARRAY<STRUCT<condition_id: STRING, decision_id: 
   met_note: STRING>>'))
 """
 
-# The first mark-met row per condition (by met_at, then met_op_id) is the one that counts.
-_first_met = f"""(
-  SELECT condition_id, met_at, met_by, met_note, met_op_id,
-         row_number() OVER (PARTITION BY condition_id ORDER BY met_at, met_op_id) AS met_rank
-  FROM {_t('signoff_conditions_met')}
-) m ON m.condition_id = c.condition_id AND m.met_rank = 1"""
+def _first_met_sql(table: str) -> str:
+    """Copy of ``osfi_mrm.registry.ops.first_met_sql`` (the app does not install that package):
+    the first valid mark-met event per condition. tests/test_bundle_contract.py keeps them equal."""
+    return (
+        "(SELECT condition_id, met_at, met_by, met_note, met_op_id FROM (\n"
+        "  SELECT condition_id, met_at, met_by, met_note, met_op_id,\n"
+        "         row_number() OVER (PARTITION BY condition_id ORDER BY met_at, met_op_id)"
+        " AS met_rank\n"
+        f"  FROM {table}\n"
+        "  WHERE met_at IS NOT NULL AND met_by IS NOT NULL AND met_op_id IS NOT NULL) ranked\n"
+        " WHERE met_rank = 1)"
+    )
 
-# c.met_* holds only values written in place by earlier versions; new marks are appended rows.
+
+_first_met = _first_met_sql(_t("signoff_conditions_met"))
+
+# Met state comes only from mark-met events; setup appends legacy in-place values as events.
 MODEL_CONDITIONS = f"""
 SELECT c.condition_id, c.decision_id, c.description, c.owner, c.due_date,
-       coalesce(c.met_at, m.met_at) AS met_at, coalesce(c.met_by, m.met_by) AS met_by,
-       coalesce(c.met_note, m.met_note) AS met_note, d.model_version, d.decided_by,
-       coalesce(c.met_at, m.met_at) IS NULL AND c.due_date < current_date() AS overdue
+       m.met_at, m.met_by, m.met_note, d.model_version, d.decided_by,
+       m.met_at IS NULL AND c.due_date < current_date() AS overdue
 FROM {_t('signoff_conditions')} c
 JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
-LEFT JOIN {_first_met}
+LEFT JOIN {_first_met} m ON m.condition_id = c.condition_id
 WHERE d.model_key = :model_key
-ORDER BY coalesce(c.met_at, m.met_at) IS NULL DESC, c.due_date
+ORDER BY m.met_at IS NULL DESC, c.due_date
 """
 
 CONDITION_ITEM = f"""
-SELECT c.condition_id, c.owner, coalesce(c.met_at, m.met_at) AS met_at,
-       coalesce(c.met_by, m.met_by) AS met_by, coalesce(c.met_op_id, m.met_op_id) AS met_op_id,
+SELECT c.condition_id, c.owner, m.met_at, m.met_by, m.met_op_id,
        d.model_key, d.decided_by, i.owner AS model_owner,
        i.details:developer::string AS developer
 FROM {_t('signoff_conditions')} c
 JOIN {_t('signoff_decisions')} d ON d.decision_id = c.decision_id
 LEFT JOIN {_t('model_inventory')} i ON i.model_key = d.model_key
-LEFT JOIN {_first_met}
+LEFT JOIN {_first_met} m ON m.condition_id = c.condition_id
 WHERE c.condition_id = :condition_id
 """
 
-# Marking a condition met appends a row; no condition row is ever changed (append-only tables).
-# met_by is the verified caller; met_op_id is unique per request, so the app can tell whether
-# its row is the first one, which is the one that counts. The guards skip a condition that is
-# unknown or already met.
+# Marking a condition met appends an event; no condition row is ever changed (append-only
+# tables). met_by is the verified caller; met_op_id is unique per request and keys the event, so
+# the app can tell whether its event is the first valid one, which is the one that counts. The
+# guards skip a condition that is unknown or already has a valid event.
 MARK_CONDITION_MET = f"""
 INSERT INTO {_t('signoff_conditions_met')} (condition_id, met_at, met_by, met_note, met_op_id)
 SELECT c.condition_id, current_timestamp(), :met_by, :met_note, :met_op_id
 FROM {_t('signoff_conditions')} c
-WHERE c.condition_id = :condition_id AND c.met_at IS NULL
+WHERE c.condition_id = :condition_id
   AND NOT EXISTS (SELECT 1 FROM {_t('signoff_conditions_met')} e
-                  WHERE e.condition_id = c.condition_id)
+                  WHERE e.condition_id = c.condition_id AND e.met_at IS NOT NULL
+                    AND e.met_by IS NOT NULL AND e.met_op_id IS NOT NULL)
 """
 
 # --- frameworks (docs/frameworks.md) -----------------------------------------------------------

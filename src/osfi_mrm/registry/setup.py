@@ -15,6 +15,7 @@ from osfi_mrm.registry.comments import comment_statements
 from osfi_mrm.registry.functions import assistant_function_ddl
 from osfi_mrm.registry.genie import upsert_space
 from osfi_mrm.registry.ops import (
+    legacy_met_backfill_sql,
     metrics_view_ddl,
     model_facts_view_ddl,
     prevalidation_latest_view_ddl,
@@ -73,6 +74,8 @@ def setup_statements(settings: Settings, app_principal: str | None,
         framework_status_view_ddl(c, r),
         *assistant_function_ddl(c, r),
         *comment_statements(c, r),
+        # Completions that earlier versions wrote in place become mark-met events, once.
+        legacy_met_backfill_sql(settings.registry, "uc"),
         # Reassert retention protection on upgrades as CREATE IF NOT EXISTS keeps properties.
         # The decision history is append-only too: no UPDATE, DELETE or MERGE can change it.
         *(f"ALTER TABLE {c}.{r}.{t} SET TBLPROPERTIES ('delta.appendOnly' = 'true')"
