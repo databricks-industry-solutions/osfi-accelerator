@@ -255,6 +255,8 @@ uv sync
 uv run pytest          # includes the app tests (tests/unit/app)
 ```
 
+Before you open a pull request, run `scripts/check.sh` and paste its last line in the PR.
+
 ## Disclaimer
 
 This accelerator is evidence tooling. It is not a compliance determination and does not certify
