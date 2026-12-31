@@ -1,0 +1,72 @@
+[
+ {
+  "model_key": "demo.models.approved",
+  "model_version": "1",
+  "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.conditional",
+  "model_version": "2",
+  "evidence_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.stale",
+  "model_version": "1",
+  "evidence_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-05 09:00:00"
+ },
+ {
+  "model_key": "demo.models.no_hash",
+  "model_version": "1",
+  "evidence_hash": "4444444444444444444444444444444444444444444444444444444444444444",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.rejected_later",
+  "model_version": "1",
+  "evidence_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.unknown_value",
+  "model_version": "1",
+  "evidence_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.tie_break",
+  "model_version": "1",
+  "evidence_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.reviewer_only",
+  "model_version": "1",
+  "evidence_hash": "2222222222222222222222222222222222222222222222222222222222222222",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ },
+ {
+  "model_key": "demo.models.rebuilt",
+  "model_version": "3",
+  "evidence_hash": "9999999999999999999999999999999999999999999999999999999999999999",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-01 09:00:00"
+ },
+ {
+  "model_key": "demo.models.rebuilt",
+  "model_version": "3",
+  "evidence_hash": "3333333333333333333333333333333333333333333333333333333333333333",
+  "evidence_format": "rs.evidence.pack/1",
+  "built_at": "2027-01-03 09:00:00"
+ }
+]

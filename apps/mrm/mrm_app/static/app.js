@@ -553,7 +553,7 @@
           { label: 'Condition', key: 'description' },
           { label: 'Owner', key: 'owner' },
           { label: 'Due', render: (r) => `${val(r.due_date)}${r.overdue ? ' ' + pill('overdue', 'high') : ''}` },
-          { label: 'Met', render: (r) => (r.met_at ? `${when(r.met_at)}<div class="muted">${esc(r.met_by || '')}: ${esc(r.met_note || '')}</div>` : `<button class="btn no-print" data-met="${esc(r.condition_id)}">Mark met</button>`) },
+          { label: 'Met', render: (r) => (r.met_at ? `${when(r.met_at)}<div class="muted">${esc(r.met_by || '')}: ${esc(r.met_note || '')}</div>` : (recordsDecisions(d) ? `<button class="btn no-print" data-met="${esc(r.condition_id)}">Mark met</button>` : dash)) },
         ], d.conditions)}` : ''}<h3>Decision history</h3>${table([
           { label: 'Decided', render: (r) => when(r.decided_at) },
           { label: 'Version', key: 'model_version' },
@@ -565,7 +565,7 @@
           { label: 'Residual risk', render: (r) => val(r.residual_risk) },
           { label: 'Evidence', render: (r) => (r.evidence_pack_uri ? `<span class="mono">${esc(r.evidence_pack_uri)}</span>` : dash) },
         ], d.signoffs, { empty: d.signoff_available ? 'No decisions recorded for this model.' : 'Sign-off table not set up yet.' })}
-        ${d.signoff_available && details.status !== 'decommissioned' ? submissionBox(i, d.submission) + decisionForm(i, details, d.tier_policy, d.evidence_pack) : ''}`, gd)}
+        ${d.signoff_available && details.status !== 'decommissioned' ? (recordsDecisions(d) ? submissionBox(i, d.submission) + decisionForm(i, details, d.tier_policy, d.evidence_pack) : externalWriterNote(d)) : ''}`, gd)}
       ${section('prevalidation', `${pickerHtml(guides)}<div id="pvLive"></div>${storedPrevalidation(d.prevalidation || {})}`, gd)}`;
     document.getElementById('printBtn').addEventListener('click', () => window.print());
     app.querySelectorAll('button[data-section]').forEach((button) => {
@@ -799,6 +799,13 @@
         msg.className = 'error'; msg.textContent = err.message; btn.disabled = false;
       }
     });
+  }
+
+  // ---------- which system records sign-off (MRM_DECISION_WRITER) ----------
+  const WRITER_NAMES = { team9: 'the FINS review app', import: "the institution's system of record" };
+  function recordsDecisions(d) { return !d.decision_writer || d.decision_writer === 'accelerator'; }
+  function externalWriterNote(d) {
+    return `<div class="note no-print">Review requests, decisions and conditions for this deployment are recorded in ${esc(WRITER_NAMES[d.decision_writer] || d.decision_writer)}. This page shows them as they are published.</div>`;
   }
 
   // ---------- requesting review (contract process step 1, Submit) ----------

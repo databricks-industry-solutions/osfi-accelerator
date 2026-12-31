@@ -1,0 +1,10 @@
+{
+ "demo.models.approved|1": true,
+ "demo.models.conditional|2": true,
+ "demo.models.no_hash|1": false,
+ "demo.models.rebuilt|3": true,
+ "demo.models.rejected_later|1": false,
+ "demo.models.stale|1": false,
+ "demo.models.tie_break|1": false,
+ "demo.models.unknown_value|1": false
+}

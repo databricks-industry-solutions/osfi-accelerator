@@ -68,7 +68,7 @@ def test_whoami_reports_caller_and_mode_without_secrets():
     c, _ = client()
     body = c.get("/api/health/whoami", headers=OBO).get_json()
     assert body == {"caller": "viewer-one", "auth_mode": "obo", "backend": "warehouse",
-                    "catalog": "cat", "schema": "reg"}
+                    "catalog": "cat", "schema": "reg", "decision_writer": "accelerator"}
 
 
 def test_permission_errors_map_to_403():
@@ -180,7 +180,8 @@ def test_model_document_shape():
     assert set(body) == {"inventory", "lineage", "monitoring", "findings", "signoffs",
                          "signoff_status", "signoff_available", "prevalidation",
                          "documentation", "documentation_available", "guidance", "tier_policy",
-                         "consumers", "conditions", "evidence_pack", "submission", "evaluations"}
+                         "consumers", "conditions", "evidence_pack", "submission", "evaluations",
+                         "decision_writer"}
     assert body["findings"][0]["requirement"] == "3.6"
     assert body["signoffs"][0]["decision"] == "condition"
 

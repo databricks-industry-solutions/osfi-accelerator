@@ -262,6 +262,29 @@ SHOW GRANTS ON TABLE <catalog>.mrm_registry.signoff_decisions;
 SHOW GRANTS ON SCHEMA <catalog>.mrm_registry;
 ```
 
+## One decision writer per deployment
+
+A deployment has one system that records model sign-off, so that `signoff_status` and
+`is_approved()` read one authoritative record. The bundle variable `decision_writer` names it:
+
+| Value | Who records review requests, decisions and conditions met | The app |
+|---|---|---|
+| `accelerator` (default) | This app, as described above | Shows **Request review**, **Record a decision** and **Mark met** |
+| `team9` | The FINS review app (`fins-ai-risk-signoff`), writing to this registry's contract tables with its own service principal | Refuses those three writes with `403`, hides the forms, and shows the published decisions |
+| `import` | A job that imports a GRC system of record (for example SAS MRM or ServiceNow) | As for `team9` |
+
+Exemptions, appetite remediation plans, board-pack approvals and control attestations are the
+accelerator's own records and stay in the app whatever the writer. The variable is not a security
+control on its own: grant `MODIFY` on `signoff_decisions`, `signoff_conditions` and
+`signoff_submissions` to the chosen writer's service principal only (see
+[Who can write](#who-can-write-the-decision-tables)), and run the contract's conformance checks
+(`contracts/v0.3/conformance.sql`) after it is installed.
+
+The shared tables, the minimum deployment rule (`contract_gate`), the vocabulary with the aliases
+other systems write, the conformance checks and synthetic fixtures are in
+[`contracts/v0.3/`](../contracts/v0.3/README.md), for the review app and other writers to install
+or pin.
+
 ## Sign-off data contract 0.3
 
 The FINS review app (`fins-ai-risk-signoff`) and this accelerator share one contract (draft 0.3,
