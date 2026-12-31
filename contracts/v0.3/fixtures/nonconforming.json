@@ -1,0 +1,164 @@
+{
+ "signoff_decisions": [
+  {
+   "decision_id": "x01",
+   "model_key": "demo.models.bad",
+   "model_version": "1",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "a@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": " ",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "o@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x02",
+   "model_key": "demo.models.bad",
+   "model_version": "2",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "Owner@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": "ok",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "owner@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x03",
+   "model_key": "demo.models.bad",
+   "model_version": "3",
+   "role": "reviewer",
+   "decision": "approve",
+   "decided_by": "same@example.com",
+   "decided_at": "2027-01-04 10:00:00",
+   "rationale": "ok",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "o@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x04",
+   "model_key": "demo.models.bad",
+   "model_version": "3",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "same@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": "ok",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "o@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x05",
+   "model_key": "demo.models.bad",
+   "model_version": "4",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "a@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": "ok",
+   "evidence_hash": "abc",
+   "submitted_by": "o@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x06",
+   "model_key": "demo.models.bad",
+   "model_version": "5",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "a@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": "ok",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "o@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x06",
+   "model_key": "demo.models.bad",
+   "model_version": "5",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "a@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": "ok",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "o@example.com",
+   "identity_source": "app_proxy_header",
+   "source_system": "rs_review"
+  },
+  {
+   "decision_id": "x07",
+   "model_key": "demo.models.bad",
+   "model_version": "6",
+   "role": "approver",
+   "decision": "approve",
+   "decided_by": "a@example.com",
+   "decided_at": "2027-01-04 11:00:00",
+   "rationale": "ok",
+   "evidence_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "submitted_by": "o@example.com",
+   "identity_source": "sso_header",
+   "source_system": "rs_review"
+  }
+ ],
+ "signoff_conditions": [
+  {
+   "condition_id": "c01",
+   "decision_id": "x06",
+   "description": "Fix it",
+   "owner": null,
+   "due_date": "2027-02-01",
+   "met_at": null,
+   "met_by": null,
+   "met_note": null
+  },
+  {
+   "condition_id": "c02",
+   "decision_id": "x06",
+   "description": "Fix it",
+   "owner": "o@example.com",
+   "due_date": "2027-02-01",
+   "met_at": "2027-01-10 10:00:00",
+   "met_by": null,
+   "met_note": "done"
+  }
+ ],
+ "expected": {
+  "rationale_required": [
+   "x01"
+  ],
+  "decider_is_not_submitter": [
+   "x02"
+  ],
+  "approver_is_not_reviewer": [
+   "x04"
+  ],
+  "evidence_hash_format": [
+   "x05"
+  ],
+  "unique_decision_id": [
+   "x06"
+  ],
+  "provenance_recorded": [
+   "x07"
+  ],
+  "conditions_complete": [
+   "c01"
+  ],
+  "met_once_and_attributed": [
+   "c02"
+  ]
+ }
+}

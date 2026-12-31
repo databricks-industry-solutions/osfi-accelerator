@@ -29,7 +29,7 @@ from mrm_agent.submission import digest
 
 Complete = Callable[[list[dict]], str]
 _ALIASES = {"over-indexed": "over_indexed", "overindexed": "over_indexed", "n/a": "not_applicable",
-            "na": "not_applicable", "not applicable": "not_applicable",
+            "na": "not_applicable", "over": "over_indexed", "not applicable": "not_applicable",
             "evidence ready": "ready"}
 MAX_FIELD = 1200
 

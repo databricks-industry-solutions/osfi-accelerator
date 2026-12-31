@@ -55,6 +55,22 @@ class _LazyWriter:
                               s.evidence_packs).run(statement, **params)
 
 
+_WRITER_NAMES = {"team9": "the FINS review app (fins-ai-risk-signoff)",
+                 "import": "the institution's system of record (imported by a job)"}
+
+
+def _model_signoff_write(fn):
+    """A model sign-off write (review request, decision, condition met). Refused with 403 when
+    another system records sign-off in this deployment (``MRM_DECISION_WRITER``), so the contract
+    tables have one writer. Exemptions, appetite remediation, board packs and control attestations
+    are the accelerator's own records and are not affected."""
+    s = current_settings()
+    if not s.records_decisions:
+        abort(403, "Model sign-off in this deployment is recorded in "
+                   f"{_WRITER_NAMES[s.decision_writer]}, not in this app.")
+    return _signoff_write(fn)
+
+
 def _signoff_write(fn):
     """Run a sign-off write: verify the caller (proxy header vs the token's current_user()), run
     *fn*'s checks as the caller, and write with the app's service principal. The body's own
@@ -88,6 +104,7 @@ class WhoAmI(Resource):
             "backend": s.backend,
             "catalog": s.catalog,
             "schema": s.schema,
+            "decision_writer": s.decision_writer,
         }
 
 
@@ -105,6 +122,7 @@ class Model(Resource):
         doc = _reader().model(model_key)
         if doc is None:
             abort(404, "Model not found in the registry")
+        doc["decision_writer"] = current_settings().decision_writer
         return doc
 
 
@@ -158,7 +176,7 @@ class SignoffDecisions(Resource):
     def post(self):
         """Append one decision: checked as the signed-in user (separation of duties enforced),
         written by the app's service principal with decided_by from the proxy identity."""
-        return _signoff_write(signoff.record)
+        return _model_signoff_write(signoff.record)
 
 
 submission_model = signoff_ns.model("Submission", {
@@ -174,7 +192,7 @@ class Submissions(Resource):
     def post(self):
         """Request review of the harvested version (model owner or developer); submitted_by is
         the signed-in user, and decisions on the version take it from here."""
-        return _signoff_write(signoff.record_submission)
+        return _model_signoff_write(signoff.record_submission)
 
 
 condition_met_model = signoff_ns.model("ConditionMet", {
@@ -189,7 +207,7 @@ class ConditionMet(Resource):
     def post(self):
         """Mark a condition met, once (not by its owner, the model owner or developer); met_by is
         the signed-in user."""
-        return _signoff_write(signoff.mark_condition_met)
+        return _model_signoff_write(signoff.mark_condition_met)
 
 
 exemption_model = signoff_ns.model("Exemption", {

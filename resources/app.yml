@@ -59,6 +59,8 @@ resources:
             value: ${var.llm_endpoint}
           - name: MRM_EVIDENCE_PACKS
             value: ${var.evidence_packs}
+          - name: MRM_DECISION_WRITER
+            value: ${var.decision_writer}
       resources:
         - name: sql-warehouse
           sql_warehouse:

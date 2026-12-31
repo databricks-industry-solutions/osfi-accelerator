@@ -13,6 +13,11 @@ from dataclasses import dataclass
 _IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _ENDPOINT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,120}$")
 DEFAULT_LLM_ENDPOINT = "databricks-claude-sonnet-4-6"
+# Which system records model sign-off (review requests, reviewer/approver/security decisions and
+# conditions met) in this deployment. ``accelerator``: this app. ``team9``: the FINS review app
+# (fins-ai-risk-signoff) publishes to the same contract tables. ``import``: a GRC system of
+# record (for example SAS MRM or ServiceNow) is imported by a job. Only one writer per install.
+DECISION_WRITERS = ("accelerator", "team9", "import")
 
 
 class SettingsError(RuntimeError):
@@ -63,6 +68,7 @@ class Settings:
     # The evidence_packs source (sign-off data contract 0.3, 3.3): catalog.schema.name, read
     # only. None means <catalog>.<schema>.evidence_packs.
     evidence_packs_source: str | None = None
+    decision_writer: str = "accelerator"
 
     backend: str = "warehouse"
     lakebase_schema: str = "mrm_registry"
@@ -121,7 +127,22 @@ class Settings:
             local_dev=local_dev,
             llm_endpoint=_endpoint((env.get("MRM_LLM_ENDPOINT") or DEFAULT_LLM_ENDPOINT).strip()),
             evidence_packs_source=_qualified((env.get("MRM_EVIDENCE_PACKS") or "").strip()),
+            decision_writer=_decision_writer((env.get("MRM_DECISION_WRITER") or "").strip()),
         )
+
+    @property
+    def records_decisions(self) -> bool:
+        """True when this app is the system that records model sign-off."""
+        return self.decision_writer == "accelerator"
+
+
+def _decision_writer(value: str) -> str:
+    """``MRM_DECISION_WRITER``: blank means ``accelerator``."""
+    value = value or "accelerator"
+    if value not in DECISION_WRITERS:
+        raise SettingsError(
+            f"MRM_DECISION_WRITER must be one of {', '.join(DECISION_WRITERS)}, got {value!r}")
+    return value
 
 
 def _qualified(value: str) -> str | None:
